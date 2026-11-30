@@ -23,6 +23,12 @@ interface AdminOverviewData {
     senderEmail: string;
     senderName: string;
   };
+  telegram?: {
+    configured: boolean;
+    chatId: string;
+    vipChatConfigured: boolean;
+    discordConfigured: boolean;
+  };
   monetization: {
     mode: string;
     stripeConfigured: boolean;
@@ -40,6 +46,15 @@ interface AdminOverviewData {
     recipient: string;
     templateType: string;
     subject: string;
+    status: string;
+    createdAt: string;
+  }[];
+  stripePayments?: {
+    id: number;
+    sessionId: string;
+    customerEmail: string;
+    planTier: string;
+    amountEur: number;
     status: string;
     createdAt: string;
   }[];
@@ -93,7 +108,7 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
       setStatusToast(
         newMode === 'EARLY_ACCESS_FREE'
           ? '✓ Активиран режим: Early Access (Всичко безплатно за привличане на трафик)'
-          : '✓ Активиран режим: Live Monetization Paywall (Free / Pro 29€ / VIP 59€)'
+          : '✓ Активиран режим: Live Monetization Paywall (Free / Pro 19€ / VIP 49€)'
       );
       loadOverview();
       setTimeout(() => setStatusToast(null), 3500);
@@ -267,13 +282,13 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
                   <span className="text-xs font-mono font-bold text-[#43f08a] uppercase">
                     2. PRO QUANT TRADER
                   </span>
-                  <span className="text-lg font-mono font-black text-[#43f08a]">29 € / мес.</span>
+                  <span className="text-lg font-mono font-black text-[#43f08a]">19 € / мес.</span>
                 </div>
                 <p className="text-[11px] text-[#8f9cae]">
-                  Основният източник на месечен абонаментен доход (при 100 абоната = 2 900 €/мес.).
+                  Основният източник на месечен абонаментен доход (при 100 абоната = 1 900 €/мес.).
                 </p>
                 <ul className="space-y-1.5 text-xs text-white font-mono">
-                  <li>✓ Пълен достъп до 9-панелния терминал (/analysis)</li>
+                  <li>✓ Пълен достъп до терминала за Анализ (/analysis)</li>
                   <li>✓ Поасон + Диксън-Коулс + Модели за Корнери и Картони</li>
                   <li>✓ Матрица за сравнение на 5 букмейкъра (Best Price)</li>
                   <li>✓ Пълен тракер „Моите залози“ с Кели управление</li>
@@ -287,18 +302,139 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
                   <span className="text-xs font-mono font-bold text-amber-300 uppercase">
                     3. INSTITUTIONAL VIP
                   </span>
-                  <span className="text-lg font-mono font-black text-amber-300">59 € / мес.</span>
+                  <span className="text-lg font-mono font-black text-amber-300">49 € / мес.</span>
                 </div>
                 <p className="text-[11px] text-[#8f9cae]">
-                  За сериозни играчи, които търсят Steam Moves, Монте Карло и ранни сигнали.
+                  За сериозни играчи, които търсят автоматичен Telegram/Discord Бот, Steam Moves и T-60 състави.
                 </p>
                 <ul className="space-y-1.5 text-xs text-white font-mono">
                   <li>✓ Всичко от план Pro Quant Trader</li>
+                  <li>✓ Автоматичен VIP Telegram &amp; Discord Бот (&gt;5% EV)</li>
                   <li>✓ Радар за Падащи Коефициенти &amp; Steam Moves в реално време</li>
-                  <li>✓ 10,000-Run Монте Карло Стрес-Тест &amp; Decision Passports</li>
                   <li>✓ Моментни известия 60 мин. преди мача (T-60 Lineups)</li>
                   <li>✓ Приоритетен VIP Сигнал на Деня</li>
                 </ul>
+              </div>
+            </div>
+
+            {/* Live Status & 1-Click Test Bar for Telegram Bot & Stripe Checkout */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
+              <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-cyan-300 uppercase">
+                    ✈️ TELEGRAM BOT &amp; СОЦИАЛНИ МРЕЖИ
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      overview?.telegram?.configured
+                        ? 'bg-[#092618] text-[#43f08a] border border-[#43f08a]/40'
+                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                    }`}
+                  >
+                    {overview?.telegram?.configured
+                      ? `🟢 СВЪРЗАН (${overview.telegram.chatId})`
+                      : '🟡 ЧАКА TELEGRAM_BOT_TOKEN В .ENV'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#8f9cae] leading-relaxed">
+                  За да активираш автоматичното публикуване в Telegram, създай бот чрез <code>@BotFather</code>, направи го администратор в твоя канал (напр. <code>@oddspira</code>) и добави <code>TELEGRAM_BOT_TOKEN</code> и <code>TELEGRAM_CHAT_ID</code> във файла <code>/var/www/oddspira/.env</code>.
+                </p>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const res = await fetch('/api/social/telegram-broadcast', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          text: '🔥 ODDSPIRA LIVE TEST SIGNAL 🔥\n✅ Връзката между oddspira.com и Telegram бота работи успешно!',
+                        }),
+                      });
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setStatusToast('✓ Тестовият сигнал беше публикуван успешно в Telegram канала!');
+                      } else {
+                        setStatusToast(
+                          `⚠️ Telegram статус: ${
+                            data?.message || data?.result?.description || 'Провери TELEGRAM_BOT_TOKEN и правата на бота в канала'
+                          }`
+                        );
+                      }
+                      setTimeout(() => setStatusToast(null), 5000);
+                    } catch {
+                      setStatusToast('⚠️ Грешка при тест на Telegram бота.');
+                    }
+                  }}
+                  className="w-full py-2 rounded-lg bg-cyan-400/15 border border-cyan-400/50 hover:bg-cyan-400/25 text-cyan-200 font-bold cursor-pointer transition-colors"
+                >
+                  📲 Изпрати Тестов Пост към Telegram Канала →
+                </button>
+              </div>
+
+              <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-bold text-[#43f08a] uppercase">
+                    💳 STRIPE ПЛАТЕЖЕН ТЕРМИНАЛ (19€ / 49€)
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                      overview?.monetization?.stripeConfigured
+                        ? 'bg-[#092618] text-[#43f08a] border border-[#43f08a]/40'
+                        : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                    }`}
+                  >
+                    {overview?.monetization?.stripeConfigured
+                      ? '🟢 LIVE STRIPE CHECKOUT АКТИВЕН'
+                      : '🟡 SANDBOX РЕЖИМ (ЧАКА STRIPE_SECRET_KEY)'}
+                  </span>
+                </div>
+                <p className="text-[11px] text-[#8f9cae] leading-relaxed">
+                  Модулът за картови плащания (<code>/api/stripe/create-checkout-session</code> и <code>/api/stripe/webhook</code>) е вече вграден в сървъра! Когато сложиш своя <code>STRIPE_SECRET_KEY</code> в <code>.env</code>, бутоните автоматично отварят реалната платежна страница на Stripe.
+                </p>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/stripe/create-checkout-session', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ planId: 'pro', email: 'golemboi9@gmail.com' }),
+                      });
+                      const data = await res.json();
+                      if (data?.liveStripe && data?.checkoutUrl) {
+                        window.location.href = data.checkoutUrl;
+                        return;
+                      }
+                      setStatusToast(`✓ Тест на Pro (19€): ${data?.message || 'OK'}`);
+                      loadOverview();
+                      setTimeout(() => setStatusToast(null), 5000);
+                    }}
+                    className="flex-1 py-2 rounded-lg bg-[#43f08a] hover:bg-[#56f498] text-[#04130a] font-bold cursor-pointer transition-colors"
+                  >
+                    💳 Тест Pro (19€)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/stripe/create-checkout-session', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ planId: 'vip', email: 'golemboi9@gmail.com' }),
+                      });
+                      const data = await res.json();
+                      if (data?.liveStripe && data?.checkoutUrl) {
+                        window.location.href = data.checkoutUrl;
+                        return;
+                      }
+                      setStatusToast(`✓ Тест на VIP (49€): ${data?.message || 'OK'}`);
+                      loadOverview();
+                      setTimeout(() => setStatusToast(null), 5000);
+                    }}
+                    className="flex-1 py-2 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#120b02] font-bold cursor-pointer transition-colors"
+                  >
+                    👑 Тест VIP (49€)
+                  </button>
+                </div>
               </div>
             </div>
 

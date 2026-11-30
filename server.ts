@@ -6814,6 +6814,12 @@ async function startServer() {
         .prepare("SELECT setting_value FROM app_settings WHERE setting_key = 'monetization_mode'")
         .get() as { setting_value: string } | undefined;
 
+      const stripePayments = db
+        .prepare(
+          'SELECT id, session_id as sessionId, customer_email as customerEmail, plan_tier as planTier, amount_eur as amountEur, status, created_at as createdAt FROM stripe_payments ORDER BY id DESC LIMIT 20'
+        )
+        .all();
+
       res.json({
         apiFootball: {
           plan: 'API-Football Pro ($19/mo)',
@@ -6829,6 +6835,12 @@ async function startServer() {
           configured: Boolean(process.env.BREVO_API_KEY),
           senderEmail: process.env.SENDER_EMAIL || 'quant@oddspira.com',
           senderName: process.env.SENDER_NAME || 'Oddspira Quant Intelligence',
+        },
+        telegram: {
+          configured: Boolean(process.env.TELEGRAM_BOT_TOKEN),
+          chatId: process.env.TELEGRAM_CHAT_ID || '@oddspira',
+          vipChatConfigured: Boolean(process.env.TELEGRAM_VIP_CHAT_ID),
+          discordConfigured: Boolean(process.env.DISCORD_VIP_WEBHOOK_URL),
         },
         monetization: {
           mode: modeRow?.setting_value || process.env.MONETIZATION_MODE || 'EARLY_ACCESS_FREE',
@@ -6867,6 +6879,7 @@ async function startServer() {
         users,
         subscribers,
         emailLogs,
+        stripePayments,
       });
     } catch (err) {
       console.error('Admin overview error:', err);
