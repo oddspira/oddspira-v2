@@ -4082,17 +4082,17 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
           </div>
 
           {/* Center 3-Column Scoreboard */}
-          <div className="relative z-20 grid grid-cols-1 sm:grid-cols-11 gap-4 items-center my-5">
+          <div className="relative z-20 grid grid-cols-1 sm:grid-cols-11 gap-4 items-center my-4 sm:my-5">
             {/* Home Team (4 cols) */}
-            <div className="sm:col-span-4 flex items-center justify-center sm:justify-start gap-4">
+            <div className="sm:col-span-4 flex flex-col sm:flex-row items-center justify-center sm:justify-start gap-2.5 sm:gap-4 text-center sm:text-left">
               <TeamBadge
                 name={match.homeTeam}
                 logoUrl={liveIntel?.homeLogo || match.homeLogo}
                 teamId={match.homeTeamId}
                 size="lg"
-                className="w-16 h-16 text-base rounded-2xl"
+                className="w-14 h-14 sm:w-16 sm:h-16 text-base rounded-2xl shrink-0"
               />
-              <div className="space-y-1.5">
+              <div className="space-y-1.5 flex flex-col items-center sm:items-start">
                 <h1
                   onClick={(e) =>
                     openTeamProfile(
@@ -4123,7 +4123,7 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
 
             {/* Center Score Box (3 cols) */}
             <div className="sm:col-span-3 flex justify-center">
-              <div className="rounded-2xl border border-[#1f3144] bg-[#060b12]/90 px-7 py-3.5 text-center shadow-inner min-w-[150px]">
+              <div className="rounded-2xl border border-[#1f3144] bg-[#060b12]/90 px-6 sm:px-7 py-3 sm:py-3.5 text-center shadow-inner min-w-[140px] sm:min-w-[150px]">
                 {isLive ? (
                   <div className="inline-flex items-center gap-1.5 text-xs font-mono font-bold text-[#43f08a] mb-1">
                     <span className="w-2 h-2 rounded-full bg-[#43f08a] animate-ping" />
@@ -4142,8 +4142,8 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
             </div>
 
             {/* Away Team (4 cols) */}
-            <div className="sm:col-span-4 flex items-center justify-center sm:justify-end gap-4 text-right">
-              <div className="space-y-1.5 flex flex-col items-end">
+            <div className="sm:col-span-4 flex flex-col-reverse sm:flex-row items-center justify-center sm:justify-end gap-2.5 sm:gap-4 text-center sm:text-right">
+              <div className="space-y-1.5 flex flex-col items-center sm:items-end">
                 <h2
                   onClick={(e) =>
                     openTeamProfile(
@@ -4175,7 +4175,7 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
                 logoUrl={liveIntel?.awayLogo || match.awayLogo}
                 teamId={match.awayTeamId}
                 size="lg"
-                className="w-16 h-16 text-base rounded-2xl"
+                className="w-14 h-14 sm:w-16 sm:h-16 text-base rounded-2xl shrink-0"
               />
             </div>
           </div>
@@ -4345,16 +4345,18 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
                 50
               )
             }
-            className="rounded-xl border border-[#1e553b] bg-gradient-to-r from-[#0a2218] to-[#0c1d18] px-4 py-3 flex items-center justify-between cursor-pointer hover:border-[#43f08a] transition-all"
+            className="rounded-xl border border-[#1e553b] bg-gradient-to-r from-[#0a2218] to-[#0c1d18] px-3.5 sm:px-4 py-3 flex flex-wrap items-center justify-between gap-2 cursor-pointer hover:border-[#43f08a] transition-all"
           >
-            <div className="flex items-center gap-2.5">
-              <span className="w-6 h-6 rounded-full bg-[#22c55e]/20 border border-[#22c55e]/50 flex items-center justify-center text-[#43f08a] text-xs">
+            <div className="flex items-center gap-2">
+              <span className="w-6 h-6 rounded-full bg-[#22c55e]/20 border border-[#22c55e]/50 flex items-center justify-center text-[#43f08a] text-xs shrink-0">
                 📈
               </span>
               <span className="text-xs font-bold text-[#43f08a]">{t.valueDetected}</span>
             </div>
-            <span className="text-xs font-extrabold text-white">{bestMarketLabel}</span>
-            <span className="text-sm font-mono font-black text-[#43f08a]">+{edgePercent}%</span>
+            <div className="flex items-center gap-2 ml-auto">
+              <span className="text-xs font-extrabold text-white truncate max-w-[160px] sm:max-w-none">{bestMarketLabel}</span>
+              <span className="text-sm font-mono font-black text-[#43f08a] shrink-0">+{edgePercent}%</span>
+            </div>
           </div>
         </div>
       </div>

@@ -218,7 +218,7 @@ export function BrandLogo({
         </div>
 
         {tagline ? (
-          <span className="text-[10px] sm:text-[11px] font-sans font-medium text-[#8f9cae] mt-1 tracking-tight">
+          <span className="hidden sm:block text-[10px] sm:text-[11px] font-sans font-medium text-[#8f9cae] mt-1 tracking-tight">
             {tagline}
           </span>
         ) : showSubtitle ? (

@@ -2066,10 +2066,10 @@ export function LiveMatchesBoard({
           </div>
 
           {/* 3. SEARCH, DROPDOWNS & COMPACT / SOUND CONTROLS ROW */}
-          <div className="flex flex-wrap items-center justify-between gap-2.5">
-            <div className="flex flex-wrap items-center gap-2 flex-1">
+          <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-between gap-2.5">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 flex-1">
               {/* Search Box */}
-              <div className="relative min-w-[200px] flex-1 sm:flex-initial sm:w-56">
+              <div className="col-span-2 relative min-w-[180px] flex-1 sm:flex-initial sm:w-56">
                 <input
                   type="text"
                   value={searchQuery}
@@ -2093,7 +2093,7 @@ export function LiveMatchesBoard({
               <select
                 value={countryFilter}
                 onChange={(e) => setCountryFilter(e.target.value)}
-                className="rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer"
+                className="w-full sm:w-auto rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer truncate"
               >
                 <option value="all">{t.allCountries}</option>
                 {countries.map((c) => (
@@ -2107,7 +2107,7 @@ export function LiveMatchesBoard({
               <select
                 value={leagueFilter}
                 onChange={(e) => setLeagueFilter(e.target.value)}
-                className="rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer"
+                className="w-full sm:w-auto rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer truncate"
               >
                 <option value="all">{t.allLeagues}</option>
                 {leagues.map((l) => (
@@ -2121,7 +2121,7 @@ export function LiveMatchesBoard({
               <select
                 value={timeFilter}
                 onChange={(e) => setTimeFilter(e.target.value)}
-                className="rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer"
+                className="w-full sm:w-auto rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer truncate"
               >
                 <option value="all">{t.allTimes}</option>
                 <option value="live">{t.liveNow}</option>
@@ -2132,7 +2132,7 @@ export function LiveMatchesBoard({
               <select
                 value={marketFilter}
                 onChange={(e) => setMarketFilter(e.target.value)}
-                className="rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer"
+                className="w-full sm:w-auto rounded-xl border border-[#1a2636] bg-[#0b1119] px-3 py-2 text-xs text-neutral-300 focus:border-[#43f08a] focus:outline-none cursor-pointer truncate"
               >
                 <option value="all">{t.allMarkets}</option>
                 <option value="value">+EV Value Markets</option>
@@ -2141,7 +2141,7 @@ export function LiveMatchesBoard({
             </div>
 
             {/* Right Controls: Compact & Sound Alerts */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between sm:justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setIsCompact(!isCompact)}
@@ -2247,17 +2247,17 @@ export function LiveMatchesBoard({
                     {/* Teams & Big Score (Clickable to open MatchDetailPage) */}
                     <div
                       onClick={() => openMatchView(featuredMatch)}
-                      className="flex items-center justify-between gap-2 pt-1 cursor-pointer group"
+                      className="grid grid-cols-11 sm:flex items-center justify-between gap-2 pt-1 cursor-pointer group"
                     >
                       {/* Home Team */}
-                      <div className="flex items-center gap-2.5">
+                      <div className="col-span-4 flex items-center gap-2 min-w-0">
                         <TeamBadge
                           name={featuredMatch.homeTeam}
                           logoUrl={featuredMatch.homeLogo}
                           teamId={featuredMatch.homeTeamId}
                           size="md"
                         />
-                        <div>
+                        <div className="min-w-0">
                           <div
                             onClick={(e) =>
                               openTeamProfile(
@@ -2271,7 +2271,7 @@ export function LiveMatchesBoard({
                                 e
                               )
                             }
-                            className="text-sm sm:text-base font-extrabold text-white hover:text-[#43f08a] hover:underline transition-colors leading-tight cursor-pointer"
+                            className="text-xs sm:text-base font-extrabold text-white hover:text-[#43f08a] hover:underline transition-colors leading-tight cursor-pointer truncate"
                             title={featuredMatch.homeTeam}
                           >
                             {featuredMatch.homeTeam}
@@ -2289,13 +2289,13 @@ export function LiveMatchesBoard({
                       </div>
 
                       {/* Center Score (or VS if Pre-Match) */}
-                      <div className="text-center px-2 shrink-0">
-                        <div className="text-2xl sm:text-3xl font-black text-white font-mono tracking-tight tabular-nums">
+                      <div className="col-span-3 text-center px-1 sm:px-2 shrink-0">
+                        <div className="text-xl sm:text-3xl font-black text-white font-mono tracking-tight tabular-nums">
                           {hasFeatStarted
                             ? `${featuredMatch.homeScore} - ${featuredMatch.awayScore}`
                             : 'VS'}
                         </div>
-                        <span className="inline-block mt-1 px-2 py-0.5 rounded bg-[#14202e] border border-[#233549] text-[10px] font-mono text-neutral-300">
+                        <span className="inline-block mt-1 px-1.5 sm:px-2 py-0.5 rounded bg-[#14202e] border border-[#233549] text-[9px] sm:text-[10px] font-mono text-neutral-300 truncate max-w-full">
                           {hasFeatStarted
                             ? featuredMatch.halftimeScore ||
                               `LIVE ${featuredMatch.minute || 1}'`
@@ -2304,8 +2304,8 @@ export function LiveMatchesBoard({
                       </div>
 
                       {/* Away Team */}
-                      <div className="flex items-center gap-2.5 text-right">
-                        <div>
+                      <div className="col-span-4 flex items-center justify-end gap-2 text-right min-w-0">
+                        <div className="min-w-0">
                           <div
                             onClick={(e) =>
                               openTeamProfile(
@@ -2319,7 +2319,7 @@ export function LiveMatchesBoard({
                                 e
                               )
                             }
-                            className="text-sm sm:text-base font-extrabold text-white hover:text-[#43f08a] hover:underline transition-colors leading-tight cursor-pointer"
+                            className="text-xs sm:text-base font-extrabold text-white hover:text-[#43f08a] hover:underline transition-colors leading-tight cursor-pointer truncate"
                             title={featuredMatch.awayTeam}
                           >
                             {featuredMatch.awayTeam}
@@ -2860,7 +2860,7 @@ export function LiveMatchesBoard({
                     </div>
 
                     {/* Col 9: Real Shots (ONLY rendered when official real optical stats exist!) */}
-                    <div className="lg:col-span-1 flex lg:flex-col items-center justify-center gap-1 font-mono text-[11px]">
+                    <div className="hidden lg:flex lg:col-span-1 lg:flex-col items-center justify-center gap-1 font-mono text-[11px]">
                       {hasRowRealStats ? (
                         <>
                           <div className="flex items-center gap-1.5">
@@ -2911,7 +2911,7 @@ export function LiveMatchesBoard({
                     </div>
 
                     {/* Col 10: POS Circular Donut (ONLY rendered when official real optical stats exist!) */}
-                    <div className="lg:col-span-1 flex items-center justify-center gap-1.5">
+                    <div className="hidden lg:flex lg:col-span-1 items-center justify-center gap-1.5">
                       {hasRowRealStats ? (
                         <>
                           <svg className="w-9 h-9 -rotate-90 shrink-0" viewBox="0 0 36 36">
@@ -2965,9 +2965,13 @@ export function LiveMatchesBoard({
                     </div>
 
                     {/* Col 11-12: Real Corners / Attacks + Add Bet / Details Buttons */}
-                    <div className="lg:col-span-2 flex items-center justify-between gap-2">
+                    <div className="lg:col-span-2 flex items-center justify-between gap-2 pt-1 lg:pt-0 border-t lg:border-t-0 border-[#16202e]">
                       {hasRowRealStats ? (
-                        <div className="flex items-center gap-1.5 font-mono text-[11px] flex-1">
+                        <div className="flex items-center gap-2 font-mono text-[11px] flex-1">
+                          {/* On mobile/tablet (< lg), also show compact Shots & Possession pills inline */}
+                          <span className="lg:hidden text-[10px] text-neutral-300 bg-[#111a26] px-2 py-0.5 rounded border border-[#1d2c3f]">
+                            🎯 {match.stats.shotsHome ?? 0}:{match.stats.shotsAway ?? 0} · ⏱ {posHome}%/{posAway}%
+                          </span>
                           <span className="font-bold text-white tabular-nums">{daHome}</span>
                           <div className="flex-1 h-1.5 rounded-full bg-[#162230] overflow-hidden flex min-w-[36px]">
                             <div
@@ -2982,20 +2986,20 @@ export function LiveMatchesBoard({
                           <span className="text-neutral-400 tabular-nums">{daAway}</span>
                         </div>
                       ) : (
-                        <div className="flex flex-col items-center justify-center font-mono text-[10px] text-[#64748b] flex-1">
-                          <span className="text-neutral-500 font-bold">— / —</span>
-                          <span className="text-[9px] text-[#475569]">
+                        <div className="flex lg:flex-col items-center justify-start lg:justify-center font-mono text-[10px] text-[#64748b] flex-1 gap-1.5 lg:gap-0">
+                          <span className="hidden lg:inline text-neutral-500 font-bold">— / —</span>
+                          <span className="text-[10px] lg:text-[9px] text-[#64748b] lg:text-[#475569]">
                             {hasStarted
                               ? language === 'bg'
-                                ? 'НЯМА ДАННИ'
-                                : 'NO STATS'
+                                ? 'БЕЗ ОПТИЧНА СТАТИСТИКА'
+                                : 'NO OPTICAL STATS'
                               : 'PRE-MATCH'}
                           </span>
                         </div>
                       )}
 
-                      {/* Action Buttons: Add Bet (Direct to My Bets) & Details */}
-                      <div className="flex flex-col gap-1.5 shrink-0">
+                      {/* Action Buttons: Side-by-side on mobile/tablet, stacked on lg desktop */}
+                      <div className="flex flex-row lg:flex-col gap-1.5 shrink-0">
                         <button
                           type="button"
                           onClick={() => handleDirectAddBet(match)}
@@ -3006,7 +3010,7 @@ export function LiveMatchesBoard({
                         <button
                           type="button"
                           onClick={() => openMatchView(match)}
-                          className="px-3 py-1 rounded-lg border border-[#1c2a3b] bg-[#0c131d] hover:border-neutral-600 text-[10px] text-neutral-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                          className="px-3 py-1.5 lg:py-1 rounded-lg border border-[#1c2a3b] bg-[#0c131d] hover:border-neutral-600 text-[11px] lg:text-[10px] text-neutral-300 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                         >
                           {t.details}
                         </button>
@@ -3022,7 +3026,10 @@ export function LiveMatchesBoard({
         {/* =============================================================== */}
         {/* RIGHT SIDEBAR COLUMN (3 COLS): Quick Bet Slip & My Bets */}
         {/* =============================================================== */}
-        <div className="xl:col-span-3 space-y-5 xl:sticky xl:top-20">
+        <div
+          id="live-quick-betslip-panel"
+          className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-5 xl:sticky xl:top-20 items-start"
+        >
           {/* CARD 1: Quick Bet Slip */}
           <div className="rounded-2xl border border-[#182434] bg-[#0a1018] p-4 shadow-2xl space-y-3.5">
             {/* Header */}
@@ -3536,6 +3543,45 @@ export function LiveMatchesBoard({
           </div>
         </div>
       )}
+
+      {/* Floating Mobile & Tablet Quick Bet Slip Bar (< xl) when selections exist */}
+      {slipItems.length > 0 && (
+        <div className="xl:hidden fixed bottom-4 left-3 right-3 sm:left-auto sm:right-5 sm:w-96 z-40">
+          <div className="rounded-2xl border border-[#43f08a] bg-[#07130e]/95 backdrop-blur-md px-4 py-3 shadow-[0_12px_35px_rgba(0,0,0,0.85)] flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                setSlipOpen(true);
+                document
+                  .getElementById('live-quick-betslip-panel')
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              }}
+              className="flex items-center gap-2.5 text-left min-w-0 flex-1 cursor-pointer"
+            >
+              <span className="w-6 h-6 rounded-lg bg-[#43f08a] text-[#04130b] font-mono font-black text-xs flex items-center justify-center shrink-0">
+                {slipItems.length}
+              </span>
+              <div className="min-w-0">
+                <div className="text-xs font-extrabold text-white truncate">
+                  {t.quickBetSlip} · @{combinedOdds.toFixed(2)}
+                </div>
+                <div className="text-[10px] font-mono text-[#43f08a] truncate">
+                  {t.potentialPayout}: €{potentialPayout.toFixed(2)}
+                </div>
+              </div>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSaveSlipToMyBets}
+              className="px-3.5 py-2 rounded-xl bg-[#22c55e] hover:bg-[#43f08a] text-[#04130b] font-extrabold text-xs whitespace-nowrap cursor-pointer shrink-0 shadow-md"
+            >
+              {t.saveToMyBets}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
+

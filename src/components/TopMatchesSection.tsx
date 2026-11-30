@@ -1468,9 +1468,9 @@ export function TopMatchesSection({
       {/* =================================================================== */}
       {/* ROW 1: Top Matches Today (6) | Odds & Value Insights (3) | Bet Tracker (3) */}
       {/* =================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 items-stretch">
         {/* PANEL 1: Top Matches Today + Quick Access to Tools (6 cols) */}
-        <div className="lg:col-span-6 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
+        <div className="md:col-span-2 lg:col-span-6 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
           {/* Header */}
           <div className="flex items-center justify-between mb-3.5">
             <div className="flex items-center gap-2">
@@ -1932,9 +1932,9 @@ export function TopMatchesSection({
       {/* =================================================================== */}
       {/* ROW 2: Key Stats (3) | Popular Leagues (6) | Football News (3)      */}
       {/* =================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-5 items-stretch">
         {/* PANEL 1: Key Stats (3 cols) */}
-        <div className="lg:col-span-3 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
+        <div className="md:col-span-1 lg:col-span-3 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3.5">
             <div className="flex items-center gap-2">
               <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2072,7 +2072,7 @@ export function TopMatchesSection({
         </div>
 
         {/* PANEL 2: Popular Leagues (6 cols) */}
-        <div className="lg:col-span-6 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
+        <div className="md:col-span-2 lg:col-span-6 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3.5">
             <div className="flex items-center gap-2">
               <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2154,7 +2154,7 @@ export function TopMatchesSection({
         </div>
 
         {/* PANEL 3: Football News (3 cols) */}
-        <div className="lg:col-span-3 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
+        <div className="md:col-span-1 lg:col-span-3 rounded-2xl border border-[#1b2637] bg-[#070c14] p-4 sm:p-5 shadow-[0_15px_40px_rgba(0,0,0,0.6)] flex flex-col justify-between">
           <div className="flex items-center justify-between mb-3.5">
             <div className="flex items-center gap-2">
               <svg className="w-4 h-4 text-emerald-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2397,7 +2397,7 @@ export function TopMatchesSection({
 
           <form
             onSubmit={handleNewsletterSubmit}
-            className="w-full md:w-auto flex items-center sm:min-w-[380px] lg:min-w-[460px]"
+            className="w-full md:w-auto flex items-center sm:min-w-[360px] lg:min-w-[440px] max-w-full"
           >
             <input
               type="email"
@@ -2405,11 +2405,11 @@ export function TopMatchesSection({
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
               placeholder={t.emailPlaceholder}
-              className="flex-1 bg-[#0c131d] border border-[#1e2b3e] border-r-0 rounded-l-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-emerald-500/60"
+              className="min-w-0 flex-1 bg-[#0c131d] border border-[#1e2b3e] border-r-0 rounded-l-xl px-3.5 py-2.5 text-xs text-white placeholder-neutral-500 focus:outline-none focus:border-emerald-500/60"
             />
             <button
               type="submit"
-              className="px-6 py-2.5 rounded-r-xl font-bold text-xs text-[#05130b] bg-[#35c45a] hover:bg-[#3dd664] transition-colors cursor-pointer shrink-0"
+              className="px-4 sm:px-6 py-2.5 rounded-r-xl font-bold text-xs text-[#05130b] bg-[#35c45a] hover:bg-[#3dd664] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               {t.subscribeBtn}
             </button>

@@ -476,7 +476,7 @@ export function Header({
             </button>
 
             {isAlertsOpen && (
-              <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-[#0b0f19] border border-[#43f08a]/50 shadow-2xl p-3.5 z-50 space-y-2.5">
+              <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[70px] sm:top-auto sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#0b0f19] border border-[#43f08a]/50 shadow-2xl p-3.5 z-50 space-y-2.5">
                 <div className="flex items-center justify-between border-b border-[#1c283d] pb-2">
                   <span className="text-[10px] font-mono font-bold uppercase text-[#43f08a]">
                     {t.alertsTitle} ({unreadCount})
@@ -550,10 +550,10 @@ export function Header({
             <button
               type="button"
               onClick={onOpenAdmin}
-              className="px-2 py-1.5 rounded-lg bg-[#0d1f18] hover:bg-[#132e23] border border-[#43f08a]/40 text-[11px] font-mono font-bold text-[#43f08a] transition-colors cursor-pointer whitespace-nowrap"
+              className="px-1.5 sm:px-2 py-1.5 rounded-lg bg-[#0d1f18] hover:bg-[#132e23] border border-[#43f08a]/40 text-[11px] font-mono font-bold text-[#43f08a] transition-colors cursor-pointer whitespace-nowrap"
               title="Admin, Monetization, Brevo & OVHcloud Control"
             >
-              ⚙️ Admin
+              ⚙️ <span className="hidden sm:inline">Admin</span>
             </button>
           )}
 
@@ -564,7 +564,7 @@ export function Header({
               title="Select Platform Language (12 Global Markets)"
               value={language}
               onChange={(e) => setLanguage(e.target.value as Language)}
-              className="bg-[#070b11] border border-[#1e2638] rounded-lg px-2 py-1.5 text-xs font-mono font-bold text-[#f7f8fb] focus:outline-none focus:border-[#43f08a] cursor-pointer hover:border-[#2a374d] transition-colors duration-150"
+              className="bg-[#070b11] border border-[#1e2638] rounded-lg px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs font-mono font-bold text-[#f7f8fb] focus:outline-none focus:border-[#43f08a] cursor-pointer hover:border-[#2a374d] transition-colors duration-150 max-w-[68px] sm:max-w-none"
             >
               <option value="bg">БГ · Български</option>
               <option value="en">EN · English</option>
@@ -616,16 +616,16 @@ export function Header({
               {/* Main Interactive Button with Specular Rim & Shimmer */}
               <button
                 onClick={onOpenJoinModal}
-                className="relative px-4 sm:px-5 py-2 rounded-xl font-black text-xs sm:text-sm text-[#05130b] bg-gradient-to-r from-[#43f08a] via-[#3fe384] to-[#2cd873] hover:from-[#56f498] hover:to-[#38e07e] transition-all duration-200 whitespace-nowrap cursor-pointer shadow-[inset_0_1px_1px_rgba(255,255,255,0.7),0_3px_12px_rgba(67,240,138,0.4)] hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_5px_20px_rgba(67,240,138,0.55)] flex items-center gap-1.5 overflow-hidden active:scale-95 uppercase"
+                className="relative px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-xl font-black text-xs sm:text-sm text-[#05130b] bg-gradient-to-r from-[#43f08a] via-[#3fe384] to-[#2cd873] hover:from-[#56f498] hover:to-[#38e07e] transition-all duration-200 whitespace-nowrap cursor-pointer shadow-[inset_0_1px_1px_rgba(255,255,255,0.7),0_3px_12px_rgba(67,240,138,0.4)] hover:shadow-[inset_0_1px_1px_rgba(67,240,138,0.9),0_5px_20px_rgba(67,240,138,0.55)] flex items-center gap-1 sm:gap-1.5 overflow-hidden active:scale-95 uppercase"
               >
                 <div
                   className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none"
                   aria-hidden="true"
                 />
-                <span className="relative z-10 tracking-tight font-extrabold uppercase text-[11px] sm:text-xs">
-                  JOIN ODDSPIRA
+                <span className="relative z-10 tracking-tight font-extrabold uppercase text-[10px] sm:text-xs">
+                  JOIN <span className="hidden sm:inline">ODDSPIRA</span>
                 </span>
-                <span className="relative z-10 text-xs sm:text-sm font-black transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
+                <span className="relative z-10 text-[11px] sm:text-sm font-black transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                   ↗
                 </span>
               </button>
@@ -634,8 +634,8 @@ export function Header({
         </div>
       </div>
 
-      {/* Mobile Navigation Strip */}
-      <div className="lg:hidden flex items-center justify-between overflow-x-auto no-scrollbar px-4 py-2 bg-[#05080c] border-t border-[#18202c] text-xs">
+      {/* Mobile & Tablet Navigation Strip */}
+      <div className="lg:hidden flex items-center justify-start sm:justify-between gap-1.5 overflow-x-auto no-scrollbar px-3 sm:px-4 py-2 bg-[#05080c] border-t border-[#18202c] text-xs">
         <button
           onClick={() => setActiveTab('live')}
           className={`px-2.5 py-1 rounded whitespace-nowrap transition-colors duration-150 cursor-pointer ${

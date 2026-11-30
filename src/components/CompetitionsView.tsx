@@ -2273,9 +2273,9 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
       {/* =================================================================== */}
       {/* ROW 4: MAIN 4-PANEL LEAGUE HUB (Standings 5 | Top Scorers 2 | Upcoming 3 | Glance 2) */}
       {/* =================================================================== */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-12 gap-5 items-stretch">
         {/* PANEL 1 (Left 5 cols): Active League Standings & 6 Sub-Tabs */}
-        <div className="xl:col-span-5 rounded-2xl border border-[#182434] bg-[#0a1018] p-5 flex flex-col justify-between shadow-xl space-y-4">
+        <div className="md:col-span-2 xl:col-span-5 rounded-2xl border border-[#182434] bg-[#0a1018] p-4 sm:p-5 flex flex-col justify-between shadow-xl space-y-4">
           <div className="space-y-3">
             {/* League Header + Change League Dropdown */}
             <div className="flex items-center justify-between gap-2">
@@ -2812,7 +2812,7 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
         </div>
 
         {/* PANEL 2 (Center-Left 2 cols): Top Scorers */}
-        <div className="xl:col-span-2 rounded-2xl border border-[#182434] bg-[#0a1018] p-4 flex flex-col justify-between shadow-xl space-y-3">
+        <div className="md:col-span-1 xl:col-span-2 rounded-2xl border border-[#182434] bg-[#0a1018] p-4 flex flex-col justify-between shadow-xl space-y-3">
           <div className="flex items-center justify-between border-b border-[#162232] pb-2.5">
             <h3 className="text-sm font-extrabold text-white">{t.topScorers}</h3>
             <button
@@ -2907,7 +2907,7 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
         </div>
 
         {/* PANEL 3 (Center-Right 3 cols): Upcoming Fixtures */}
-        <div className="xl:col-span-3 rounded-2xl border border-[#182434] bg-[#0a1018] p-4 flex flex-col justify-between shadow-xl space-y-3">
+        <div className="md:col-span-1 xl:col-span-3 rounded-2xl border border-[#182434] bg-[#0a1018] p-4 flex flex-col justify-between shadow-xl space-y-3">
           <div className="flex items-center justify-between border-b border-[#162232] pb-2.5">
             <h3 className="text-sm font-extrabold text-white">{t.upcomingFixtures}</h3>
             <button
@@ -2999,7 +2999,7 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
 
         {/* PANEL 4 (Right 2 cols): League at a Glance (100% Real Calculated Stats from Standings) */}
         {activeLeague.glance && (
-          <div className="xl:col-span-2 rounded-2xl border border-[#182434] bg-[#0a1018] p-4 flex flex-col justify-between shadow-xl space-y-3">
+          <div className="md:col-span-2 xl:col-span-2 rounded-2xl border border-[#182434] bg-[#0a1018] p-4 flex flex-col justify-between shadow-xl space-y-3">
             <div className="border-b border-[#162232] pb-2.5">
               <h3 className="text-sm font-extrabold text-white">{t.leagueAtGlance}</h3>
             </div>
