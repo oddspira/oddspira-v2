@@ -133,7 +133,59 @@ export function MasterAnalysisDashboard({
       ? `${m.leagueCountry} · ${m.league}`
       : m.league;
 
-  // Competition Filter & Selected Match (with Country, League Logo & Match Count)
+  // Clean Command Bar Filter States: Status Tab, Country Dropdown, League Dropdown, Search Query, Pagination
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'LIVE' | 'UPCOMING' | 'FINISHED' | 'EV'>('ALL');
+  const [selectedCountry, setSelectedCountry] = useState<string>('ALL');
+  const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [arenaPage, setArenaPage] = useState<number>(0);
+
+  // Status counts across all matches
+  const statusCounts = useMemo(() => {
+    let live = 0;
+    let upcoming = 0;
+    let finished = 0;
+    let ev = 0;
+    for (const m of matches) {
+      if (m.status === 'LIVE') live += 1;
+      else if (m.status === 'FINISHED') finished += 1;
+      else upcoming += 1;
+      if (m.valueBetDetected && m.valueBetDetected.evPercent >= 3.0) ev += 1;
+    }
+    return { all: matches.length, live, upcoming, finished, ev };
+  }, [matches]);
+
+  // Step 1: Matches filtered by Status Tab & Search Query
+  const statusFilteredMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return matches.filter((m) => {
+      if (statusFilter === 'LIVE' && m.status !== 'LIVE') return false;
+      if (statusFilter === 'UPCOMING' && (m.status === 'LIVE' || m.status === 'FINISHED')) return false;
+      if (statusFilter === 'FINISHED' && m.status !== 'FINISHED') return false;
+      if (statusFilter === 'EV' && (!m.valueBetDetected || m.valueBetDetected.evPercent < 3.0)) {
+        return false;
+      }
+      if (q) {
+        const hay = `${m.homeTeam} ${m.awayTeam} ${m.league} ${m.leagueCountry || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [matches, statusFilter, searchQuery]);
+
+  // Step 2: Available Countries with match counts (based on current status filter)
+  const countriesList = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const m of statusFilteredMatches) {
+      const c = m.leagueCountry || 'International';
+      map.set(c, (map.get(c) || 0) + 1);
+    }
+    return Array.from(map.entries())
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name));
+  }, [statusFilteredMatches]);
+
+  // Step 3: Available Competitions (filtered by selectedCountry if a country is chosen)
   const competitions = useMemo(() => {
     const map = new Map<
       string,
@@ -146,7 +198,9 @@ export function MasterAnalysisDashboard({
         count: number;
       }
     >();
-    for (const m of matches) {
+    for (const m of statusFilteredMatches) {
+      const c = m.leagueCountry || 'International';
+      if (selectedCountry !== 'ALL' && c !== selectedCountry) continue;
       const key = getLeagueKey(m);
       const existing = map.get(key);
       if (existing) {
@@ -163,22 +217,36 @@ export function MasterAnalysisDashboard({
         });
       }
     }
-    return Array.from(map.values());
-  }, [matches]);
+    return Array.from(map.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [statusFilteredMatches, selectedCountry]);
 
-  const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
+  // Step 4: Final visible matches in the Arena selector
   const visibleMatches = useMemo(() => {
-    if (selectedLeague === 'ALL') return matches;
-    const list = matches.filter(
-      (m) => getLeagueKey(m) === selectedLeague || m.league === selectedLeague
-    );
-    return list.length > 0 ? list : matches;
-  }, [matches, selectedLeague]);
+    const list = statusFilteredMatches.filter((m) => {
+      const c = m.leagueCountry || 'International';
+      if (selectedCountry !== 'ALL' && c !== selectedCountry) return false;
+      if (
+        selectedLeague !== 'ALL' &&
+        getLeagueKey(m) !== selectedLeague &&
+        m.league !== selectedLeague
+      ) {
+        return false;
+      }
+      return true;
+    });
+    return list;
+  }, [statusFilteredMatches, selectedCountry, selectedLeague]);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setArenaPage(0);
+  }, [statusFilter, selectedCountry, selectedLeague, searchQuery]);
 
   const [selectedMatchId, setSelectedMatchId] = useState<string>(() => matches[0]?.id || '');
   const activeMatch = useMemo(() => {
     return (
       visibleMatches.find((m) => m.id === selectedMatchId) ||
+      matches.find((m) => m.id === selectedMatchId) ||
       visibleMatches[0] ||
       matches[0]
     );
@@ -712,9 +780,9 @@ export function MasterAnalysisDashboard({
           <div className="absolute inset-0 bg-gradient-to-b from-[#070b11]/85 via-[#070b11]/92 to-[#070b11]" />
         </div>
 
-        <div className="relative z-10 p-6 sm:p-8 space-y-6">
-          {/* Top Title & League Filter Strip */}
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div className="relative z-10 p-5 sm:p-7 space-y-5">
+          {/* Top Title & Status Tabs Row */}
+          <div className="flex flex-col xl:flex-row xl:items-end justify-between gap-4">
             <div className="max-w-2xl space-y-2">
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-md bg-[#43f08a]/10 border border-[#43f08a]/30 text-[11px] font-mono text-[#43f08a] uppercase tracking-wider">
                 <span className="w-2 h-2 rounded-full bg-[#43f08a] animate-ping" />
@@ -728,115 +796,351 @@ export function MasterAnalysisDashboard({
               </p>
             </div>
 
-            {/* League Filter Pills (with Country, League Emblem & Count) */}
-            <div className="flex flex-wrap items-center gap-1.5">
+            {/* Clean Status Tabs: Всички | На живо сега | Предстоящи днес | Завършили | Топ +EV */}
+            <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-[#172333] bg-[#070c13]/95 p-1.5 shrink-0">
               <button
-                onClick={() => setSelectedLeague('ALL')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all cursor-pointer flex items-center gap-1.5 ${
-                  selectedLeague === 'ALL'
-                    ? 'bg-[#43f08a] text-neutral-950 font-extrabold shadow-md shadow-[#43f08a]/20'
-                    : 'bg-neutral-900/90 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700'
+                type="button"
+                onClick={() => setStatusFilter('ALL')}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  statusFilter === 'ALL'
+                    ? 'bg-[#0f291e] border border-[#22c55e]/60 text-white shadow-sm'
+                    : 'text-[#8f9cae] hover:text-white border border-transparent'
                 }`}
               >
-                <span>🌍 {ui.allLeagues}</span>
-                <span
-                  className={`px-1.5 py-0.2 rounded text-[10px] ${
-                    selectedLeague === 'ALL'
-                      ? 'bg-neutral-950/20 text-neutral-950 font-black'
-                      : 'bg-neutral-800 text-neutral-400'
-                  }`}
-                >
-                  {matches.length}
+                <span>{language === 'bg' ? 'Всички мачове' : 'All Matches'}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-[#16a34a]/30 text-[#43f08a] font-mono text-[10px]">
+                  {statusCounts.all}
                 </span>
               </button>
-              {competitions.map((comp) => {
-                const isSelected = selectedLeague === comp.key;
-                return (
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter('LIVE')}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  statusFilter === 'LIVE'
+                    ? 'bg-[#0f291e] border border-[#22c55e]/60 text-[#43f08a] shadow-sm'
+                    : 'text-[#8f9cae] hover:text-white border border-transparent'
+                }`}
+              >
+                <span className="w-2 h-2 rounded-full bg-[#43f08a] animate-pulse" />
+                <span>{language === 'bg' ? 'На живо сега' : 'Live Now'}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-[#16202e] text-[#43f08a] font-mono text-[10px]">
+                  {statusCounts.live}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter('UPCOMING')}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  statusFilter === 'UPCOMING'
+                    ? 'bg-[#0f291e] border border-[#22c55e]/60 text-white shadow-sm'
+                    : 'text-[#8f9cae] hover:text-white border border-transparent'
+                }`}
+              >
+                <span>⏳ {language === 'bg' ? 'Предстоящи днес' : 'Upcoming Today'}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-[#16202e] text-neutral-300 font-mono text-[10px]">
+                  {statusCounts.upcoming}
+                </span>
+              </button>
+
+              {statusCounts.finished > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setStatusFilter('FINISHED')}
+                  className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                    statusFilter === 'FINISHED'
+                      ? 'bg-[#0f291e] border border-[#22c55e]/60 text-white shadow-sm'
+                      : 'text-[#8f9cae] hover:text-white border border-transparent'
+                  }`}
+                >
+                  <span>{language === 'bg' ? 'Завършили' : 'Finished'}</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#16202e] text-neutral-300 font-mono text-[10px]">
+                    {statusCounts.finished}
+                  </span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setStatusFilter('EV')}
+                className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                  statusFilter === 'EV'
+                    ? 'bg-[#0f291e] border border-[#22c55e]/60 text-[#43f08a] shadow-sm'
+                    : 'text-[#8f9cae] hover:text-[#43f08a] border border-transparent'
+                }`}
+              >
+                <span>⚡ {language === 'bg' ? 'Топ +EV Сигнали' : 'Top +EV Signals'}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-[#16a34a]/25 text-[#43f08a] font-mono text-[10px]">
+                  {statusCounts.ev}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* Clean 4-Control Dropdown Command Bar: Search | Country Dropdown | League Dropdown | Direct Match Dropdown */}
+          <div className="rounded-2xl border border-[#182436] bg-[#080e17]/95 p-3.5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-center shadow-inner">
+            {/* 1. Quick Team / League Search Input (3 cols) */}
+            <div className="lg:col-span-3 relative">
+              <label className="block text-[10px] font-mono uppercase text-[#64748b] mb-1">
+                {language === 'bg' ? '1. Търси отбор или лига' : '1. Search Team or League'}
+              </label>
+              <div className="relative">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    language === 'bg' ? 'Напр. Arsenal, Serie A...' : 'e.g. Arsenal, Serie A...'
+                  }
+                  className="w-full rounded-xl border border-[#1c2a3d] bg-[#0c1420] pl-3.5 pr-8 py-2 text-xs text-white placeholder-[#64748b] focus:border-[#43f08a] focus:outline-none"
+                />
+                {searchQuery ? (
                   <button
-                    key={comp.key}
-                    onClick={() => setSelectedLeague(comp.key)}
-                    title={comp.label}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all cursor-pointer flex items-center gap-1.5 ${
-                      isSelected
-                        ? 'bg-[#43f08a] text-neutral-950 font-extrabold shadow-md shadow-[#43f08a]/20'
-                        : 'bg-neutral-900/90 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700'
-                    }`}
+                    type="button"
+                    onClick={() => setSearchQuery('')}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-xs text-neutral-400 hover:text-white cursor-pointer"
                   >
-                    <LeagueBadge name={comp.league} logoUrl={comp.logo} size="xs" />
-                    <span>{comp.label}</span>
-                    <span
-                      className={`px-1.5 py-0.2 rounded text-[10px] ${
-                        isSelected
-                          ? 'bg-neutral-950/20 text-neutral-950 font-black'
-                          : 'bg-neutral-800 text-neutral-400'
-                      }`}
-                    >
-                      {comp.count}
+                    ✕
+                  </button>
+                ) : (
+                  <svg
+                    className="w-3.5 h-3.5 text-[#64748b] absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
+                    fill="none"
+                    viewBox="0 0 24 24"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                  >
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                  </svg>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Country Dropdown (3 cols) */}
+            <div className="lg:col-span-3">
+              <label className="block text-[10px] font-mono uppercase text-[#64748b] mb-1">
+                {language === 'bg' ? '2. Избери Държава' : '2. Select Country'}
+              </label>
+              <select
+                value={selectedCountry}
+                onChange={(e) => {
+                  setSelectedCountry(e.target.value);
+                  setSelectedLeague('ALL');
+                }}
+                className="w-full rounded-xl border border-[#1c2a3d] bg-[#0c1420] px-3 py-2 text-xs font-semibold text-white focus:border-[#43f08a] focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">
+                  🌍 {language === 'bg' ? 'Всички държави' : 'All Countries'} ({countriesList.length})
+                </option>
+                {countriesList.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name} ({c.count}{' '}
+                    {language === 'bg' ? (c.count === 1 ? 'мач' : 'мача') : 'matches'})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 3. League / Competition Dropdown (3 cols) */}
+            <div className="lg:col-span-3">
+              <label className="block text-[10px] font-mono uppercase text-[#64748b] mb-1">
+                {language === 'bg' ? '3. Избери Първенство / Лига' : '3. Select League'}
+              </label>
+              <select
+                value={selectedLeague}
+                onChange={(e) => setSelectedLeague(e.target.value)}
+                className="w-full rounded-xl border border-[#1c2a3d] bg-[#0c1420] px-3 py-2 text-xs font-semibold text-white focus:border-[#43f08a] focus:outline-none cursor-pointer"
+              >
+                <option value="ALL">
+                  🏆 {ui.allLeagues} ({competitions.length})
+                </option>
+                {competitions.map((comp) => (
+                  <option key={comp.key} value={comp.key}>
+                    {comp.label} ({comp.count})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {/* 4. Direct Match Selector Dropdown + Reset Button (3 cols) */}
+            <div className="lg:col-span-3">
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[10px] font-mono uppercase text-[#43f08a] font-bold">
+                  {language === 'bg' ? '4. Директен избор на мач' : '4. Direct Match Select'} (
+                  {visibleMatches.length})
+                </label>
+                {(statusFilter !== 'ALL' ||
+                  selectedCountry !== 'ALL' ||
+                  selectedLeague !== 'ALL' ||
+                  searchQuery !== '') && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('ALL');
+                      setSelectedCountry('ALL');
+                      setSelectedLeague('ALL');
+                      setSearchQuery('');
+                    }}
+                    className="text-[10px] font-mono text-[#43f08a] hover:underline cursor-pointer"
+                  >
+                    {language === 'bg' ? 'Изчисти ↺' : 'Reset ↺'}
+                  </button>
+                )}
+              </div>
+              <select
+                value={activeMatch.id}
+                onChange={(e) => setSelectedMatchId(e.target.value)}
+                className="w-full rounded-xl border border-[#43f08a]/50 bg-[#0c1a16] px-3 py-2 text-xs font-bold text-[#43f08a] focus:border-[#43f08a] focus:outline-none cursor-pointer"
+              >
+                {visibleMatches.map((m) => {
+                  const statusTag =
+                    m.status === 'LIVE'
+                      ? `🔴 LIVE ${m.minute || 1}' (${m.homeScore}-${m.awayScore})`
+                      : m.status === 'FINISHED'
+                      ? `FT (${m.homeScore}-${m.awayScore})`
+                      : `🕒 ${m.startTime}`;
+                  return (
+                    <option key={m.id} value={m.id} className="bg-[#0b1119] text-white">
+                      {statusTag} · {m.homeTeam} vs {m.awayTeam} ({getLeagueDisplayLabel(m)})
+                    </option>
+                  );
+                })}
+              </select>
+            </div>
+          </div>
+
+          {/* Interactive 4-Card Match Selector Strip with Pagination */}
+          {(() => {
+            const pageSize = 4;
+            const totalPages = Math.max(1, Math.ceil(visibleMatches.length / pageSize));
+            const safePage = Math.min(arenaPage, totalPages - 1);
+            const pageMatches = visibleMatches.slice(
+              safePage * pageSize,
+              safePage * pageSize + pageSize
+            );
+
+            return (
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div className="flex items-center gap-2 text-[11px] font-mono text-neutral-400 uppercase">
+                    <span>{ui.selectMatchLabel}</span>
+                    <span className="text-[#43f08a] font-bold">
+                      ({visibleMatches.length}{' '}
+                      {language === 'bg'
+                        ? visibleMatches.length === 1
+                          ? 'намерен мач'
+                          : 'намерени мача'
+                        : 'matches'}
+                      )
                     </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                  </div>
 
-          {/* Interactive Match Selector Strip */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-mono text-neutral-400 uppercase">
-              {ui.selectMatchLabel}
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-              {visibleMatches.slice(0, 8).map((m) => {
-                const isSelected = m.id === activeMatch.id;
-                const evVal = m.valueBetDetected?.evPercent || 6.4;
-                const leagueFullLabel = getLeagueDisplayLabel(m);
-                return (
-                  <button
-                    key={m.id}
-                    onClick={() => setSelectedMatchId(m.id)}
-                    className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2.5 cursor-pointer ${
-                      isSelected
-                        ? 'bg-[#0f1d27] border-[#43f08a] shadow-lg shadow-[#43f08a]/15'
-                        : 'bg-[#090e15]/90 border-neutral-800/80 hover:border-neutral-700'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono">
-                      <div className="flex items-center gap-1.5 min-w-0 flex-1" title={leagueFullLabel}>
-                        <LeagueBadge name={m.league} logoUrl={m.leagueLogo} size="xs" />
-                        <span className="text-neutral-300 truncate">{leagueFullLabel}</span>
-                      </div>
-                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/15 text-[#43f08a] font-bold shrink-0">
-                        +{evVal.toFixed(1)}% EV
+                  {totalPages > 1 && (
+                    <div className="flex items-center gap-2 text-xs font-mono">
+                      <span className="text-[11px] text-[#8f9cae]">
+                        {language === 'bg'
+                          ? `Стр. ${safePage + 1} от ${totalPages}`
+                          : `Page ${safePage + 1} of ${totalPages}`}
                       </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setArenaPage((p) => (p - 1 + totalPages) % totalPages)
+                        }
+                        className="px-2.5 py-1 rounded-lg border border-[#1d2c3f] bg-[#0c1420] hover:border-[#43f08a] text-neutral-200 cursor-pointer transition-colors"
+                      >
+                        {language === 'bg' ? '‹ Предишни' : '‹ Prev'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setArenaPage((p) => (p + 1) % totalPages)}
+                        className="px-2.5 py-1 rounded-lg border border-[#1d2c3f] bg-[#0c1420] hover:border-[#43f08a] text-neutral-200 cursor-pointer transition-colors"
+                      >
+                        {language === 'bg' ? 'Следващи ›' : 'Next ›'}
+                      </button>
                     </div>
+                  )}
+                </div>
 
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <TeamBadge name={m.homeTeam} logoUrl={m.homeLogo} size="sm" />
-                        <span className="text-xs font-bold text-white truncate">
-                          {m.homeTeam}
-                        </span>
-                      </div>
-                      <span className="text-xs font-mono font-extrabold text-white">
-                        {m.status === 'LIVE' ? m.homeScore : ''}
-                      </span>
-                    </div>
+                {pageMatches.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                    {pageMatches.map((m) => {
+                      const isSelected = m.id === activeMatch.id;
+                      const evVal = m.valueBetDetected?.evPercent || 6.4;
+                      const leagueFullLabel = getLeagueDisplayLabel(m);
+                      const isLiveMatch = m.status === 'LIVE';
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setSelectedMatchId(m.id)}
+                          className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2.5 cursor-pointer ${
+                            isSelected
+                              ? 'bg-[#0f1d27] border-[#43f08a] shadow-lg shadow-[#43f08a]/15'
+                              : 'bg-[#090e15]/90 border-neutral-800/80 hover:border-neutral-700'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono">
+                            <div
+                              className="flex items-center gap-1.5 min-w-0 flex-1"
+                              title={leagueFullLabel}
+                            >
+                              <LeagueBadge name={m.league} logoUrl={m.leagueLogo} size="xs" />
+                              <span className="text-neutral-300 truncate">{leagueFullLabel}</span>
+                            </div>
+                            {isLiveMatch ? (
+                              <span className="px-1.5 py-0.5 rounded bg-red-500/15 border border-red-500/40 text-red-400 font-bold shrink-0 inline-flex items-center gap-1">
+                                <span className="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse" />
+                                LIVE {m.minute || 1}&apos;
+                              </span>
+                            ) : (
+                              <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/15 text-[#43f08a] font-bold shrink-0">
+                                +{evVal.toFixed(1)}% EV
+                              </span>
+                            )}
+                          </div>
 
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <TeamBadge name={m.awayTeam} logoUrl={m.awayLogo} size="sm" />
-                        <span className="text-xs font-bold text-neutral-200 truncate">
-                          {m.awayTeam}
-                        </span>
-                      </div>
-                      <span className="text-xs font-mono font-extrabold text-neutral-300">
-                        {m.status === 'LIVE' ? m.awayScore : m.startTime}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <TeamBadge name={m.homeTeam} logoUrl={m.homeLogo} size="sm" />
+                              <span className="text-xs font-bold text-white truncate">
+                                {m.homeTeam}
+                              </span>
+                            </div>
+                            <span className="text-xs font-mono font-extrabold text-white tabular-nums">
+                              {m.status === 'LIVE' || m.status === 'FINISHED' ? m.homeScore : ''}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <TeamBadge name={m.awayTeam} logoUrl={m.awayLogo} size="sm" />
+                              <span className="text-xs font-bold text-neutral-200 truncate">
+                                {m.awayTeam}
+                              </span>
+                            </div>
+                            <span className="text-xs font-mono font-extrabold text-neutral-300 tabular-nums">
+                              {m.status === 'LIVE' || m.status === 'FINISHED'
+                                ? m.awayScore
+                                : m.startTime}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-neutral-800 bg-[#090e15]/90 p-4 text-center text-xs text-neutral-400">
+                    {language === 'bg'
+                      ? 'Няма намерени мачове за избраните филтри. Натисни „Изчисти ↺“, за да видиш всички срещи.'
+                      : 'No matches match the current filters. Click Reset to view all fixtures.'}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
 
           {/* Head-to-Head Match Confrontation Arena Banner */}
           <div className="rounded-2xl border border-neutral-800 bg-[#080d14]/95 p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
