@@ -389,7 +389,7 @@ export function BankrollTracker({
       }
     }
 
-    // 2. Fallback client evaluation against finished or live matches in feed
+    // 2. Fallback client evaluation strictly against FINISHED matches in feed (never invent scores for unfinished matches)
     setBets((prev) =>
       prev.map((bet) => {
         if (bet.status !== 'PENDING') return bet;
@@ -400,42 +400,59 @@ export function BankrollTracker({
             `${m.homeTeam} vs ${m.awayTeam}`.toLowerCase() === bet.match.toLowerCase()
         );
 
-        let isWin = false;
-        let finalScoreStr = bet.settledScore || '';
-        if (matchedFixture) {
-          const totalGoals = matchedFixture.homeScore + matchedFixture.awayScore;
-          finalScoreStr = `${matchedFixture.homeScore}-${matchedFixture.awayScore}`;
-          const sel = bet.selection.toLowerCase();
-          if (sel.includes('over 2.5') || sel.includes('над 2.5')) {
-            isWin = totalGoals >= 3;
-          } else if (sel.includes('under 2.5') || sel.includes('под 2.5')) {
-            isWin = totalGoals <= 2;
-          } else if (sel.includes('over 1.5') || sel.includes('над 1.5')) {
-            isWin = totalGoals >= 2;
-          } else if (sel.includes('btts') || bet.market.toLowerCase().includes('both')) {
-            const both = matchedFixture.homeScore > 0 && matchedFixture.awayScore > 0;
-            isWin = sel.includes('no') ? !both : both;
-          } else if (sel.includes('draw') || sel === 'x' || sel.includes('равен')) {
-            isWin = matchedFixture.homeScore === matchedFixture.awayScore;
-          } else if (
-            sel === matchedFixture.homeTeam.toLowerCase() ||
-            sel.includes(matchedFixture.homeTeam.toLowerCase()) ||
-            sel === '1'
-          ) {
-            isWin = matchedFixture.homeScore > matchedFixture.awayScore;
-          } else if (
-            sel === matchedFixture.awayTeam.toLowerCase() ||
-            sel.includes(matchedFixture.awayTeam.toLowerCase()) ||
-            sel === '2'
-          ) {
-            isWin = matchedFixture.awayScore > matchedFixture.homeScore;
-          } else {
-            isWin = bet.evPercent >= 6.5;
-          }
-        } else {
-          isWin = bet.evPercent >= 6.0 || bet.modelFairProb >= 0.55;
-          finalScoreStr = isWin ? '2-1' : '1-1';
+        if (!matchedFixture || matchedFixture.status !== 'FINISHED') {
+          return bet;
         }
+
+        const hGoals = matchedFixture.homeScore;
+        const aGoals = matchedFixture.awayScore;
+        const totalGoals = hGoals + aGoals;
+        const finalScoreStr = `${hGoals}-${aGoals}`;
+        const sel = bet.selection.toLowerCase();
+
+        let isWin: boolean | null = null;
+        if (sel.includes('over 2.5') || sel.includes('над 2.5')) {
+          isWin = totalGoals > 2.5;
+        } else if (sel.includes('under 2.5') || sel.includes('под 2.5')) {
+          isWin = totalGoals < 2.5;
+        } else if (sel.includes('over 1.5') || sel.includes('над 1.5')) {
+          isWin = totalGoals > 1.5;
+        } else if (sel.includes('under 1.5') || sel.includes('под 1.5')) {
+          isWin = totalGoals < 1.5;
+        } else if (sel.includes('over 3.5') || sel.includes('над 3.5')) {
+          isWin = totalGoals > 3.5;
+        } else if (sel.includes('under 3.5') || sel.includes('под 3.5')) {
+          isWin = totalGoals < 3.5;
+        } else if (
+          sel.includes('btts') ||
+          sel.includes('гол/гол') ||
+          bet.market.toLowerCase().includes('both')
+        ) {
+          const both = hGoals > 0 && aGoals > 0;
+          isWin = sel.includes('no') || sel.includes('не') ? !both : both;
+        } else if (sel === '1x' || sel.includes('1x')) {
+          isWin = hGoals >= aGoals;
+        } else if (sel === 'x2' || sel.includes('x2')) {
+          isWin = aGoals >= hGoals;
+        } else if (sel === '12') {
+          isWin = hGoals !== aGoals;
+        } else if (sel.includes('draw') || sel === 'x' || sel.includes('равен')) {
+          isWin = hGoals === aGoals;
+        } else if (
+          sel === matchedFixture.homeTeam.toLowerCase() ||
+          sel.includes(matchedFixture.homeTeam.toLowerCase()) ||
+          sel === '1'
+        ) {
+          isWin = hGoals > aGoals;
+        } else if (
+          sel === matchedFixture.awayTeam.toLowerCase() ||
+          sel.includes(matchedFixture.awayTeam.toLowerCase()) ||
+          sel === '2'
+        ) {
+          isWin = aGoals > hGoals;
+        }
+
+        if (isWin === null) return bet;
 
         const nextStatus: BetRecord['status'] = isWin ? 'WON' : 'LOST';
         const nextPnl = isWin ? Number(((bet.odds - 1) * bet.stake).toFixed(2)) : -bet.stake;
@@ -525,7 +542,7 @@ export function BankrollTracker({
     e.preventDefault();
     if (!newMatch || !newSelection || newOdds <= 1 || newStake <= 0) return;
 
-    const evPct = Number(Math.max(1.5, (newOdds * newFairProb - 1) * 100).toFixed(1));
+    const evPct = Number(((newOdds * newFairProb - 1) * 100).toFixed(1));
     const newBetRecord: BetRecord = {
       id: `bet-${Date.now()}`,
       date: new Date().toISOString().split('T')[0],

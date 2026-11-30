@@ -2511,10 +2511,32 @@ export function TopMatchesSection({
                   <button
                     type="button"
                     onClick={() => {
+                      const selType = selectedStatsMatch.valueBetDetected!.selection;
+                      const selOdds =
+                        selType === 'away'
+                          ? selectedStatsMatch.bookmakerOdds.away
+                          : selType === 'draw'
+                          ? selectedStatsMatch.bookmakerOdds.draw
+                          : selType === 'over25'
+                          ? Number(
+                              (
+                                1 /
+                                Math.max(0.2, selectedStatsMatch.fairOdds.over25Prob * 1.04)
+                              ).toFixed(2)
+                            )
+                          : selectedStatsMatch.bookmakerOdds.home;
+                      const selLabel =
+                        selType === 'away'
+                          ? selectedStatsMatch.awayTeam
+                          : selType === 'draw'
+                          ? 'Draw (X)'
+                          : selType === 'over25'
+                          ? 'Over 2.5 Goals'
+                          : selectedStatsMatch.homeTeam;
                       onLogBet(
                         selectedStatsMatch,
-                        selectedStatsMatch.valueBetDetected!.selection,
-                        selectedStatsMatch.bookmakerOdds.home,
+                        selLabel,
+                        selOdds,
                         selectedStatsMatch.valueBetDetected!.evPercent
                       );
                       setSelectedStatsMatch(null);

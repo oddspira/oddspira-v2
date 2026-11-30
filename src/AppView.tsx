@@ -41,6 +41,8 @@ export default function AppView() {
     if (path.startsWith('/leagues') || path.startsWith('/competitions')) return 'competitions';
     if (path.startsWith('/bets')) return 'bets';
     if (path.startsWith('/tools')) return 'tools';
+    if (path.startsWith('/guides') || path.startsWith('/learn')) return 'learn';
+    if (path.startsWith('/vip')) return 'vip';
     return 'home';
   });
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
@@ -115,9 +117,13 @@ export default function AppView() {
       live: '/live',
       competitions: '/leagues',
       analysis: '/analysis',
+      poisson: '/analysis',
       bets: '/bets',
+      bankroll: '/bets',
       tools: '/tools',
+      calculators: '/tools',
       learn: '/guides',
+      vip: '/vip',
     };
     return routeMap[tab] || '/';
   };
@@ -603,7 +609,9 @@ export default function AppView() {
       selection,
       odds,
       stake,
-      modelFairProb: Number(((1 / odds) * (1 + ev / 100)).toFixed(2)),
+      modelFairProb: Number(
+        Math.min(0.99, Math.max(0.01, (1 / Math.max(1.01, odds)) * (1 + ev / 100))).toFixed(2)
+      ),
       evPercent: ev,
       status: 'PENDING',
       pnl: 0,

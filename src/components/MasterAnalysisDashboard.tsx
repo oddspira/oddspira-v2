@@ -447,6 +447,11 @@ export function MasterAnalysisDashboard({
   // 5-Axis Radar Geometry (Home vs Away)
   const radarCenter = 130;
   const radarRadius = 88;
+  const hasRealOpticalStats = Boolean(
+    activeMatch.hasRealStats &&
+      (activeMatch.stats.possessionHome > 0 || activeMatch.stats.possessionAway > 0)
+  );
+
   const radarAxes = [
     {
       label: ui.axisAttack,
@@ -455,18 +460,42 @@ export function MasterAnalysisDashboard({
     },
     {
       label: ui.axisDefense,
-      homeVal: Math.min(95, Math.round(100 - sim.adjAwayXg * 28)),
-      awayVal: Math.min(95, Math.round(100 - sim.adjHomeXg * 28)),
+      homeVal: Math.min(95, Math.max(25, Math.round(100 - sim.adjAwayXg * 28))),
+      awayVal: Math.min(95, Math.max(25, Math.round(100 - sim.adjHomeXg * 28))),
     },
     {
       label: ui.axisPressing,
-      homeVal: Math.min(96, activeMatch.stats.dangerousAttacksHome + 28),
-      awayVal: Math.min(96, activeMatch.stats.dangerousAttacksAway + 28),
+      homeVal: hasRealOpticalStats
+        ? Math.min(96, activeMatch.stats.dangerousAttacksHome + 28)
+        : Math.min(94, Math.max(35, Math.round(sim.poisson.homeWinProb * 100 + 22))),
+      awayVal: hasRealOpticalStats
+        ? Math.min(96, activeMatch.stats.dangerousAttacksAway + 28)
+        : Math.min(94, Math.max(35, Math.round(sim.poisson.awayWinProb * 100 + 24))),
     },
     {
       label: ui.axisPossession,
-      homeVal: activeMatch.stats.possessionHome,
-      awayVal: activeMatch.stats.possessionAway,
+      homeVal: hasRealOpticalStats
+        ? activeMatch.stats.possessionHome
+        : Math.min(
+            75,
+            Math.max(
+              25,
+              Math.round(
+                (sim.adjHomeXg / Math.max(0.5, sim.adjHomeXg + sim.adjAwayXg)) * 100
+              )
+            )
+          ),
+      awayVal: hasRealOpticalStats
+        ? activeMatch.stats.possessionAway
+        : Math.min(
+            75,
+            Math.max(
+              25,
+              Math.round(
+                (sim.adjAwayXg / Math.max(0.5, sim.adjHomeXg + sim.adjAwayXg)) * 100
+              )
+            )
+          ),
     },
     {
       label: ui.axisForm,
@@ -584,39 +613,41 @@ export function MasterAnalysisDashboard({
       ];
     }
     if (selectedMarket === 'CORNERS_95') {
+      const pOverCorners = Math.min(0.76, Math.max(0.28, (sim.adjHomeXg + sim.adjAwayXg) / 4.8));
+      const pUnderCorners = Number((1 - pOverCorners).toFixed(4));
       return [
         {
           label: 'Over 9.5 Corners',
-          prob: 0.58,
-          fairOdds: 1.72,
+          prob: pOverCorners,
+          fairOdds: Number((1 / pOverCorners).toFixed(2)),
           bookieOdds: 1.9,
-          ev: 10.4,
+          ev: Number(((1.9 * pOverCorners - 1) * 100).toFixed(1)),
         },
         {
           label: 'Under 9.5 Corners',
-          prob: 0.42,
-          fairOdds: 2.38,
+          prob: pUnderCorners,
+          fairOdds: Number((1 / pUnderCorners).toFixed(2)),
           bookieOdds: 1.92,
-          ev: -19.3,
+          ev: Number(((1.92 * pUnderCorners - 1) * 100).toFixed(1)),
         },
       ];
     }
+    const pOverCards = Math.min(0.75, Math.max(0.2, sim.projectedYellows / 6.2));
+    const pUnderCards = Number((1 - pOverCards).toFixed(4));
     return [
       {
         label: 'Over 4.5 Yellow Cards',
-        prob: Math.min(0.75, sim.projectedYellows / 6.2),
-        fairOdds: Number((1 / Math.min(0.75, sim.projectedYellows / 6.2)).toFixed(2)),
+        prob: pOverCards,
+        fairOdds: Number((1 / pOverCards).toFixed(2)),
         bookieOdds: 1.95,
-        ev: Number(
-          ((1.95 * Math.min(0.75, sim.projectedYellows / 6.2) - 1) * 100).toFixed(1)
-        ),
+        ev: Number(((1.95 * pOverCards - 1) * 100).toFixed(1)),
       },
       {
         label: 'Under 4.5 Yellow Cards',
-        prob: 1 - Math.min(0.75, sim.projectedYellows / 6.2),
-        fairOdds: 2.45,
+        prob: pUnderCards,
+        fairOdds: Number((1 / pUnderCards).toFixed(2)),
         bookieOdds: 1.85,
-        ev: -12.4,
+        ev: Number(((1.85 * pUnderCards - 1) * 100).toFixed(1)),
       },
     ];
   }, [selectedMarket, activeMatch, sim]);
@@ -1454,42 +1485,71 @@ export function MasterAnalysisDashboard({
                 </svg>
               </div>
 
-              {/* Head-to-Head Key Stat Bars */}
+              {/* Head-to-Head Key Stat Bars (Real Optical Telemetry if available, otherwise Real Market/Poisson Model Metrics) */}
               <div className="space-y-2.5 text-xs font-mono">
-                {[
-                  {
-                    label: ui.statPossession,
-                    home: `${activeMatch.stats.possessionHome}%`,
-                    away: `${activeMatch.stats.possessionAway}%`,
-                    homePct: activeMatch.stats.possessionHome,
-                  },
-                  {
-                    label: ui.statShotsOnTarget,
-                    home: activeMatch.stats.shotsOnTargetHome,
-                    away: activeMatch.stats.shotsOnTargetAway,
-                    homePct:
-                      (activeMatch.stats.shotsOnTargetHome /
-                        Math.max(
-                          1,
-                          activeMatch.stats.shotsOnTargetHome +
-                            activeMatch.stats.shotsOnTargetAway
-                        )) *
-                      100,
-                  },
-                  {
-                    label: ui.statDangerousAttacks,
-                    home: activeMatch.stats.dangerousAttacksHome,
-                    away: activeMatch.stats.dangerousAttacksAway,
-                    homePct:
-                      (activeMatch.stats.dangerousAttacksHome /
-                        Math.max(
-                          1,
-                          activeMatch.stats.dangerousAttacksHome +
-                            activeMatch.stats.dangerousAttacksAway
-                        )) *
-                      100,
-                  },
-                ].map((row) => (
+                {(hasRealOpticalStats
+                  ? [
+                      {
+                        label: ui.statPossession,
+                        home: `${activeMatch.stats.possessionHome}%`,
+                        away: `${activeMatch.stats.possessionAway}%`,
+                        homePct: activeMatch.stats.possessionHome,
+                      },
+                      {
+                        label: ui.statShotsOnTarget,
+                        home: activeMatch.stats.shotsOnTargetHome,
+                        away: activeMatch.stats.shotsOnTargetAway,
+                        homePct:
+                          (activeMatch.stats.shotsOnTargetHome /
+                            Math.max(
+                              1,
+                              activeMatch.stats.shotsOnTargetHome +
+                                activeMatch.stats.shotsOnTargetAway
+                            )) *
+                          100,
+                      },
+                      {
+                        label: ui.statDangerousAttacks,
+                        home: activeMatch.stats.dangerousAttacksHome,
+                        away: activeMatch.stats.dangerousAttacksAway,
+                        homePct:
+                          (activeMatch.stats.dangerousAttacksHome /
+                            Math.max(
+                              1,
+                              activeMatch.stats.dangerousAttacksHome +
+                                activeMatch.stats.dangerousAttacksAway
+                            )) *
+                          100,
+                      },
+                    ]
+                  : [
+                      {
+                        label: language === 'bg' ? 'Poisson Вероятност (1 vs 2)' : 'Win Probability (1 vs 2)',
+                        home: `${(sim.poisson.homeWinProb * 100).toFixed(1)}%`,
+                        away: `${(sim.poisson.awayWinProb * 100).toFixed(1)}%`,
+                        homePct:
+                          (sim.poisson.homeWinProb /
+                            Math.max(0.01, sim.poisson.homeWinProb + sim.poisson.awayWinProb)) *
+                          100,
+                      },
+                      {
+                        label: language === 'bg' ? 'Моделни Голове (λ xG)' : 'Model Expected Goals (λ)',
+                        home: sim.adjHomeXg.toFixed(2),
+                        away: sim.adjAwayXg.toFixed(2),
+                        homePct:
+                          (sim.adjHomeXg / Math.max(0.1, sim.adjHomeXg + sim.adjAwayXg)) * 100,
+                      },
+                      {
+                        label: language === 'bg' ? 'Fair Коефициент (No-Vig)' : 'Fair Odds (No-Vig)',
+                        home: `@${sim.poisson.fairOdds.home.toFixed(2)}`,
+                        away: `@${sim.poisson.fairOdds.away.toFixed(2)}`,
+                        homePct:
+                          (sim.poisson.homeWinProb /
+                            Math.max(0.01, sim.poisson.homeWinProb + sim.poisson.awayWinProb)) *
+                          100,
+                      },
+                    ]
+                ).map((row) => (
                   <div key={row.label} className="space-y-1">
                     <div className="flex justify-between text-[11px]">
                       <span className="text-[#43f08a] font-bold">{row.home}</span>
@@ -2082,13 +2142,22 @@ export function MasterAnalysisDashboard({
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {matches.map((m) => {
                 const ev = m.valueBetDetected?.evPercent || 5.8;
+                const selType = m.valueBetDetected?.selection || 'home';
                 const pick =
-                  m.valueBetDetected?.selection === 'over25'
+                  selType === 'over25'
                     ? 'Over 2.5 Goals'
+                    : selType === 'away'
+                    ? m.awayTeam
+                    : selType === 'draw'
+                    ? 'Draw (X)'
                     : m.homeTeam;
                 const odds =
-                  m.valueBetDetected?.selection === 'over25'
+                  selType === 'over25'
                     ? 1.85
+                    : selType === 'away'
+                    ? m.bookmakerOdds.away
+                    : selType === 'draw'
+                    ? m.bookmakerOdds.draw
                     : m.bookmakerOdds.home;
 
                 return (
