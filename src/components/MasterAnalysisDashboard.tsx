@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Language, Match } from '../types';
-import { TeamBadge, openTeamProfile } from './TeamBadge';
+import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
 import { computePoissonMatrix } from '../utils/mathModels';
 import { ANALYSIS_I18N } from '../utils/analysisI18n';
 
@@ -124,15 +124,54 @@ export function MasterAnalysisDashboard({
 }: MasterAnalysisDashboardProps) {
   const ui = ANALYSIS_I18N[language] || ANALYSIS_I18N.en;
 
-  // Competition Filter & Selected Match
+  // Helper to build a unique league key and clear "Country · League" display label
+  const getLeagueKey = (m: Match) =>
+    m.leagueCountry ? `${m.leagueCountry}::${m.league}` : m.league;
+
+  const getLeagueDisplayLabel = (m: Match) =>
+    m.leagueCountry && !m.league.toLowerCase().includes(m.leagueCountry.toLowerCase())
+      ? `${m.leagueCountry} · ${m.league}`
+      : m.league;
+
+  // Competition Filter & Selected Match (with Country, League Logo & Match Count)
   const competitions = useMemo(() => {
-    return Array.from(new Set(matches.map((m) => m.league)));
+    const map = new Map<
+      string,
+      {
+        key: string;
+        league: string;
+        country?: string;
+        logo?: string;
+        label: string;
+        count: number;
+      }
+    >();
+    for (const m of matches) {
+      const key = getLeagueKey(m);
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+        if (!existing.logo && m.leagueLogo) existing.logo = m.leagueLogo;
+      } else {
+        map.set(key, {
+          key,
+          league: m.league,
+          country: m.leagueCountry,
+          logo: m.leagueLogo,
+          label: getLeagueDisplayLabel(m),
+          count: 1,
+        });
+      }
+    }
+    return Array.from(map.values());
   }, [matches]);
 
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const visibleMatches = useMemo(() => {
     if (selectedLeague === 'ALL') return matches;
-    const list = matches.filter((m) => m.league === selectedLeague);
+    const list = matches.filter(
+      (m) => getLeagueKey(m) === selectedLeague || m.league === selectedLeague
+    );
     return list.length > 0 ? list : matches;
   }, [matches, selectedLeague]);
 
@@ -689,31 +728,54 @@ export function MasterAnalysisDashboard({
               </p>
             </div>
 
-            {/* League Filter Pills */}
+            {/* League Filter Pills (with Country, League Emblem & Count) */}
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 onClick={() => setSelectedLeague('ALL')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all ${
+                className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all cursor-pointer flex items-center gap-1.5 ${
                   selectedLeague === 'ALL'
-                    ? 'bg-[#43f08a] text-neutral-950 font-extrabold'
-                    : 'bg-neutral-900/90 border border-neutral-800 text-neutral-300 hover:text-white'
+                    ? 'bg-[#43f08a] text-neutral-950 font-extrabold shadow-md shadow-[#43f08a]/20'
+                    : 'bg-neutral-900/90 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700'
                 }`}
               >
-                {ui.allLeagues}
-              </button>
-              {competitions.map((comp) => (
-                <button
-                  key={comp}
-                  onClick={() => setSelectedLeague(comp)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-mono transition-all ${
-                    selectedLeague === comp
-                      ? 'bg-[#43f08a] text-neutral-950 font-extrabold'
-                      : 'bg-neutral-900/90 border border-neutral-800 text-neutral-300 hover:text-white'
+                <span>🌍 {ui.allLeagues}</span>
+                <span
+                  className={`px-1.5 py-0.2 rounded text-[10px] ${
+                    selectedLeague === 'ALL'
+                      ? 'bg-neutral-950/20 text-neutral-950 font-black'
+                      : 'bg-neutral-800 text-neutral-400'
                   }`}
                 >
-                  {comp}
-                </button>
-              ))}
+                  {matches.length}
+                </span>
+              </button>
+              {competitions.map((comp) => {
+                const isSelected = selectedLeague === comp.key;
+                return (
+                  <button
+                    key={comp.key}
+                    onClick={() => setSelectedLeague(comp.key)}
+                    title={comp.label}
+                    className={`px-2.5 py-1.5 rounded-lg text-xs font-mono transition-all cursor-pointer flex items-center gap-1.5 ${
+                      isSelected
+                        ? 'bg-[#43f08a] text-neutral-950 font-extrabold shadow-md shadow-[#43f08a]/20'
+                        : 'bg-neutral-900/90 border border-neutral-800 text-neutral-300 hover:text-white hover:border-neutral-700'
+                    }`}
+                  >
+                    <LeagueBadge name={comp.league} logoUrl={comp.logo} size="xs" />
+                    <span>{comp.label}</span>
+                    <span
+                      className={`px-1.5 py-0.2 rounded text-[10px] ${
+                        isSelected
+                          ? 'bg-neutral-950/20 text-neutral-950 font-black'
+                          : 'bg-neutral-800 text-neutral-400'
+                      }`}
+                    >
+                      {comp.count}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
@@ -726,21 +788,23 @@ export function MasterAnalysisDashboard({
               {visibleMatches.slice(0, 8).map((m) => {
                 const isSelected = m.id === activeMatch.id;
                 const evVal = m.valueBetDetected?.evPercent || 6.4;
+                const leagueFullLabel = getLeagueDisplayLabel(m);
                 return (
                   <button
                     key={m.id}
                     onClick={() => setSelectedMatchId(m.id)}
-                    className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2.5 ${
+                    className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2.5 cursor-pointer ${
                       isSelected
                         ? 'bg-[#0f1d27] border-[#43f08a] shadow-lg shadow-[#43f08a]/15'
                         : 'bg-[#090e15]/90 border-neutral-800/80 hover:border-neutral-700'
                     }`}
                   >
-                    <div className="flex items-center justify-between text-[10px] font-mono">
-                      <span className="text-neutral-400 truncate max-w-[140px]">
-                        {m.league}
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/15 text-[#43f08a] font-bold">
+                    <div className="flex items-center justify-between gap-1.5 text-[10px] font-mono">
+                      <div className="flex items-center gap-1.5 min-w-0 flex-1" title={leagueFullLabel}>
+                        <LeagueBadge name={m.league} logoUrl={m.leagueLogo} size="xs" />
+                        <span className="text-neutral-300 truncate">{leagueFullLabel}</span>
+                      </div>
+                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/15 text-[#43f08a] font-bold shrink-0">
                         +{evVal.toFixed(1)}% EV
                       </span>
                     </div>
@@ -778,10 +842,20 @@ export function MasterAnalysisDashboard({
           <div className="rounded-2xl border border-neutral-800 bg-[#080d14]/95 p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
             {/* Teams Confrontation & 1X2 Tug-of-War (7 Cols) */}
             <div className="lg:col-span-7 space-y-4">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-mono text-cyan-400 uppercase font-bold">
-                  {activeMatch.league} • {activeMatch.status === 'LIVE' ? `${activeMatch.minute}' LIVE` : activeMatch.startTime}
-                </span>
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="inline-flex items-center gap-2 text-xs font-mono text-cyan-400 uppercase font-bold">
+                  <LeagueBadge
+                    name={activeMatch.league}
+                    logoUrl={activeMatch.leagueLogo}
+                    size="xs"
+                  />
+                  <span>
+                    {getLeagueDisplayLabel(activeMatch)} •{' '}
+                    {activeMatch.status === 'LIVE'
+                      ? `${activeMatch.minute}' LIVE`
+                      : activeMatch.startTime}
+                  </span>
+                </div>
                 <span className="px-2.5 py-1 rounded-full bg-[#43f08a]/15 border border-[#43f08a]/40 text-[#43f08a] text-[11px] font-mono font-extrabold">
                   {sim.bestCandidate.ev >= 5 ? ui.primeValueBadge : ui.watchlistBadge}
                 </span>
@@ -2166,9 +2240,12 @@ export function MasterAnalysisDashboard({
                     className="p-4 rounded-xl bg-[#070b11] border border-neutral-800 flex flex-col justify-between space-y-3"
                   >
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-mono text-neutral-400">
-                        <span>{m.league}</span>
-                        <span className="text-[#43f08a] font-bold">+{ev.toFixed(1)}% EV</span>
+                      <div className="flex items-center justify-between gap-1.5 text-[11px] font-mono text-neutral-400">
+                        <span className="inline-flex items-center gap-1.5 truncate">
+                          <LeagueBadge name={m.league} logoUrl={m.leagueLogo} size="xs" />
+                          <span className="truncate">{getLeagueDisplayLabel(m)}</span>
+                        </span>
+                        <span className="text-[#43f08a] font-bold shrink-0">+{ev.toFixed(1)}% EV</span>
                       </div>
                       <div className="text-sm font-bold text-white mt-1">
                         {m.homeTeam} vs {m.awayTeam}
