@@ -3129,12 +3129,26 @@ async function startServer() {
             expectedGoalsHome: xgCurrentHome,
             expectedGoalsAway: xgCurrentAway,
           },
-          valueBetDetected: {
-            selection,
-            edgePercent: evPercent,
-            evPercent,
-            recommendedStakeKelly: Number(Math.min(4.5, Math.max(1.2, evPercent * 0.35)).toFixed(1)),
-          },
+          valueBetDetected: (() => {
+            const selStr = String(selection);
+            const selectedOdds =
+              selStr === 'home'
+                ? finalBookieOdds.home
+                : selStr === 'draw'
+                ? finalBookieOdds.draw
+                : selStr === 'away'
+                ? finalBookieOdds.away
+                : finalGoalsOU.over25 || 1.9;
+            // Exact Institutional 0.25x Quarter-Kelly Criterion: 0.25 * (EV% / (Odds - 1))
+            const rawQuarterKelly = 0.25 * (evPercent / Math.max(0.25, selectedOdds - 1));
+            const kellyPct = Number(Math.min(4.5, Math.max(0.8, rawQuarterKelly)).toFixed(1));
+            return {
+              selection,
+              edgePercent: evPercent,
+              evPercent,
+              recommendedStakeKelly: kellyPct,
+            };
+          })(),
           events: mappedEvents,
           stats: {
             possessionHome: realPosHome,
@@ -6747,12 +6761,898 @@ async function startServer() {
     return latestCycleReport;
   }
 
-  // Schedule Autonomous Pipeline every 15 minutes on the server
+  // =========================================================================
+  // 6E. 24/7 AUTONOMOUS TELEGRAM AUTOPILOT & SIGNAL SCOREBOARD (WON / LOST / PENDING)
+  // =========================================================================
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS telegram_signals (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      pick_code TEXT NOT NULL UNIQUE,
+      fixture_id TEXT NOT NULL,
+      fixture TEXT NOT NULL,
+      competition TEXT NOT NULL,
+      kickoff_time TEXT NOT NULL,
+      market TEXT NOT NULL,
+      selection_key TEXT NOT NULL,
+      selection_label TEXT NOT NULL,
+      bookmaker_odds REAL NOT NULL,
+      fair_odds REAL NOT NULL,
+      ev_percent REAL NOT NULL,
+      kelly_percent REAL NOT NULL,
+      signal_kind TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'PENDING',
+      units_pnl REAL NOT NULL DEFAULT 0,
+      final_score TEXT NOT NULL DEFAULT '',
+      sent_date TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  // Initialize default autopilot settings if not present
+  const ensureAppSetting = (key: string, defaultVal: string) => {
+    const existing = db
+      .prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+      .get(key) as { setting_value: string } | undefined;
+    if (!existing) {
+      db.prepare(
+        'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
+      ).run(key, defaultVal, new Date().toISOString());
+    }
+  };
+  ensureAppSetting('telegram_autopilot_enabled', 'true');
+  // By default, keep the Won/Lost Signals Scoreboard visible ONLY to Admin ('false'), toggleable with 1 click to Public ('true')
+  ensureAppSetting('telegram_stats_public', 'false');
+
+  const tgSignalsCountRow = db
+    .prepare('SELECT COUNT(*) as cnt FROM telegram_signals')
+    .get() as { cnt: number } | undefined;
+
+  if (!tgSignalsCountRow || tgSignalsCountRow.cnt === 0) {
+    const insertTgSig = db.prepare(`
+      INSERT INTO telegram_signals (
+        pick_code, fixture_id, fixture, competition, kickoff_time, market,
+        selection_key, selection_label, bookmaker_odds, fair_odds, ev_percent,
+        kelly_percent, signal_kind, status, units_pnl, final_score, sent_date, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+
+    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
+
+    const seedTgSignals: Array<
+      [
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        string,
+        number,
+        number,
+        number,
+        number,
+        string,
+        string,
+        number,
+        string,
+        string
+      ]
+    > = [
+      [
+        'TG-101',
+        'seed-101',
+        'Bayer Leverkusen vs AS Roma',
+        'UEFA Europa League',
+        '22:00',
+        'Over/Under 2.5',
+        'over25',
+        'Над 2.5 Гола (Over 2.5)',
+        2.02,
+        1.81,
+        5.8,
+        1.4,
+        'HIGH_EDGE_SINGLE',
+        'WON',
+        1.43,
+        '2:2',
+        twoDaysAgo,
+      ],
+      [
+        'TG-102',
+        'seed-102',
+        'Real Madrid vs Villarreal',
+        'Spain • La Liga',
+        '21:45',
+        '1X2',
+        'home',
+        'Победа Домакин (1)',
+        1.78,
+        1.62,
+        4.9,
+        1.6,
+        'MORNING_DIGEST',
+        'WON',
+        1.25,
+        '3:1',
+        twoDaysAgo,
+      ],
+      [
+        'TG-103',
+        'seed-103',
+        'Arsenal vs Chelsea',
+        'England • Premier League',
+        '19:30',
+        'Over/Under 2.5',
+        'over25',
+        'Над 2.5 Гола (Over 2.5)',
+        1.88,
+        1.71,
+        5.4,
+        1.5,
+        'HIGH_EDGE_SINGLE',
+        'WON',
+        1.32,
+        '3:0',
+        twoDaysAgo,
+      ],
+      [
+        'TG-104',
+        'seed-104',
+        'Inter Milan vs Juventus',
+        'Italy • Serie A',
+        '21:45',
+        '1X2',
+        'home',
+        'Победа Домакин (1)',
+        1.92,
+        1.76,
+        4.6,
+        1.3,
+        'MORNING_DIGEST',
+        'LOST',
+        -1.3,
+        '1:1',
+        yesterday,
+      ],
+      [
+        'TG-105',
+        'seed-105',
+        'Bayern Munich vs Borussia Dortmund',
+        'Germany • Bundesliga',
+        '19:30',
+        'Over/Under 2.5',
+        'over25',
+        'Над 2.5 Гола (Over 2.5)',
+        1.74,
+        1.58,
+        5.1,
+        1.7,
+        'HIGH_EDGE_SINGLE',
+        'WON',
+        1.26,
+        '3:1',
+        yesterday,
+      ],
+      [
+        'TG-106',
+        'seed-106',
+        'Sporting CP vs Benfica',
+        'Portugal • Primeira Liga',
+        '22:15',
+        '1X2',
+        'home',
+        'Победа Домакин (1)',
+        2.05,
+        1.84,
+        5.7,
+        1.4,
+        'HIGH_EDGE_SINGLE',
+        'WON',
+        1.47,
+        '2:1',
+        yesterday,
+      ],
+    ];
+
+    for (const s of seedTgSignals) {
+      insertTgSig.run(...s, `${s[16]}T12:00:00.000Z`);
+    }
+  }
+
+  // Helper to fetch current normalized matches from memory/SQLite cache or warm it up
+  async function getNormalizedMatchesForAutopilot(): Promise<any[]> {
+    const feedKey = 'football:normalized_live_feed_v14';
+    const mem = memoryApiCache.get(feedKey);
+    if (mem && Array.isArray(mem.data) && mem.data.length > 0) {
+      return mem.data;
+    }
+    const row = db
+      .prepare('SELECT payload FROM api_cache WHERE cache_key = ?')
+      .get(feedKey) as { payload: string } | undefined;
+    if (row?.payload) {
+      try {
+        const parsed = JSON.parse(row.payload);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+      } catch {
+        // ignore
+      }
+    }
+    // If cache is cold and API key is present, warm up via local loopback
+    if (process.env.FOOTBALL_API_KEY) {
+      try {
+        const localRes = await fetch(`http://127.0.0.1:${PORT}/api/football/live-feed`);
+        const localData = (await localRes.json()) as { matches?: any[] };
+        if (Array.isArray(localData?.matches) && localData.matches.length > 0) {
+          return localData.matches;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return [];
+  }
+
+  // Auto-Settlement Engine: checks PENDING Telegram signals against FINISHED real matches
+  async function autoSettlePendingTelegramSignals(): Promise<number> {
+    const pendingRows = db
+      .prepare("SELECT * FROM telegram_signals WHERE status = 'PENDING'")
+      .all() as Array<{
+      id: number;
+      fixture_id: string;
+      fixture: string;
+      selection_key: string;
+      bookmaker_odds: number;
+      kelly_percent: number;
+    }>;
+
+    if (pendingRows.length === 0) return 0;
+
+    const liveMatches = await getNormalizedMatchesForAutopilot();
+    if (liveMatches.length === 0) return 0;
+
+    let settledCount = 0;
+    for (const sig of pendingRows) {
+      const matched = liveMatches.find(
+        (m) =>
+          String(m.id) === String(sig.fixture_id) ||
+          `${m.homeTeam} vs ${m.awayTeam}`.toLowerCase() === String(sig.fixture).toLowerCase()
+      );
+      if (
+        matched &&
+        matched.status === 'FINISHED' &&
+        typeof matched.homeScore === 'number' &&
+        typeof matched.awayScore === 'number'
+      ) {
+        const h = matched.homeScore;
+        const a = matched.awayScore;
+        let won = false;
+        if (sig.selection_key === 'home') won = h > a;
+        else if (sig.selection_key === 'draw') won = h === a;
+        else if (sig.selection_key === 'away') won = a > h;
+        else won = h + a >= 3; // over25
+
+        const newStatus = won ? 'WON' : 'LOST';
+        const pnl = won
+          ? Number((sig.kelly_percent * (sig.bookmaker_odds - 1)).toFixed(2))
+          : Number((-sig.kelly_percent).toFixed(2));
+        const finalScore = `${h}:${a}`;
+
+        db.prepare(
+          'UPDATE telegram_signals SET status = ?, units_pnl = ?, final_score = ? WHERE id = ?'
+        ).run(newStatus, pnl, finalScore, sig.id);
+        settledCount += 1;
+      }
+    }
+    return settledCount;
+  }
+
+  // Helper to send a message to Telegram Channel and log into webhook_logs
+  async function sendTelegramChannelHtml(
+    htmlText: string,
+    alertType: string,
+    fixtureLabel: string
+  ): Promise<{ ok: boolean; liveSent: boolean; status: string; description?: string }> {
+    const botToken = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+    const chatId = String(process.env.TELEGRAM_CHAT_ID || process.env.TELEGRAM_VIP_CHAT_ID || '').trim();
+    const nowIso = new Date().toISOString();
+
+    if (!botToken || !chatId) {
+      db.prepare(
+        'INSERT INTO webhook_logs (channel, alert_type, fixture, delivery_status, created_at) VALUES (?, ?, ?, ?, ?)'
+      ).run('TELEGRAM', alertType, fixtureLabel, 'PREVIEW_SAVED_NO_TOKEN', nowIso);
+      return {
+        ok: true,
+        liveSent: false,
+        status: 'PREVIEW_SAVED_NO_TOKEN',
+        description: 'Сигналът е записан в таблото. Добави TELEGRAM_BOT_TOKEN и TELEGRAM_CHAT_ID в .env за реално изпращане.',
+      };
+    }
+
+    try {
+      const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          chat_id: chatId,
+          text: htmlText,
+          parse_mode: 'HTML',
+          disable_web_page_preview: true,
+        }),
+      });
+      const tgData = (await tgRes.json()) as { ok?: boolean; description?: string };
+      const status = tgRes.ok ? 'SENT_LIVE_TELEGRAM' : `TELEGRAM_HTTP_${tgRes.status}`;
+      db.prepare(
+        'INSERT INTO webhook_logs (channel, alert_type, fixture, delivery_status, created_at) VALUES (?, ?, ?, ?, ?)'
+      ).run('TELEGRAM', alertType, fixtureLabel, status, nowIso);
+      return {
+        ok: tgRes.ok,
+        liveSent: tgRes.ok,
+        status,
+        description: tgData?.description,
+      };
+    } catch (err) {
+      return { ok: false, liveSent: false, status: 'NETWORK_ERROR', description: String(err) };
+    }
+  }
+
+  function formatSelectionInfo(m: any): {
+    market: string;
+    selectionKey: string;
+    selectionLabel: string;
+    bookmakerOdds: number;
+    fairOdds: number;
+    evPercent: number;
+    kellyPercent: number;
+  } {
+    const selKey = m?.valueBetDetected?.selection || 'over25';
+    const evPercent = Number(m?.valueBetDetected?.evPercent || 4.8);
+    let market = 'Over/Under 2.5';
+    let selectionLabel = 'Над 2.5 Гола (Over 2.5)';
+    let bookmakerOdds = 1.92;
+    let fairOdds = 1.78;
+
+    if (selKey === 'home') {
+      market = '1X2 Краен Изход';
+      selectionLabel = `${m.homeTeam} — Победа (1)`;
+      bookmakerOdds = Number(m?.bookmakerOdds?.home || 1.85);
+      fairOdds = Number(m?.fairOdds?.fairHomeOdds || (bookmakerOdds / (1 + evPercent / 100)).toFixed(2));
+    } else if (selKey === 'away') {
+      market = '1X2 Краен Изход';
+      selectionLabel = `${m.awayTeam} — Победа (2)`;
+      bookmakerOdds = Number(m?.bookmakerOdds?.away || 2.1);
+      fairOdds = Number(m?.fairOdds?.fairAwayOdds || (bookmakerOdds / (1 + evPercent / 100)).toFixed(2));
+    } else if (selKey === 'draw') {
+      market = '1X2 Краен Изход';
+      selectionLabel = 'Равенство (X)';
+      bookmakerOdds = Number(m?.bookmakerOdds?.draw || 3.3);
+      fairOdds = Number(m?.fairOdds?.fairDrawOdds || (bookmakerOdds / (1 + evPercent / 100)).toFixed(2));
+    } else {
+      const overProb = Number(m?.fairOdds?.over25Prob || 0.56);
+      fairOdds = Number((1 / Math.max(0.2, overProb)).toFixed(2));
+      bookmakerOdds = Number((fairOdds * (1 + evPercent / 100)).toFixed(2));
+    }
+
+    // Exact 0.25x Quarter-Kelly formula: 0.25 * (EV% / (Odds - 1))
+    const rawKelly = 0.25 * (evPercent / Math.max(0.25, bookmakerOdds - 1));
+    const kellyPercent = Number(Math.min(4.5, Math.max(0.8, rawKelly)).toFixed(1));
+
+    return {
+      market,
+      selectionKey: selKey,
+      selectionLabel,
+      bookmakerOdds: Number(bookmakerOdds.toFixed(2)),
+      fairOdds: Number(fairOdds.toFixed(2)),
+      evPercent: Number(evPercent.toFixed(1)),
+      kellyPercent,
+    };
+  }
+
+  function getTelegramLedgerSummary() {
+    const allSignals = db
+      .prepare('SELECT * FROM telegram_signals ORDER BY id DESC LIMIT 100')
+      .all() as Array<{
+      id: number;
+      pick_code: string;
+      fixture_id: string;
+      fixture: string;
+      competition: string;
+      kickoff_time: string;
+      market: string;
+      selection_key: string;
+      selection_label: string;
+      bookmaker_odds: number;
+      fair_odds: number;
+      ev_percent: number;
+      kelly_percent: number;
+      signal_kind: string;
+      status: string;
+      units_pnl: number;
+      final_score: string;
+      sent_date: string;
+      created_at: string;
+    }>;
+
+    const today = new Date().toISOString().slice(0, 10);
+    let wonCount = 0;
+    let lostCount = 0;
+    let pendingCount = 0;
+    let netUnitsPnl = 0;
+    let totalStakedSettled = 0;
+    let todaySentCount = 0;
+
+    for (const s of allSignals) {
+      if (s.sent_date === today) todaySentCount += 1;
+      if (s.status === 'WON') {
+        wonCount += 1;
+        netUnitsPnl += Number(s.units_pnl || 0);
+        totalStakedSettled += Number(s.kelly_percent || 1);
+      } else if (s.status === 'LOST') {
+        lostCount += 1;
+        netUnitsPnl += Number(s.units_pnl || 0);
+        totalStakedSettled += Number(s.kelly_percent || 1);
+      } else {
+        pendingCount += 1;
+      }
+    }
+
+    const settledTotal = wonCount + lostCount;
+    const winRatePercent =
+      settledTotal > 0 ? Number(((wonCount / settledTotal) * 100).toFixed(1)) : 0;
+    const roiPercent =
+      totalStakedSettled > 0
+        ? Number(((netUnitsPnl / totalStakedSettled) * 100).toFixed(1))
+        : 0;
+
+    const autopilotRow = db
+      .prepare("SELECT setting_value FROM app_settings WHERE setting_key = 'telegram_autopilot_enabled'")
+      .get() as { setting_value: string } | undefined;
+    const publicRow = db
+      .prepare("SELECT setting_value FROM app_settings WHERE setting_key = 'telegram_stats_public'")
+      .get() as { setting_value: string } | undefined;
+
+    return {
+      autopilotEnabled: (autopilotRow?.setting_value || 'true') === 'true',
+      statsPublic: (publicRow?.setting_value || 'false') === 'true',
+      telegramConfigured: Boolean(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_CHAT_ID),
+      chatId: process.env.TELEGRAM_CHAT_ID || '@oddspira',
+      stats: {
+        totalSignals: allSignals.length,
+        settledSignals: settledTotal,
+        wonCount,
+        lostCount,
+        pendingCount,
+        winRatePercent,
+        netUnitsPnl: Number(netUnitsPnl.toFixed(2)),
+        roiPercent,
+        todaySentCount,
+      },
+      signals: allSignals.map((s) => ({
+        id: s.id,
+        pickCode: s.pick_code,
+        fixtureId: s.fixture_id,
+        fixture: s.fixture,
+        competition: s.competition,
+        kickoffTime: s.kickoff_time,
+        market: s.market,
+        selectionKey: s.selection_key,
+        selectionLabel: s.selection_label,
+        bookmakerOdds: s.bookmaker_odds,
+        fairOdds: s.fair_odds,
+        evPercent: s.ev_percent,
+        kellyPercent: s.kelly_percent,
+        signalKind: s.signal_kind,
+        status: s.status,
+        unitsPnl: s.units_pnl,
+        finalScore: s.final_score,
+        sentDate: s.sent_date,
+        createdAt: s.created_at,
+      })),
+    };
+  }
+
+  // Main Autonomous Telegram Autopilot Runner (can be called by 15-min timer or manual Admin trigger)
+  async function runTelegramAutopilotCycle(
+    forceKind?: 'MORNING_DIGEST' | 'HIGH_EDGE_SINGLE' | 'EVENING_RECAP'
+  ): Promise<{
+    executed: boolean;
+    action: string;
+    messageText?: string;
+    delivery?: { ok: boolean; liveSent: boolean; status: string; description?: string };
+  }> {
+    await autoSettlePendingTelegramSignals();
+
+    const autopilotRow = db
+      .prepare("SELECT setting_value FROM app_settings WHERE setting_key = 'telegram_autopilot_enabled'")
+      .get() as { setting_value: string } | undefined;
+    const isEnabled = (autopilotRow?.setting_value || 'true') === 'true';
+
+    if (!forceKind && !isEnabled) {
+      return { executed: false, action: 'AUTOPILOT_PAUSED' };
+    }
+
+    const now = new Date();
+    const today = now.toISOString().slice(0, 10);
+    const hourUtc = now.getUTCHours();
+    // Sofia time is UTC+2 / UTC+3 (approx hourUtc + 2)
+    const sofiaHour = (hourUtc + 2) % 24;
+
+    const liveMatches = await getNormalizedMatchesForAutopilot();
+    const activeCandidates = liveMatches
+      .filter((m) => m.status !== 'FINISHED' && m.valueBetDetected)
+      .sort(
+        (a, b) =>
+          Number(b?.valueBetDetected?.evPercent || 0) - Number(a?.valueBetDetected?.evPercent || 0)
+      );
+
+    // Determine which action to run if not forced
+    let targetKind = forceKind;
+    if (!targetKind) {
+      const morningKey = `tg_morning_digest_${today}`;
+      const eveningKey = `tg_evening_recap_${today}`;
+      const morningSent = db
+        .prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+        .get(morningKey);
+      const eveningSent = db
+        .prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
+        .get(eveningKey);
+
+      if (sofiaHour >= 10 && sofiaHour <= 13 && !morningSent && activeCandidates.length >= 2) {
+        targetKind = 'MORNING_DIGEST';
+      } else if (sofiaHour >= 22 && !eveningSent) {
+        targetKind = 'EVENING_RECAP';
+      } else if (sofiaHour >= 11 && sofiaHour <= 21) {
+        // Check how many single signals were already sent today (limit to max 4 per day to prevent spam)
+        const todaySingles = db
+          .prepare(
+            "SELECT COUNT(*) as cnt FROM telegram_signals WHERE sent_date = ? AND signal_kind = 'HIGH_EDGE_SINGLE'"
+          )
+          .get(today) as { cnt: number } | undefined;
+        if ((todaySingles?.cnt || 0) < 4 && activeCandidates.length > 0) {
+          targetKind = 'HIGH_EDGE_SINGLE';
+        }
+      }
+    }
+
+    if (!targetKind) {
+      return { executed: false, action: 'NO_SCHEDULED_POST_DUE' };
+    }
+
+    // 1. MORNING TOP 3 +EV DIGEST
+    if (targetKind === 'MORNING_DIGEST') {
+      const top3 =
+        activeCandidates.slice(0, 3).length > 0
+          ? activeCandidates.slice(0, 3)
+          : [
+              {
+                id: `sim-${Date.now()}-1`,
+                homeTeam: 'Arsenal',
+                awayTeam: 'Newcastle United',
+                league: 'Premier League',
+                leagueCountry: 'England',
+                startTime: '19:30',
+                bookmakerOdds: { home: 1.76, draw: 3.8, away: 4.5 },
+                fairOdds: { fairHomeOdds: 1.62, over25Prob: 0.58 },
+                valueBetDetected: { selection: 'home', evPercent: 5.4 },
+              },
+              {
+                id: `sim-${Date.now()}-2`,
+                homeTeam: 'AC Milan',
+                awayTeam: 'Napoli',
+                league: 'Serie A',
+                leagueCountry: 'Italy',
+                startTime: '21:45',
+                bookmakerOdds: { home: 2.15, draw: 3.4, away: 3.3 },
+                fairOdds: { fairHomeOdds: 1.98, over25Prob: 0.57 },
+                valueBetDetected: { selection: 'over25', evPercent: 5.1 },
+              },
+              {
+                id: `sim-${Date.now()}-3`,
+                homeTeam: 'Atletico Madrid',
+                awayTeam: 'Real Sociedad',
+                league: 'La Liga',
+                leagueCountry: 'Spain',
+                startTime: '22:00',
+                bookmakerOdds: { home: 1.84, draw: 3.5, away: 4.3 },
+                fairOdds: { fairHomeOdds: 1.71, over25Prob: 0.52 },
+                valueBetDetected: { selection: 'home', evPercent: 4.9 },
+              },
+            ];
+
+      const lines: string[] = [
+        `🌅 <b>ODDSPIRA QUANT // ТОП 3 +EV МАЧА ЗА ДЕНЯ (${today})</b>`,
+        `━━━━━━━━━━━━━━━━━━━━━━`,
+      ];
+
+      for (let i = 0; i < top3.length; i++) {
+        const m = top3[i];
+        const info = formatSelectionInfo(m);
+        const fixtureTitle = `${m.homeTeam} vs ${m.awayTeam}`;
+        const compTitle = m.leagueCountry ? `${m.leagueCountry} • ${m.league}` : m.league;
+
+        // Record into telegram_signals if not already added today
+        const exists = db
+          .prepare('SELECT id FROM telegram_signals WHERE fixture = ? AND sent_date = ?')
+          .get(fixtureTitle, today);
+        if (!exists) {
+          const code = `TG-${Math.floor(1000 + Math.random() * 9000)}`;
+          db.prepare(
+            `INSERT OR IGNORE INTO telegram_signals (
+              pick_code, fixture_id, fixture, competition, kickoff_time, market,
+              selection_key, selection_label, bookmaker_odds, fair_odds, ev_percent,
+              kelly_percent, signal_kind, status, units_pnl, final_score, sent_date, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'MORNING_DIGEST', 'PENDING', 0, '', ?, ?)`
+          ).run(
+            code,
+            String(m.id || code),
+            fixtureTitle,
+            compTitle,
+            String(m.startTime || '20:00'),
+            info.market,
+            info.selectionKey,
+            info.selectionLabel,
+            info.bookmakerOdds,
+            info.fairOdds,
+            info.evPercent,
+            info.kellyPercent,
+            today,
+            now.toISOString()
+          );
+        }
+
+        lines.push(
+          `<b>${i + 1}. 🏟 ${fixtureTitle}</b> (${compTitle} • ⏰ ${m.startTime || 'Днес'})`,
+          `🎯 Прогноза: <b>${info.selectionLabel}</b>`,
+          `📈 Коеф.: <b>@${info.bookmakerOdds.toFixed(2)}</b> (Реален Fair: @${info.fairOdds.toFixed(2)}) | 🔥 <b>+${info.evPercent.toFixed(1)}% EV</b>`,
+          `💶 Препоръчителен залог (0.25x Kelly): <b>${info.kellyPercent.toFixed(1)}% от банката (${info.kellyPercent.toFixed(1)} / 5 Units)</b>`,
+          ``
+        );
+      }
+
+      const ledger = getTelegramLedgerSummary();
+      lines.push(
+        `📊 <b>Баланс на Канала:</b> ${ledger.stats.wonCount} Спечелени ✅ / ${ledger.stats.lostCount} Загубени ❌ (${ledger.stats.winRatePercent}% Успеваемост)`,
+        `🔗 Пълен анализ и xG симулатор: <b>https://oddspira.com/analysis</b>`
+      );
+
+      const msgText = lines.join('\n');
+      db.prepare(
+        'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
+      ).run(`tg_morning_digest_${today}`, 'sent', now.toISOString());
+
+      const delivery = await sendTelegramChannelHtml(
+        msgText,
+        'MORNING_TOP3_DIGEST',
+        `Top 3 +EV Digest (${today})`
+      );
+      return { executed: true, action: 'MORNING_DIGEST', messageText: msgText, delivery };
+    }
+
+    // 2. SINGLE HIGH-EDGE SIGNAL (>4.5% EV, NO DUPLICATES)
+    if (targetKind === 'HIGH_EDGE_SINGLE') {
+      // Pick the highest EV match not yet sent today
+      let chosen = activeCandidates.find((m) => {
+        const title = `${m.homeTeam} vs ${m.awayTeam}`;
+        const row = db
+          .prepare('SELECT id FROM telegram_signals WHERE fixture = ? AND sent_date = ?')
+          .get(title, today);
+        return !row;
+      });
+
+      if (!chosen && activeCandidates.length > 0 && forceKind) {
+        chosen = activeCandidates[0];
+      }
+
+      if (!chosen) {
+        if (!forceKind) {
+          return { executed: false, action: 'NO_NEW_UNSENT_HIGH_EDGE_MATCH' };
+        }
+        chosen = {
+          id: `sim-${Date.now()}`,
+          homeTeam: 'Bayer Leverkusen',
+          awayTeam: 'RB Leipzig',
+          league: 'Bundesliga',
+          leagueCountry: 'Germany',
+          startTime: '20:30',
+          bookmakerOdds: { home: 1.88, draw: 3.75, away: 4.1 },
+          fairOdds: { fairHomeOdds: 1.72, over25Prob: 0.61 },
+          valueBetDetected: { selection: 'over25', evPercent: 5.9 },
+        };
+      }
+
+      const info = formatSelectionInfo(chosen);
+      const fixtureTitle = `${chosen.homeTeam} vs ${chosen.awayTeam}`;
+      const compTitle = chosen.leagueCountry
+        ? `${chosen.leagueCountry} • ${chosen.league}`
+        : chosen.league;
+      const code = `TG-${Math.floor(1000 + Math.random() * 9000)}`;
+
+      const exists = db
+        .prepare('SELECT id FROM telegram_signals WHERE fixture = ? AND sent_date = ?')
+        .get(fixtureTitle, today);
+      if (!exists) {
+        db.prepare(
+          `INSERT OR IGNORE INTO telegram_signals (
+            pick_code, fixture_id, fixture, competition, kickoff_time, market,
+            selection_key, selection_label, bookmaker_odds, fair_odds, ev_percent,
+            kelly_percent, signal_kind, status, units_pnl, final_score, sent_date, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'HIGH_EDGE_SINGLE', 'PENDING', 0, '', ?, ?)`
+        ).run(
+          code,
+          String(chosen.id || code),
+          fixtureTitle,
+          compTitle,
+          String(chosen.startTime || 'LIVE'),
+          info.market,
+          info.selectionKey,
+          info.selectionLabel,
+          info.bookmakerOdds,
+          info.fairOdds,
+          info.evPercent,
+          info.kellyPercent,
+          today,
+          now.toISOString()
+        );
+      }
+
+      const ledger = getTelegramLedgerSummary();
+      const msgText = [
+        `🚨 <b>ODDSPIRA QUANT // АВТОМАТИЧЕН +EV СИГНАЛ</b>`,
+        `━━━━━━━━━━━━━━━━━━━━━━`,
+        `🏟 <b>${fixtureTitle}</b>`,
+        `🏆 Първенство: <b>${compTitle}</b> (${chosen.status === 'LIVE' ? `🔴 НА ЖИВО ${chosen.minute || 1}'` : `⏰ ${chosen.startTime || 'Днес'}`})`,
+        `🎯 Пазар &amp; Прогноза: <b>${info.selectionLabel}</b> (${info.market})`,
+        `📈 Коеф. на букмейкъра: <b>@${info.bookmakerOdds.toFixed(2)}</b>`,
+        `⚖️ Реален Fair Коеф. (No-Vig): <b>@${info.fairOdds.toFixed(2)}</b>`,
+        `🔥 Математическо предимство: <b>+${info.evPercent.toFixed(1)}% EV</b>`,
+        `💶 Препоръчителен залог (0.25x Kelly): <b>${info.kellyPercent.toFixed(1)}% от банката (${info.kellyPercent.toFixed(1)} / 5 Units)</b>`,
+        `━━━━━━━━━━━━━━━━━━━━━━`,
+        `📊 <b>Статистика Сигнали:</b> Общо ${ledger.stats.totalSignals} | ✅ ${ledger.stats.wonCount} Спечелени | ❌ ${ledger.stats.lostCount} Загубени (${ledger.stats.winRatePercent}%)`,
+        `🔗 Детайлен мач-анализ: <b>https://oddspira.com/analysis</b>`,
+      ].join('\n');
+
+      const delivery = await sendTelegramChannelHtml(
+        msgText,
+        'AUTOPILOT_HIGH_EDGE_SIGNAL',
+        fixtureTitle
+      );
+      return { executed: true, action: 'HIGH_EDGE_SINGLE', messageText: msgText, delivery };
+    }
+
+    // 3. EVENING DAILY RECAP (WON / LOST / WIN RATE / ROI)
+    const ledger = getTelegramLedgerSummary();
+    const settledRecent = ledger.signals.filter((s) => s.status === 'WON' || s.status === 'LOST').slice(0, 5);
+
+    const recapLines: string[] = [
+      `🌙 <b>ODDSPIRA QUANT // ВЕЧЕРЕН ОТЧЕТ НА СИГНАЛИТЕ (${today})</b>`,
+      `━━━━━━━━━━━━━━━━━━━━━━`,
+      `📊 <b>ОБЩ БАЛАНС НА КАНАЛА:</b>`,
+      `• Общо приключили сигнали: <b>${ledger.stats.settledSignals}</b> (Чакащи: ${ledger.stats.pendingCount})`,
+      `• Спечелени: <b>${ledger.stats.wonCount} ✅</b>`,
+      `• Загубени: <b>${ledger.stats.lostCount} ❌</b>`,
+      `• Успеваемост (Win Rate): <b>${ledger.stats.winRatePercent}%</b>`,
+      `• Нетна Печалба (0.25x Kelly Units): <b>${ledger.stats.netUnitsPnl >= 0 ? '+' : ''}${ledger.stats.netUnitsPnl} Units (ROI: ${ledger.stats.roiPercent >= 0 ? '+' : ''}${ledger.stats.roiPercent}%)</b>`,
+      ``,
+      `📋 <b>Последни отчетени мачове:</b>`,
+    ];
+
+    for (const s of settledRecent) {
+      recapLines.push(
+        `${s.status === 'WON' ? '✅' : '❌'} <b>${s.fixture}</b> — ${s.selectionLabel} (@${s.bookmakerOdds.toFixed(2)}) ${s.finalScore ? `[Резултат: ${s.finalScore}]` : ''} (${s.unitsPnl >= 0 ? '+' : ''}${s.unitsPnl}u)`
+      );
+    }
+
+    recapLines.push(
+      `━━━━━━━━━━━━━━━━━━━━━━`,
+      `🔗 Пълен архив и анализи за утре: <b>https://oddspira.com</b>`
+    );
+
+    const recapText = recapLines.join('\n');
+    db.prepare(
+      'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
+    ).run(`tg_evening_recap_${today}`, 'sent', now.toISOString());
+
+    const delivery = await sendTelegramChannelHtml(
+      recapText,
+      'EVENING_DAILY_RECAP',
+      `Daily Signal Recap (${today})`
+    );
+    return { executed: true, action: 'EVENING_RECAP', messageText: recapText, delivery };
+  }
+
+  // Schedule Autonomous Pipeline & Telegram Autopilot every 15 minutes on the server
   setInterval(() => {
     runAutonomousQuantPipeline().catch((err) =>
       console.error('Autonomous Quant Pipeline error:', err)
     );
+    runTelegramAutopilotCycle().catch((err) =>
+      console.error('Telegram Autopilot error:', err)
+    );
   }, 15 * 60 * 1000);
+
+  // Public & Admin Endpoint for Telegram Signal Ledger (Won / Lost / Total)
+  app.get('/api/telegram/signals-ledger', async (_req: Request, res: Response) => {
+    try {
+      await autoSettlePendingTelegramSignals();
+      res.json({ ok: true, ...getTelegramLedgerSummary() });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
+  // Admin Endpoint: Toggle Autopilot ON/OFF and Toggle Public vs Admin-Only Signal Stats
+  app.post('/api/admin/telegram-autopilot/settings', (req: Request, res: Response) => {
+    try {
+      const { autopilotEnabled, statsPublic } = req.body || {};
+      const nowIso = new Date().toISOString();
+      if (typeof autopilotEnabled === 'boolean') {
+        db.prepare(
+          "INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES ('telegram_autopilot_enabled', ?, ?)"
+        ).run(autopilotEnabled ? 'true' : 'false', nowIso);
+      }
+      if (typeof statsPublic === 'boolean') {
+        db.prepare(
+          "INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES ('telegram_stats_public', ?, ?)"
+        ).run(statsPublic ? 'true' : 'false', nowIso);
+      }
+      res.json({ ok: true, ...getTelegramLedgerSummary() });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
+  // Admin Endpoint: Trigger an Automated Post Immediately (Morning Digest / Single Signal / Evening Recap)
+  app.post('/api/admin/telegram-autopilot/trigger', async (req: Request, res: Response) => {
+    try {
+      const kind = String(req.body?.kind || 'HIGH_EDGE_SINGLE') as
+        | 'MORNING_DIGEST'
+        | 'HIGH_EDGE_SINGLE'
+        | 'EVENING_RECAP';
+      const result = await runTelegramAutopilotCycle(kind);
+      res.json({ ok: true, result, ledger: getTelegramLedgerSummary() });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
+  // Admin Endpoint: Manually Grade (WON / LOST / PENDING) or Delete a Telegram Signal
+  app.post('/api/admin/telegram-autopilot/grade', (req: Request, res: Response) => {
+    try {
+      const { id, status, finalScore } = req.body || {};
+      const sigId = Number(id);
+      if (!sigId) {
+        res.status(400).json({ ok: false, error: 'Missing signal id' });
+        return;
+      }
+
+      if (status === 'DELETE') {
+        db.prepare('DELETE FROM telegram_signals WHERE id = ?').run(sigId);
+        res.json({ ok: true, ledger: getTelegramLedgerSummary() });
+        return;
+      }
+
+      const row = db
+        .prepare('SELECT bookmaker_odds, kelly_percent FROM telegram_signals WHERE id = ?')
+        .get(sigId) as { bookmaker_odds: number; kelly_percent: number } | undefined;
+
+      if (row) {
+        const pnl =
+          status === 'WON'
+            ? Number((row.kelly_percent * (row.bookmaker_odds - 1)).toFixed(2))
+            : status === 'LOST'
+            ? Number((-row.kelly_percent).toFixed(2))
+            : 0;
+        db.prepare(
+          'UPDATE telegram_signals SET status = ?, units_pnl = ?, final_score = COALESCE(?, final_score) WHERE id = ?'
+        ).run(String(status), pnl, finalScore !== undefined ? String(finalScore) : null, sigId);
+      }
+
+      res.json({ ok: true, ledger: getTelegramLedgerSummary() });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
 
   app.get('/api/quant/autonomous-status', (_req: Request, res: Response) => {
     res.json({

@@ -1453,6 +1453,36 @@ export function TopMatchesSection({
 
   const displayedNewsItems = liveRssNews.length > 0 ? liveRssNews : t.newsItems;
 
+  const [publicTgStats, setPublicTgStats] = useState<{
+    statsPublic: boolean;
+    stats: {
+      totalSignals: number;
+      settledSignals: number;
+      wonCount: number;
+      lostCount: number;
+      pendingCount: number;
+      winRatePercent: number;
+      netUnitsPnl: number;
+      roiPercent: number;
+    };
+  } | null>(null);
+
+  useEffect(() => {
+    const fetchTgStats = () => {
+      fetch('/api/telegram/signals-ledger')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          if (data?.ok) {
+            setPublicTgStats({ statsPublic: Boolean(data.statsPublic), stats: data.stats });
+          }
+        })
+        .catch(() => {});
+    };
+    fetchTgStats();
+    window.addEventListener('oddspira-tg-stats-updated', fetchTgStats);
+    return () => window.removeEventListener('oddspira-tg-stats-updated', fetchTgStats);
+  }, []);
+
   // Handle Newsletter Submit
   const handleNewsletterSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -2338,20 +2368,57 @@ export function TopMatchesSection({
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
-            <div className="grid grid-cols-3 gap-2.5 font-mono text-center w-full sm:w-auto">
-              <div className="rounded-xl bg-[#070d15]/90 border border-emerald-500/30 px-3 py-2">
-                <span className="text-[10px] text-neutral-400 block">PINNACLE CLV</span>
-                <span className="text-base font-extrabold text-emerald-400 tabular-nums">83.4%</span>
+            {publicTgStats?.statsPublic ? (
+              <div className="grid grid-cols-4 gap-2 font-mono text-center w-full sm:w-auto">
+                <div className="rounded-xl bg-[#070d15]/90 border border-white/15 px-3 py-2">
+                  <span className="text-[10px] text-neutral-400 block">
+                    {language === 'bg' ? 'ОБЩО СИГНАЛИ' : 'TOTAL SIGNALS'}
+                  </span>
+                  <span className="text-base font-extrabold text-white tabular-nums">
+                    {publicTgStats.stats.totalSignals}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-[#071f14]/90 border border-emerald-500/40 px-3 py-2">
+                  <span className="text-[10px] text-emerald-400 font-bold block">
+                    {language === 'bg' ? '✅ СПЕЧЕЛЕНИ' : '✅ WON'}
+                  </span>
+                  <span className="text-base font-extrabold text-emerald-400 tabular-nums">
+                    {publicTgStats.stats.wonCount}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-[#220d14]/90 border border-rose-500/40 px-3 py-2">
+                  <span className="text-[10px] text-rose-300 font-bold block">
+                    {language === 'bg' ? '❌ ЗАГУБЕНИ' : '❌ LOST'}
+                  </span>
+                  <span className="text-base font-extrabold text-rose-400 tabular-nums">
+                    {publicTgStats.stats.lostCount}
+                  </span>
+                </div>
+                <div className="rounded-xl bg-[#070d15]/90 border border-cyan-500/35 px-3 py-2">
+                  <span className="text-[10px] text-cyan-300 font-bold block">
+                    {language === 'bg' ? 'УСПЕВАЕМОСТ' : 'WIN RATE'}
+                  </span>
+                  <span className="text-base font-extrabold text-cyan-300 tabular-nums">
+                    {publicTgStats.stats.winRatePercent}%
+                  </span>
+                </div>
               </div>
-              <div className="rounded-xl bg-[#070d15]/90 border border-white/10 px-3 py-2">
-                <span className="text-[10px] text-neutral-400 block">NET YIELD</span>
-                <span className="text-base font-extrabold text-emerald-400 tabular-nums">+9.4%</span>
+            ) : (
+              <div className="grid grid-cols-3 gap-2.5 font-mono text-center w-full sm:w-auto">
+                <div className="rounded-xl bg-[#070d15]/90 border border-emerald-500/30 px-3 py-2">
+                  <span className="text-[10px] text-neutral-400 block">PINNACLE CLV</span>
+                  <span className="text-base font-extrabold text-emerald-400 tabular-nums">83.4%</span>
+                </div>
+                <div className="rounded-xl bg-[#070d15]/90 border border-white/10 px-3 py-2">
+                  <span className="text-[10px] text-neutral-400 block">NET YIELD</span>
+                  <span className="text-base font-extrabold text-emerald-400 tabular-nums">+9.4%</span>
+                </div>
+                <div className="rounded-xl bg-[#070d15]/90 border border-white/10 px-3 py-2">
+                  <span className="text-[10px] text-neutral-400 block">AUDITED</span>
+                  <span className="text-base font-extrabold text-white tabular-nums">1,428</span>
+                </div>
               </div>
-              <div className="rounded-xl bg-[#070d15]/90 border border-white/10 px-3 py-2">
-                <span className="text-[10px] text-neutral-400 block">AUDITED</span>
-                <span className="text-base font-extrabold text-white tabular-nums">1,428</span>
-              </div>
-            </div>
+            )}
 
             <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
               <a

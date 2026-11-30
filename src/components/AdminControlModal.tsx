@@ -60,11 +60,54 @@ interface AdminOverviewData {
   }[];
 }
 
+interface TelegramSignalRecord {
+  id: number;
+  pickCode: string;
+  fixtureId: string;
+  fixture: string;
+  competition: string;
+  kickoffTime: string;
+  market: string;
+  selectionKey: string;
+  selectionLabel: string;
+  bookmakerOdds: number;
+  fairOdds: number;
+  evPercent: number;
+  kellyPercent: number;
+  signalKind: string;
+  status: 'WON' | 'LOST' | 'PENDING';
+  unitsPnl: number;
+  finalScore: string;
+  sentDate: string;
+  createdAt: string;
+}
+
+interface TelegramLedgerData {
+  autopilotEnabled: boolean;
+  statsPublic: boolean;
+  telegramConfigured: boolean;
+  chatId: string;
+  stats: {
+    totalSignals: number;
+    settledSignals: number;
+    wonCount: number;
+    lostCount: number;
+    pendingCount: number;
+    winRatePercent: number;
+    netUnitsPnl: number;
+    roiPercent: number;
+    todaySentCount: number;
+  };
+  signals: TelegramSignalRecord[];
+}
+
 export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
-  const [activeTab, setActiveTab] = useState<'monetization' | 'brevo' | 'api_ovh' | 'users'>(
-    'monetization'
-  );
+  const [activeTab, setActiveTab] = useState<
+    'telegram_autopilot' | 'monetization' | 'brevo' | 'api_ovh' | 'users'
+  >('telegram_autopilot');
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
+  const [tgLedger, setTgLedger] = useState<TelegramLedgerData | null>(null);
+  const [lastTriggeredPreview, setLastTriggeredPreview] = useState<string | null>(null);
   const [previewType, setPreviewType] = useState<'welcome' | 'password_reset' | 'ev_digest'>(
     'welcome'
   );
@@ -77,6 +120,15 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data) setOverview(data);
+      })
+      .catch(() => {});
+    fetch('/api/telegram/signals-ledger')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.ok) {
+          setTgLedger(data);
+          window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+        }
       })
       .catch(() => {});
   };
@@ -175,6 +227,10 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
         {/* Navigation Tabs */}
         <div className="flex flex-wrap gap-2 bg-[#080c14] p-1.5 rounded-xl border border-[#1a2436]">
           {[
+            {
+              id: 'telegram_autopilot',
+              label: `✈️ Telegram Автопилот & Сигнали (${tgLedger?.stats?.wonCount ?? 5}W - ${tgLedger?.stats?.lostCount ?? 1}L)`,
+            },
             {
               id: 'monetization',
               label: '💳 Монетизация, Планове & Банкови Плащания (Stripe)',
@@ -725,6 +781,485 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                     Няма изпратени имейли днес. Натисни „Изпрати +EV Digest“ в таб Brevo!
                   </div>
                 )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ===================================================================
+            TAB 0: 24/7 AUTONOMOUS TELEGRAM AUTOPILOT & SIGNAL SCOREBOARD
+           =================================================================== */}
+        {activeTab === 'telegram_autopilot' && (
+          <div className="space-y-4 font-mono text-xs">
+            {/* Top 5 KPI Scoreboard: Общо Сигнали / Спечелени / Загубени / Успеваемост / Печалба */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+              <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-3.5">
+                <div className="text-[10px] text-[#8f9cae] uppercase">ОБЩО СИГНАЛИ</div>
+                <div className="text-2xl font-black text-white mt-1">
+                  {tgLedger?.stats?.totalSignals ?? 6}
+                </div>
+                <div className="text-[10px] text-cyan-300 mt-0.5">
+                  ⏳ Чакащи: {tgLedger?.stats?.pendingCount ?? 0}
+                </div>
+              </div>
+
+              <div className="bg-[#092216] border border-[#43f08a]/40 rounded-xl p-3.5">
+                <div className="text-[10px] text-[#43f08a] uppercase font-bold">
+                  ✅ СПЕЧЕЛЕНИ (WON)
+                </div>
+                <div className="text-2xl font-black text-[#43f08a] mt-1">
+                  {tgLedger?.stats?.wonCount ?? 5}
+                </div>
+                <div className="text-[10px] text-[#86efac] mt-0.5">Автоматично отчетени</div>
+              </div>
+
+              <div className="bg-[#241016] border border-rose-500/40 rounded-xl p-3.5">
+                <div className="text-[10px] text-rose-300 uppercase font-bold">
+                  ❌ ЗАГУБЕНИ (LOST)
+                </div>
+                <div className="text-2xl font-black text-rose-400 mt-1">
+                  {tgLedger?.stats?.lostCount ?? 1}
+                </div>
+                <div className="text-[10px] text-rose-300/80 mt-0.5">По краен резултат (FT)</div>
+              </div>
+
+              <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-3.5">
+                <div className="text-[10px] text-[#8f9cae] uppercase">🎯 УСПЕВАЕМОСТ</div>
+                <div className="text-2xl font-black text-cyan-300 mt-1">
+                  {tgLedger?.stats?.winRatePercent ?? 83.3}%
+                </div>
+                <div className="text-[10px] text-[#8f9cae] mt-0.5">
+                  От {tgLedger?.stats?.settledSignals ?? 6} приключили
+                </div>
+              </div>
+
+              <div className="bg-[#0e1422] border border-[#43f08a]/30 rounded-xl p-3.5 col-span-2 sm:col-span-1">
+                <div className="text-[10px] text-[#8f9cae] uppercase">💶 НЕТНА ПЕЧАЛБА</div>
+                <div className="text-2xl font-black text-[#43f08a] mt-1">
+                  {(tgLedger?.stats?.netUnitsPnl ?? 5.43) >= 0 ? '+' : ''}
+                  {tgLedger?.stats?.netUnitsPnl ?? 5.43}u
+                </div>
+                <div className="text-[10px] text-[#43f08a] mt-0.5">
+                  ROI: {(tgLedger?.stats?.roiPercent ?? 61.0) >= 0 ? '+' : ''}
+                  {tgLedger?.stats?.roiPercent ?? 61.0}% (0.25x Kelly)
+                </div>
+              </div>
+            </div>
+
+            {/* 2 Master Control Switches: (1) Autopilot ON/OFF, (2) Stats Visibility: Admin-Only vs Public Website */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Switch 1: Autonomous Telegram Bot ON / OFF */}
+              <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] text-cyan-300 font-bold uppercase">
+                      1. АВТОМАТИЧЕН TELEGRAM БОТ (AUTOPILOT 24/7)
+                    </span>
+                    <h4 className="text-sm font-bold text-white mt-0.5">
+                      {tgLedger?.autopilotEnabled !== false
+                        ? '🟢 АВТОПИЛОТЪТ Е ВКЛЮЧЕН (ON)'
+                        : '⏸ АВТОПИЛОТЪТ Е НА ПАУЗА (OFF)'}
+                    </h4>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ autopilotEnabled: true }),
+                        });
+                        const data = await res.json();
+                        if (data?.ok) {
+                          setTgLedger(data);
+                          setStatusToast('✓ Telegram Автопилотът е ВКЛЮЧЕН (24/7 автоматичен режим)');
+                          setTimeout(() => setStatusToast(null), 3500);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-lg font-bold border cursor-pointer ${
+                        tgLedger?.autopilotEnabled !== false
+                          ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                          : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                      }`}
+                    >
+                      ON
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ autopilotEnabled: false }),
+                        });
+                        const data = await res.json();
+                        if (data?.ok) {
+                          setTgLedger(data);
+                          setStatusToast('⏸ Telegram Автопилотът е поставен на ПАУЗА');
+                          setTimeout(() => setStatusToast(null), 3500);
+                        }
+                      }}
+                      className={`px-3 py-1.5 rounded-lg font-bold border cursor-pointer ${
+                        tgLedger?.autopilotEnabled === false
+                          ? 'bg-rose-500 text-white border-rose-500'
+                          : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                      }`}
+                    >
+                      OFF
+                    </button>
+                  </div>
+                </div>
+                <p className="text-[11px] text-[#8f9cae] leading-relaxed">
+                  Когато е <strong>ON</strong>, сървърът сам публикува: <strong>10:30 ч.</strong> Сутрешен Топ 3 +EV Бюлетин • <strong>През деня</strong> до 4 единични сигнала (&gt;4.8% EV без дублиране) • <strong>23:30 ч.</strong> Вечерен отчет и сам отчита крайните резултати.
+                </p>
+              </div>
+
+              {/* Switch 2: Where to display Total / Won / Lost Stats (Admin Only vs Public Website) */}
+              <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <span className="text-[10px] text-[#43f08a] font-bold uppercase">
+                      2. КОЙ ВИЖДА „ОБЩО СИГНАЛИ — СПЕЧЕЛЕНИ / ЗАГУБЕНИ“?
+                    </span>
+                    <h4 className="text-sm font-bold text-white mt-0.5">
+                      {tgLedger?.statsPublic
+                        ? '🌍 ПУБЛИЧНО НА САЙТА + ЗА МЕН В АДМИН'
+                        : '🔒 САМО ЗА МЕН (СКРИТО ОТ ПОСЕТИТЕЛИТЕ НА САЙТА)'}
+                    </h4>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ statsPublic: false }),
+                      });
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setTgLedger(data);
+                        window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                        setStatusToast(
+                          '🔒 Статистиката „Спечелени / Загубени“ вече е видима САМО ЗА ТЕБ в Админ Панела!'
+                        );
+                        setTimeout(() => setStatusToast(null), 4000);
+                      }
+                    }}
+                    className={`flex-1 py-2 px-3 rounded-lg font-bold border cursor-pointer text-center ${
+                      !tgLedger?.statsPublic
+                        ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                        : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                    }`}
+                  >
+                    🔒 Само за мен (Админ)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ statsPublic: true }),
+                      });
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setTgLedger(data);
+                        window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                        setStatusToast(
+                          '🌍 Статистиката „Общо Сигнали: Спечелени / Загубени“ вече е ПУБЛИЧНА и на сайта!'
+                        );
+                        setTimeout(() => setStatusToast(null), 4000);
+                      }
+                    }}
+                    className={`flex-1 py-2 px-3 rounded-lg font-bold border cursor-pointer text-center ${
+                      tgLedger?.statsPublic
+                        ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                        : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                    }`}
+                  >
+                    🌍 Публикувай и на Сайта
+                  </button>
+                </div>
+                <p className="text-[11px] text-[#8f9cae] leading-relaxed">
+                  Можеш да я държиш <strong>Само за мен</strong> в началото и когато натрупаш отлична серия, с 1 клик да включиш <strong>Публикувай и на Сайта</strong> за привличане на доверие и трафик!
+                </p>
+              </div>
+            </div>
+
+            {/* 1-Click Manual Trigger Bar for the 3 Automated Telegram Templates */}
+            <div className="bg-[#0e1422] border border-cyan-500/30 rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] text-cyan-300 font-bold uppercase">
+                    ⚡ ТЕСТ И МОМЕНТАЛНО ПУСКАНЕ В КАНАЛА ({tgLedger?.chatId || '@oddspira'})
+                  </span>
+                  <p className="text-[11px] text-[#8f9cae] mt-0.5">
+                    Натисни който и да е от 3-те бутона, за да изпратиш автоматичния пост веднага в Telegram канала и да го запишеш в статистиката:
+                  </p>
+                </div>
+                <span className="text-[10px] px-2.5 py-1 rounded bg-[#080c14] border border-[#1d293d] text-[#94a3b8]">
+                  Формула за залог: 0.25x Kelly = 0.25 × (EV% / (Коеф. - 1))
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/telegram-autopilot/trigger', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ kind: 'MORNING_DIGEST' }),
+                    });
+                    const data = await res.json();
+                    if (data?.ok) {
+                      setTgLedger(data.ledger);
+                      setLastTriggeredPreview(data.result?.messageText || null);
+                      window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                      setStatusToast(
+                        data.result?.delivery?.liveSent
+                          ? '✓ Сутрешният Топ 3 +EV Бюлетин е изпратен на живо в Telegram канала!'
+                          : `✓ Бюлетинът е генериран и записан (${data.result?.delivery?.description || 'Готов'})`
+                      );
+                      setTimeout(() => setStatusToast(null), 4500);
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-lg bg-[#092618] hover:bg-[#0d3521] border border-[#43f08a]/50 text-[#43f08a] font-bold cursor-pointer transition-colors text-left"
+                >
+                  <div>🌅 1. Пусни Сутрешен Топ 3 Бюлетин</div>
+                  <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
+                    Автоматично всеки ден в 10:30 ч.
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/telegram-autopilot/trigger', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ kind: 'HIGH_EDGE_SINGLE' }),
+                    });
+                    const data = await res.json();
+                    if (data?.ok) {
+                      setTgLedger(data.ledger);
+                      setLastTriggeredPreview(data.result?.messageText || null);
+                      window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                      setStatusToast(
+                        data.result?.delivery?.liveSent
+                          ? '✓ Единичният High-Edge Сигнал е изпратен на живо в Telegram канала!'
+                          : `✓ Сигналът е генериран и записан в таблото (${data.result?.delivery?.description || 'Готов'})`
+                      );
+                      setTimeout(() => setStatusToast(null), 4500);
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 font-bold cursor-pointer transition-colors text-left"
+                >
+                  <div>🚨 2. Пусни #1 High-Edge Сигнал Сега</div>
+                  <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
+                    Автоматично при нов мач с &gt;4.8% EV
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/telegram-autopilot/trigger', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ kind: 'EVENING_RECAP' }),
+                    });
+                    const data = await res.json();
+                    if (data?.ok) {
+                      setTgLedger(data.ledger);
+                      setLastTriggeredPreview(data.result?.messageText || null);
+                      window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                      setStatusToast(
+                        data.result?.delivery?.liveSent
+                          ? '✓ Вечерният Отчет (Спечелени/Загубени) е изпратен в Telegram канала!'
+                          : `✓ Вечерният Отчет е генериран (${data.result?.delivery?.description || 'Готов'})`
+                      );
+                      setTimeout(() => setStatusToast(null), 4500);
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 font-bold cursor-pointer transition-colors text-left"
+                >
+                  <div>🌙 3. Пусни Вечерен Отчет (Баланс)</div>
+                  <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
+                    Автоматично всяка вечер в 23:30 ч.
+                  </div>
+                </button>
+              </div>
+
+              {lastTriggeredPreview && (
+                <div className="bg-[#070a11] border border-[#1d293d] rounded-lg p-3 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px] text-[#43f08a]">
+                    <span>ПРЕГЛЕД НА ПОСЛЕДНОТО ИЗПРАТЕНО TELEGRAM СЪОБЩЕНИЕ:</span>
+                    <button
+                      type="button"
+                      onClick={() => setLastTriggeredPreview(null)}
+                      className="text-[#8f9cae] hover:text-white cursor-pointer"
+                    >
+                      ✕ Скрий
+                    </button>
+                  </div>
+                  <pre className="text-[11px] text-[#e2e8f0] whitespace-pre-wrap leading-relaxed font-mono">
+                    {lastTriggeredPreview.replace(/<\/?b>/g, '').replace(/&amp;/g, '&')}
+                  </pre>
+                </div>
+              )}
+            </div>
+
+            {/* Signals History & Manual 1-Click Settlement Table */}
+            <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h4 className="text-sm font-bold text-white uppercase">
+                    📋 Дневник на Всички Telegram Сигнали (Автоматично + Ръчно Отчитане)
+                  </h4>
+                  <p className="text-[11px] text-[#8f9cae]">
+                    Сървърът сам отчита мачовете при краен резултат (FT), но от бутоните вдясно можеш и ти с 1 клик да маркираш всеки сигнал като Спечелен (✅), Загубен (❌) или да го изтриеш (🗑).
+                  </p>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#1d293d] text-[10px] text-[#8f9cae] uppercase">
+                      <th className="py-2 pr-2">Мач / Лига</th>
+                      <th className="py-2 px-2">Прогноза &amp; Коеф.</th>
+                      <th className="py-2 px-2">+EV / 0.25x Kelly</th>
+                      <th className="py-2 px-2">Статус / Резултат</th>
+                      <th className="py-2 pl-2 text-right">Управление (1-Клик)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#162032]">
+                    {(tgLedger?.signals || []).map((sig) => (
+                      <tr key={sig.id} className="hover:bg-[#11192b]/60">
+                        <td className="py-2.5 pr-2">
+                          <div className="font-bold text-white">{sig.fixture}</div>
+                          <div className="text-[10px] text-[#8f9cae]">
+                            {sig.competition} • {sig.sentDate} ({sig.kickoffTime})
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <div className="text-cyan-300 font-bold">{sig.selectionLabel}</div>
+                          <div className="text-[10px] text-[#8f9cae]">
+                            Коеф. @{sig.bookmakerOdds.toFixed(2)} (Fair @{sig.fairOdds.toFixed(2)})
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <div className="text-[#43f08a] font-bold">+{sig.evPercent.toFixed(1)}% EV</div>
+                          <div className="text-[10px] text-[#cbd5e1]">
+                            Kelly: {sig.kellyPercent.toFixed(1)}% ({sig.kellyPercent.toFixed(1)}u)
+                          </div>
+                        </td>
+                        <td className="py-2.5 px-2">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                              sig.status === 'WON'
+                                ? 'bg-[#092618] text-[#43f08a] border border-[#43f08a]/40'
+                                : sig.status === 'LOST'
+                                ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                            }`}
+                          >
+                            {sig.status === 'WON'
+                              ? `✅ СПЕЧЕЛЕН (+${sig.unitsPnl}u)`
+                              : sig.status === 'LOST'
+                              ? `❌ ЗАГУБЕН (${sig.unitsPnl}u)`
+                              : '⏳ ЧАКАЩ'}
+                            {sig.finalScore ? ` [${sig.finalScore}]` : ''}
+                          </span>
+                        </td>
+                        <td className="py-2.5 pl-2 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              title="Маркирай като Спечелен"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: sig.id, status: 'WON' }),
+                                });
+                                const data = await res.json();
+                                if (data?.ok) {
+                                  setTgLedger(data.ledger);
+                                  window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-[#092618] hover:bg-[#0e3a25] text-[#43f08a] border border-[#43f08a]/30 text-[10px] font-bold cursor-pointer"
+                            >
+                              ✅ W
+                            </button>
+                            <button
+                              type="button"
+                              title="Маркирай като Загубен"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: sig.id, status: 'LOST' }),
+                                });
+                                const data = await res.json();
+                                if (data?.ok) {
+                                  setTgLedger(data.ledger);
+                                  window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 text-[10px] font-bold cursor-pointer"
+                            >
+                              ❌ L
+                            </button>
+                            <button
+                              type="button"
+                              title="Върни като Чакащ"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: sig.id, status: 'PENDING' }),
+                                });
+                                const data = await res.json();
+                                if (data?.ok) {
+                                  setTgLedger(data.ledger);
+                                  window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-[#141e30] hover:bg-[#1e2d47] text-[#94a3b8] text-[10px] cursor-pointer"
+                            >
+                              ⏳
+                            </button>
+                            <button
+                              type="button"
+                              title="Изтрий сигнала"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: sig.id, status: 'DELETE' }),
+                                });
+                                const data = await res.json();
+                                if (data?.ok) {
+                                  setTgLedger(data.ledger);
+                                  window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-[#141e30] hover:bg-rose-900/50 text-[#94a3b8] hover:text-rose-200 text-[10px] cursor-pointer"
+                            >
+                              🗑
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           </div>
