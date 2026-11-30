@@ -6803,163 +6803,8 @@ async function startServer() {
   // By default, keep the Won/Lost Signals Scoreboard visible ONLY to Admin ('false'), toggleable with 1 click to Public ('true')
   ensureAppSetting('telegram_stats_public', 'false');
 
-  const tgSignalsCountRow = db
-    .prepare('SELECT COUNT(*) as cnt FROM telegram_signals')
-    .get() as { cnt: number } | undefined;
-
-  if (!tgSignalsCountRow || tgSignalsCountRow.cnt === 0) {
-    const insertTgSig = db.prepare(`
-      INSERT INTO telegram_signals (
-        pick_code, fixture_id, fixture, competition, kickoff_time, market,
-        selection_key, selection_label, bookmaker_odds, fair_odds, ev_percent,
-        kelly_percent, signal_kind, status, units_pnl, final_score, sent_date, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    const twoDaysAgo = new Date(Date.now() - 2 * 86400000).toISOString().slice(0, 10);
-
-    const seedTgSignals: Array<
-      [
-        string,
-        string,
-        string,
-        string,
-        string,
-        string,
-        string,
-        string,
-        number,
-        number,
-        number,
-        number,
-        string,
-        string,
-        number,
-        string,
-        string
-      ]
-    > = [
-      [
-        'TG-101',
-        'seed-101',
-        'Bayer Leverkusen vs AS Roma',
-        'UEFA Europa League',
-        '22:00',
-        'Over/Under 2.5',
-        'over25',
-        'Над 2.5 Гола (Over 2.5)',
-        2.02,
-        1.81,
-        5.8,
-        1.4,
-        'HIGH_EDGE_SINGLE',
-        'WON',
-        1.43,
-        '2:2',
-        twoDaysAgo,
-      ],
-      [
-        'TG-102',
-        'seed-102',
-        'Real Madrid vs Villarreal',
-        'Spain • La Liga',
-        '21:45',
-        '1X2',
-        'home',
-        'Победа Домакин (1)',
-        1.78,
-        1.62,
-        4.9,
-        1.6,
-        'MORNING_DIGEST',
-        'WON',
-        1.25,
-        '3:1',
-        twoDaysAgo,
-      ],
-      [
-        'TG-103',
-        'seed-103',
-        'Arsenal vs Chelsea',
-        'England • Premier League',
-        '19:30',
-        'Over/Under 2.5',
-        'over25',
-        'Над 2.5 Гола (Over 2.5)',
-        1.88,
-        1.71,
-        5.4,
-        1.5,
-        'HIGH_EDGE_SINGLE',
-        'WON',
-        1.32,
-        '3:0',
-        twoDaysAgo,
-      ],
-      [
-        'TG-104',
-        'seed-104',
-        'Inter Milan vs Juventus',
-        'Italy • Serie A',
-        '21:45',
-        '1X2',
-        'home',
-        'Победа Домакин (1)',
-        1.92,
-        1.76,
-        4.6,
-        1.3,
-        'MORNING_DIGEST',
-        'LOST',
-        -1.3,
-        '1:1',
-        yesterday,
-      ],
-      [
-        'TG-105',
-        'seed-105',
-        'Bayern Munich vs Borussia Dortmund',
-        'Germany • Bundesliga',
-        '19:30',
-        'Over/Under 2.5',
-        'over25',
-        'Над 2.5 Гола (Over 2.5)',
-        1.74,
-        1.58,
-        5.1,
-        1.7,
-        'HIGH_EDGE_SINGLE',
-        'WON',
-        1.26,
-        '3:1',
-        yesterday,
-      ],
-      [
-        'TG-106',
-        'seed-106',
-        'Sporting CP vs Benfica',
-        'Portugal • Primeira Liga',
-        '22:15',
-        '1X2',
-        'home',
-        'Победа Домакин (1)',
-        2.05,
-        1.84,
-        5.7,
-        1.4,
-        'HIGH_EDGE_SINGLE',
-        'WON',
-        1.47,
-        '2:1',
-        yesterday,
-      ],
-    ];
-
-    for (const s of seedTgSignals) {
-      insertTgSig.run(...s, `${s[16]}T12:00:00.000Z`);
-    }
-  }
+  // Clean up any initial demo seed records so telegram_signals tracks 100% real live matches only
+  db.prepare("DELETE FROM telegram_signals WHERE fixture_id LIKE 'seed-%'").run();
 
   // Helper to fetch current normalized matches from memory/SQLite cache or warm it up
   async function getNormalizedMatchesForAutopilot(): Promise<any[]> {
@@ -7616,10 +7461,16 @@ async function startServer() {
     }
   });
 
-  // Admin Endpoint: Manually Grade (WON / LOST / PENDING) or Delete a Telegram Signal
+  // Admin Endpoint: Manually Grade (WON / LOST / PENDING), Delete, or Reset All Telegram Signals
   app.post('/api/admin/telegram-autopilot/grade', (req: Request, res: Response) => {
     try {
       const { id, status, finalScore } = req.body || {};
+      if (status === 'RESET_ALL') {
+        db.prepare('DELETE FROM telegram_signals').run();
+        res.json({ ok: true, ledger: getTelegramLedgerSummary() });
+        return;
+      }
+
       const sigId = Number(id);
       if (!sigId) {
         res.status(400).json({ ok: false, error: 'Missing signal id' });

@@ -229,7 +229,7 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
           {[
             {
               id: 'telegram_autopilot',
-              label: `✈️ Telegram Автопилот & Сигнали (${tgLedger?.stats?.wonCount ?? 5}W - ${tgLedger?.stats?.lostCount ?? 1}L)`,
+              label: `✈️ Telegram Автопилот & Сигнали (${tgLedger?.stats?.wonCount ?? 0}W - ${tgLedger?.stats?.lostCount ?? 0}L)`,
             },
             {
               id: 'monetization',
@@ -796,7 +796,7 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
               <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-3.5">
                 <div className="text-[10px] text-[#8f9cae] uppercase">ОБЩО СИГНАЛИ</div>
                 <div className="text-2xl font-black text-white mt-1">
-                  {tgLedger?.stats?.totalSignals ?? 6}
+                  {tgLedger?.stats?.totalSignals ?? 0}
                 </div>
                 <div className="text-[10px] text-cyan-300 mt-0.5">
                   ⏳ Чакащи: {tgLedger?.stats?.pendingCount ?? 0}
@@ -808,7 +808,7 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                   ✅ СПЕЧЕЛЕНИ (WON)
                 </div>
                 <div className="text-2xl font-black text-[#43f08a] mt-1">
-                  {tgLedger?.stats?.wonCount ?? 5}
+                  {tgLedger?.stats?.wonCount ?? 0}
                 </div>
                 <div className="text-[10px] text-[#86efac] mt-0.5">Автоматично отчетени</div>
               </div>
@@ -818,7 +818,7 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                   ❌ ЗАГУБЕНИ (LOST)
                 </div>
                 <div className="text-2xl font-black text-rose-400 mt-1">
-                  {tgLedger?.stats?.lostCount ?? 1}
+                  {tgLedger?.stats?.lostCount ?? 0}
                 </div>
                 <div className="text-[10px] text-rose-300/80 mt-0.5">По краен резултат (FT)</div>
               </div>
@@ -826,22 +826,22 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
               <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-3.5">
                 <div className="text-[10px] text-[#8f9cae] uppercase">🎯 УСПЕВАЕМОСТ</div>
                 <div className="text-2xl font-black text-cyan-300 mt-1">
-                  {tgLedger?.stats?.winRatePercent ?? 83.3}%
+                  {tgLedger?.stats?.winRatePercent ?? 0}%
                 </div>
                 <div className="text-[10px] text-[#8f9cae] mt-0.5">
-                  От {tgLedger?.stats?.settledSignals ?? 6} приключили
+                  От {tgLedger?.stats?.settledSignals ?? 0} приключили
                 </div>
               </div>
 
               <div className="bg-[#0e1422] border border-[#43f08a]/30 rounded-xl p-3.5 col-span-2 sm:col-span-1">
                 <div className="text-[10px] text-[#8f9cae] uppercase">💶 НЕТНА ПЕЧАЛБА</div>
                 <div className="text-2xl font-black text-[#43f08a] mt-1">
-                  {(tgLedger?.stats?.netUnitsPnl ?? 5.43) >= 0 ? '+' : ''}
-                  {tgLedger?.stats?.netUnitsPnl ?? 5.43}u
+                  {(tgLedger?.stats?.netUnitsPnl ?? 0) >= 0 ? '+' : ''}
+                  {tgLedger?.stats?.netUnitsPnl ?? 0}u
                 </div>
                 <div className="text-[10px] text-[#43f08a] mt-0.5">
-                  ROI: {(tgLedger?.stats?.roiPercent ?? 61.0) >= 0 ? '+' : ''}
-                  {tgLedger?.stats?.roiPercent ?? 61.0}% (0.25x Kelly)
+                  ROI: {(tgLedger?.stats?.roiPercent ?? 0) >= 0 ? '+' : ''}
+                  {tgLedger?.stats?.roiPercent ?? 0}% (0.25x Kelly)
                 </div>
               </div>
             </div>
@@ -1118,12 +1118,32 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h4 className="text-sm font-bold text-white uppercase">
-                    📋 Дневник на Всички Telegram Сигнали (Автоматично + Ръчно Отчитане)
+                    📋 Дневник на Всички Реални Telegram Сигнали (Автоматично + Ръчно Отчитане)
                   </h4>
                   <p className="text-[11px] text-[#8f9cae]">
-                    Сървърът сам отчита мачовете при краен резултат (FT), но от бутоните вдясно можеш и ти с 1 клик да маркираш всеки сигнал като Спечелен (✅), Загубен (❌) или да го изтриеш (🗑).
+                    Тук се записват само реално изпратените сигнали в канала. Сървърът сам ги отчита след края на мача (FT), а от бутоните вдясно можеш и ръчно да сменяш статуса им.
                   </p>
                 </div>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ status: 'RESET_ALL' }),
+                    });
+                    const data = await res.json();
+                    if (data?.ok) {
+                      setTgLedger(data.ledger);
+                      window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                      setStatusToast('🧹 Броячът е нулиран на 0! Оттук нататък се записват само новите реални сигнали.');
+                      setTimeout(() => setStatusToast(null), 4000);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold cursor-pointer shrink-0"
+                >
+                  🧹 Нулирай на 0
+                </button>
               </div>
 
               <div className="overflow-x-auto">
