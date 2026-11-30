@@ -2200,58 +2200,23 @@ export function LiveMatchesBoard({
                   ru: 'ГЛАВНЫЙ ПРЕДСТОЯЩИЙ МАТЧ (ПРЕМАТЧ)',
                 }[language] || 'FEATURED UPCOMING MATCH');
 
-            const preMatchModelTitle =
-              ({
-                bg: 'МАТЕМАТИЧЕСКА ПРОГНОЗА (1X2)',
-                en: 'PRE-MATCH WIN PROBABILITY (1X2)',
-                es: 'PROBABILIDAD DEL MODELO (1X2)',
-                de: 'MODELL-WAHRSCHEINLICHKEIT (1X2)',
-                it: 'PROBABILITÀ MODELLO (1X2)',
-                pt: 'PROBABILIDADE DO MODELO (1X2)',
-                fr: 'PROBABILITÉS DU MODÈLE (1X2)',
-                tr: 'MAÇ ÖNCESİ MODEL OLASILIĞI (1X2)',
-                pl: 'PRAWDOPODOBIEŃSTWO MODELU (1X2)',
-                el: 'ΠΙΘΑΝΟΤΗΤΕΣ ΜΟΝΤΕΛΟΥ (1X2)',
-                ro: 'PROBABILITĂȚI MODEL (1X2)',
-                ru: 'ВЕРОЯТНОСТИ МОДЕЛИ (1X2)',
-              }[language] || 'PRE-MATCH WIN PROBABILITY');
-
-            const preMatchMetricsTitle =
-              ({
-                bg: 'ПРОГНОЗНИ ПОКАЗАТЕЛИ (90\')',
-                en: 'PRE-MATCH PROJECTIONS (90\')',
-                es: 'PROYECCIONES PRE-PARTIDO (90\')',
-                de: 'PRE-MATCH PROGNOSEN (90\')',
-                it: 'PROIEZIONI PRE-PARTITA (90\')',
-                pt: 'PROJEÇÕES PRÉ-JOGO (90\')',
-                fr: 'PROJECTIONS PRÉ-MATCH (90\')',
-                tr: 'MAÇ ÖNCESİ BEKLENTİLER (90\')',
-                pl: 'PROGNOZA PRZEDMECZOWA (90\')',
-                el: 'ΠΡΟΒΛΕΨΕΙΣ ΠΡΙΝ ΤΗ ΣΕΝΤΡΑ (90\')',
-                ro: 'PROIECȚII PRE-MECI (90\')',
-                ru: 'ПРОГНОЗНЫЕ ПОКАЗАТЕЛИ (90\')',
-              }[language] || 'PRE-MATCH PROJECTIONS');
-
-            const xgH = featuredMatch.fairOdds.expectedGoalsHome;
-            const xgA = featuredMatch.fairOdds.expectedGoalsAway;
-            const xgTotal = Math.max(0.1, xgH + xgA);
-            const xgHomePct = Math.round((xgH / xgTotal) * 100);
-
             const sotH = featuredMatch.stats.shotsOnTargetHome ?? 0;
             const sotA = featuredMatch.stats.shotsOnTargetAway ?? 0;
             const sotTotal = Math.max(1, sotH + sotA);
             const sotHomePct = sotH + sotA > 0 ? Math.round((sotH / sotTotal) * 100) : 50;
 
-            const daH = featuredMatch.stats.dangerousAttacksHome ?? 0;
-            const daA = featuredMatch.stats.dangerousAttacksAway ?? 0;
-            const daTot = Math.max(1, daH + daA);
-            const daHomePct = daH + daA > 0 ? Math.round((daH / daTot) * 100) : 50;
+            const shotsH = featuredMatch.stats.shotsHome ?? 0;
+            const shotsA = featuredMatch.stats.shotsAway ?? 0;
+            const shotsTot = Math.max(1, shotsH + shotsA);
+            const shotsHomePct = shotsH + shotsA > 0 ? Math.round((shotsH / shotsTot) * 100) : 50;
 
-            const p1Pct = Math.round(featuredMatch.fairOdds.homeProb * 100);
-            const pXPct = Math.round(featuredMatch.fairOdds.drawProb * 100);
-            const p2Pct = Math.max(1, 100 - p1Pct - pXPct);
-            const o25Pct = Math.round(featuredMatch.fairOdds.over25Prob * 100);
-            const bttsPct = Math.round(featuredMatch.fairOdds.bttsProb * 100);
+            const cornersH = featuredMatch.stats.cornersHome ?? 0;
+            const cornersA = featuredMatch.stats.cornersAway ?? 0;
+            const cornersTot = Math.max(1, cornersH + cornersA);
+            const cornersHomePct =
+              cornersH + cornersA > 0 ? Math.round((cornersH / cornersTot) * 100) : 50;
+
+            const featPicked = selectedRowMarket[featuredMatch.id];
 
             return (
               <div className="rounded-2xl border border-[#1d563a] bg-gradient-to-r from-[#091914] via-[#0b151e] to-[#0a121a] p-4 sm:p-5 shadow-[0_10px_35px_rgba(0,0,0,0.65)]">
@@ -2404,10 +2369,10 @@ export function LiveMatchesBoard({
                     )}
                   </div>
 
-                  {/* Col 6-8: LIVE MOMENTUM (ONLY when real optical stats exist) OR 1X2 MODEL PROBABILITIES */}
-                  <div className="lg:col-span-3 rounded-xl bg-[#081018]/90 border border-[#162332] p-3">
-                    {hasFeatRealStats ? (
-                      <>
+                  {/* Col 6-10: ONLY show Live Momentum & Real Live Stats when official API-Football optical stats exist; otherwise show clean 1X2 Market Odds buttons (zero invented/projected numbers!) */}
+                  {hasFeatRealStats ? (
+                    <>
+                      <div className="lg:col-span-3 rounded-xl bg-[#081018]/90 border border-[#162332] p-3">
                         <div className="text-[10px] font-mono uppercase tracking-wider text-[#8f9cae] text-center mb-1.5">
                           {t.momentum}
                         </div>
@@ -2438,73 +2403,13 @@ export function LiveMatchesBoard({
                           <span>HT</span>
                           <span>90&apos;</span>
                         </div>
-                      </>
-                    ) : (
-                      <div className="space-y-2.5 py-0.5">
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-[#8f9cae] text-center">
-                          {preMatchModelTitle}
-                        </div>
-                        <div className="space-y-1.5 font-mono text-[10px]">
-                          <div className="flex items-center justify-between text-neutral-300">
-                            <span className="truncate max-w-[110px]">1 · {featuredMatch.homeTeam}</span>
-                            <span className="text-[#43f08a] font-bold">
-                              {p1Pct}% (@{featuredMatch.bookmakerOdds.home.toFixed(2)})
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-neutral-300">
-                            <span>X · {language === 'bg' ? 'Равенство' : 'Draw'}</span>
-                            <span className="text-amber-300 font-bold">
-                              {pXPct}% (@{featuredMatch.bookmakerOdds.draw.toFixed(2)})
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-neutral-300">
-                            <span className="truncate max-w-[110px]">2 · {featuredMatch.awayTeam}</span>
-                            <span className="text-cyan-300 font-bold">
-                              {p2Pct}% (@{featuredMatch.bookmakerOdds.away.toFixed(2)})
-                            </span>
-                          </div>
-                        </div>
-                        {/* 3-segment probability bar */}
-                        <div className="h-2 rounded-full bg-[#162230] overflow-hidden flex gap-0.5">
-                          <div className="bg-[#43f08a] h-full" style={{ width: `${p1Pct}%` }} />
-                          <div className="bg-amber-400 h-full" style={{ width: `${pXPct}%` }} />
-                          <div className="bg-cyan-400 h-full" style={{ width: `${p2Pct}%` }} />
-                        </div>
-                        <div className="text-[9px] font-mono text-[#64748b] text-center">
-                          {hasFeatStarted
-                            ? language === 'bg'
-                              ? 'Официален резултат и коефициенти на живо (без оптична статистика)'
-                              : 'Official live score & odds (no optical stats for this league)'
-                            : language === 'bg'
-                            ? 'Моментумът на живо стартира в ' + featuredMatch.startTime
-                            : `Live momentum starts at ${featuredMatch.startTime}`}
-                        </div>
                       </div>
-                    )}
-                  </div>
 
-                  {/* Col 9-10: LIVE STATS (ONLY when official optical stats exist) OR MODEL PROJECTIONS */}
-                  <div className="lg:col-span-2 space-y-2 text-[11px]">
-                    <div className="text-[10px] font-mono uppercase tracking-wider text-[#8f9cae] text-center mb-1">
-                      {hasFeatRealStats ? t.liveStats : preMatchMetricsTitle}
-                    </div>
-                    {/* xG (Live xG or Projected 90' xG) */}
-                    <div>
-                      <div className="flex justify-between font-mono text-[10px] text-neutral-300 mb-0.5">
-                        <span className="font-bold text-white">{xgH.toFixed(2)}</span>
-                        <span className="text-[#8f9cae]">
-                          {hasFeatRealStats ? 'xG' : language === 'bg' ? 'Прогн. xG' : 'Proj. xG'}
-                        </span>
-                        <span className="font-bold text-white">{xgA.toFixed(2)}</span>
-                      </div>
-                      <div className="h-1.5 rounded-full bg-[#162230] overflow-hidden flex">
-                        <div className="bg-[#43f08a] h-full" style={{ width: `${xgHomePct}%` }} />
-                        <div className="bg-neutral-500 h-full" style={{ width: `${100 - xgHomePct}%` }} />
-                      </div>
-                    </div>
+                      <div className="lg:col-span-2 space-y-2 text-[11px]">
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-[#8f9cae] text-center mb-1">
+                          {t.liveStats}
+                        </div>
 
-                    {hasFeatRealStats ? (
-                      <>
                         {/* Possession */}
                         <div>
                           <div className="flex justify-between font-mono text-[10px] text-neutral-300 mb-0.5">
@@ -2537,66 +2442,124 @@ export function LiveMatchesBoard({
                           </div>
                         </div>
 
-                        {/* Dangerous Attacks */}
+                        {/* Total Shots */}
                         <div>
                           <div className="flex justify-between font-mono text-[10px] text-neutral-300 mb-0.5">
-                            <span className="font-bold text-white">{daH}</span>
-                            <span className="text-[#8f9cae] truncate px-1">{t.dangerousAttacks}</span>
-                            <span className="font-bold text-white">{daA}</span>
-                          </div>
-                          <div className="h-1.5 rounded-full bg-[#162230] overflow-hidden flex">
-                            <div className="bg-[#43f08a] h-full" style={{ width: `${daHomePct}%` }} />
-                            <div className="bg-neutral-500 h-full" style={{ width: `${100 - daHomePct}%` }} />
-                          </div>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        {/* Over / Under 2.5 Probability */}
-                        <div>
-                          <div className="flex justify-between font-mono text-[10px] text-neutral-300 mb-0.5">
-                            <span className="font-bold text-[#43f08a]">{o25Pct}%</span>
+                            <span className="font-bold text-white">{shotsH}</span>
                             <span className="text-[#8f9cae] truncate px-1">
-                              {language === 'bg' ? 'Над / Под 2.5' : 'Over / Under 2.5'}
+                              {language === 'bg' ? 'Общо удари' : 'Total Shots'}
                             </span>
-                            <span className="font-bold text-neutral-300">{100 - o25Pct}%</span>
+                            <span className="font-bold text-white">{shotsA}</span>
                           </div>
                           <div className="h-1.5 rounded-full bg-[#162230] overflow-hidden flex">
-                            <div className="bg-[#43f08a] h-full" style={{ width: `${o25Pct}%` }} />
-                            <div className="bg-neutral-500 h-full" style={{ width: `${100 - o25Pct}%` }} />
+                            <div className="bg-[#43f08a] h-full" style={{ width: `${shotsHomePct}%` }} />
+                            <div className="bg-neutral-500 h-full" style={{ width: `${100 - shotsHomePct}%` }} />
                           </div>
                         </div>
 
-                        {/* BTTS Yes / No Probability */}
+                        {/* Corners */}
                         <div>
                           <div className="flex justify-between font-mono text-[10px] text-neutral-300 mb-0.5">
-                            <span className="font-bold text-[#43f08a]">{bttsPct}%</span>
+                            <span className="font-bold text-white">{cornersH}</span>
                             <span className="text-[#8f9cae] truncate px-1">
-                              {language === 'bg' ? 'Гол/Гол (Да/Не)' : 'BTTS (Yes/No)'}
+                              {language === 'bg' ? 'Корнери' : 'Corners'}
                             </span>
-                            <span className="font-bold text-neutral-300">{100 - bttsPct}%</span>
+                            <span className="font-bold text-white">{cornersA}</span>
                           </div>
                           <div className="h-1.5 rounded-full bg-[#162230] overflow-hidden flex">
-                            <div className="bg-[#43f08a] h-full" style={{ width: `${bttsPct}%` }} />
-                            <div className="bg-neutral-500 h-full" style={{ width: `${100 - bttsPct}%` }} />
+                            <div className="bg-[#43f08a] h-full" style={{ width: `${cornersHomePct}%` }} />
+                            <div className="bg-neutral-500 h-full" style={{ width: `${100 - cornersHomePct}%` }} />
                           </div>
                         </div>
-
-                        {/* Status notice */}
-                        <div className="pt-0.5 text-center">
-                          <span className="inline-block px-2 py-0.5 rounded bg-[#111c28] border border-[#1e2f42] font-mono text-[9px] text-amber-300">
-                            {hasFeatStarted
-                              ? language === 'bg'
-                                ? 'НЯМА ОПТИЧНА СТАТИСТИКА'
-                                : 'NO OPTICAL STATS'
-                              : language === 'bg'
-                              ? `Старт в ${featuredMatch.startTime} · Очаква начало`
-                              : `Kickoff ${featuredMatch.startTime} · Pre-Match`}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="lg:col-span-5 rounded-xl bg-[#081018]/90 border border-[#162332] p-3.5 space-y-2.5">
+                      <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-[#8f9cae]">
+                        <span>{t.colMarkets}</span>
+                        <span className="text-[#43f08a]">
+                          {hasFeatStarted
+                            ? language === 'bg'
+                              ? 'КОЕФИЦИЕНТИ НА ЖИВО'
+                              : 'LIVE ODDS'
+                            : 'PRE-MATCH 1X2'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSelectOdd(
+                              featuredMatch,
+                              '1',
+                              featuredMatch.homeTeam,
+                              featuredMatch.bookmakerOdds.home
+                            )
+                          }
+                          className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border font-mono transition-all cursor-pointer ${
+                            featPicked?.selectionKey === '1'
+                              ? 'border-[#43f08a] bg-[#0f291e] text-white shadow-sm'
+                              : 'border-[#1c2a3b] bg-[#0e1622] hover:border-[#43f08a]/50 text-white'
+                          }`}
+                        >
+                          <span className="text-[10px] text-[#8f9cae] truncate max-w-full">
+                            1 · {featuredMatch.homeTeam}
                           </span>
-                        </div>
-                      </>
-                    )}
-                  </div>
+                          <span className="text-sm font-black text-[#43f08a] mt-0.5 tabular-nums">
+                            {featuredMatch.bookmakerOdds.home.toFixed(2)}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSelectOdd(
+                              featuredMatch,
+                              'X',
+                              'Draw (X)',
+                              featuredMatch.bookmakerOdds.draw
+                            )
+                          }
+                          className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border font-mono transition-all cursor-pointer ${
+                            featPicked?.selectionKey === 'X'
+                              ? 'border-[#43f08a] bg-[#0f291e] text-white shadow-sm'
+                              : 'border-[#1c2a3b] bg-[#0e1622] hover:border-[#43f08a]/50 text-white'
+                          }`}
+                        >
+                          <span className="text-[10px] text-[#8f9cae]">
+                            X · {language === 'bg' ? 'Равенство' : 'Draw'}
+                          </span>
+                          <span className="text-sm font-black text-amber-300 mt-0.5 tabular-nums">
+                            {featuredMatch.bookmakerOdds.draw.toFixed(2)}
+                          </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleSelectOdd(
+                              featuredMatch,
+                              '2',
+                              featuredMatch.awayTeam,
+                              featuredMatch.bookmakerOdds.away
+                            )
+                          }
+                          className={`flex flex-col items-center justify-center py-2.5 px-2 rounded-xl border font-mono transition-all cursor-pointer ${
+                            featPicked?.selectionKey === '2'
+                              ? 'border-[#43f08a] bg-[#0f291e] text-white shadow-sm'
+                              : 'border-[#1c2a3b] bg-[#0e1622] hover:border-[#43f08a]/50 text-white'
+                          }`}
+                        >
+                          <span className="text-[10px] text-[#8f9cae] truncate max-w-full">
+                            2 · {featuredMatch.awayTeam}
+                          </span>
+                          <span className="text-sm font-black text-cyan-300 mt-0.5 tabular-nums">
+                            {featuredMatch.bookmakerOdds.away.toFixed(2)}
+                          </span>
+                        </button>
+                      </div>
+                    </div>
+                  )}
 
                   {/* Col 11-12: Action Buttons (Add Bet & Match Details) */}
                   <div className="lg:col-span-2 flex flex-row lg:flex-col gap-2.5 justify-end">
@@ -2627,9 +2590,13 @@ export function LiveMatchesBoard({
               <div className="col-span-3">{t.colLeagueMatch}</div>
               <div className="col-span-1 text-center">{t.colScore}</div>
               <div className="col-span-4 text-center">{t.colMarkets}</div>
-              <div className="col-span-1 text-center">{t.colXg}</div>
+              <div className="col-span-1 text-center">
+                {language === 'bg' ? 'УДАРИ' : 'SHOTS'}
+              </div>
               <div className="col-span-1 text-center">{t.colPos}</div>
-              <div className="col-span-2 text-left pl-2">{t.colDangerous}</div>
+              <div className="col-span-2 text-left pl-2">
+                {language === 'bg' ? 'КОРНЕРИ / АТАКИ' : t.colDangerous}
+              </div>
             </div>
 
             {/* Match Rows */}
@@ -2892,49 +2859,55 @@ export function LiveMatchesBoard({
                       </button>
                     </div>
 
-                    {/* Col 9: xG Bars */}
-                    <div
-                      className="lg:col-span-1 flex lg:flex-col justify-center gap-1.5 font-mono text-[11px]"
-                      title={
-                        hasStarted
-                          ? 'Live Expected Goals (xG)'
-                          : language === 'bg'
-                          ? 'Прогнозно xG за целия мач (90 мин.)'
-                          : 'Pre-Match Projected 90m xG'
-                      }
-                    >
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-white font-bold w-8 text-right tabular-nums">
-                          {match.fairOdds.expectedGoalsHome.toFixed(2)}
-                        </span>
-                        <div className="w-10 h-1.5 rounded-full bg-[#162230] overflow-hidden">
-                          <div
-                            className="h-full bg-[#43f08a]"
-                            style={{
-                              width: `${Math.min(
-                                (match.fairOdds.expectedGoalsHome / 3) * 100,
-                                100
-                              )}%`,
-                            }}
-                          />
+                    {/* Col 9: Real Shots (ONLY rendered when official real optical stats exist!) */}
+                    <div className="lg:col-span-1 flex lg:flex-col items-center justify-center gap-1 font-mono text-[11px]">
+                      {hasRowRealStats ? (
+                        <>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-white font-bold w-6 text-right tabular-nums">
+                              {match.stats.shotsHome ?? 0}
+                            </span>
+                            <div className="w-9 h-1.5 rounded-full bg-[#162230] overflow-hidden">
+                              <div
+                                className="h-full bg-[#43f08a]"
+                                style={{
+                                  width: `${Math.min(
+                                    ((match.stats.shotsHome ?? 0) / 15) * 100,
+                                    100
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-neutral-400 w-6 text-right tabular-nums">
+                              {match.stats.shotsAway ?? 0}
+                            </span>
+                            <div className="w-9 h-1.5 rounded-full bg-[#162230] overflow-hidden">
+                              <div
+                                className="h-full bg-neutral-500"
+                                style={{
+                                  width: `${Math.min(
+                                    ((match.stats.shotsAway ?? 0) / 15) * 100,
+                                    100
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-center font-mono text-[10px] text-[#64748b]">
+                          <span className="block text-neutral-500 font-bold">— / —</span>
+                          <span className="block text-[9px] text-[#475569]">
+                            {hasStarted
+                              ? language === 'bg'
+                                ? 'НЯМА ДАННИ'
+                                : 'NO STATS'
+                              : 'PRE-MATCH'}
+                          </span>
                         </div>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-neutral-400 w-8 text-right tabular-nums">
-                          {match.fairOdds.expectedGoalsAway.toFixed(2)}
-                        </span>
-                        <div className="w-10 h-1.5 rounded-full bg-[#162230] overflow-hidden">
-                          <div
-                            className="h-full bg-neutral-500"
-                            style={{
-                              width: `${Math.min(
-                                (match.fairOdds.expectedGoalsAway / 3) * 100,
-                                100
-                              )}%`,
-                            }}
-                          />
-                        </div>
-                      </div>
+                      )}
                     </div>
 
                     {/* Col 10: POS Circular Donut (ONLY rendered when official real optical stats exist!) */}
@@ -2991,9 +2964,8 @@ export function LiveMatchesBoard({
                       )}
                     </div>
 
-                    {/* Col 11-12: Dangerous Attacks + Add Bet / Details Buttons */}
+                    {/* Col 11-12: Real Corners / Attacks + Add Bet / Details Buttons */}
                     <div className="lg:col-span-2 flex items-center justify-between gap-2">
-                      {/* Dangerous Attacks Bar (ONLY rendered when official real optical stats exist!) */}
                       {hasRowRealStats ? (
                         <div className="flex items-center gap-1.5 font-mono text-[11px] flex-1">
                           <span className="font-bold text-white tabular-nums">{daHome}</span>
@@ -3010,23 +2982,14 @@ export function LiveMatchesBoard({
                           <span className="text-neutral-400 tabular-nums">{daAway}</span>
                         </div>
                       ) : (
-                        <div
-                          className="flex flex-col items-center justify-center font-mono text-[10px] text-[#64748b] flex-1"
-                          title={
-                            hasStarted
-                              ? language === 'bg'
-                                ? 'Математически вероятности (няма оптични данни за атаки)'
-                                : 'Model probabilities (no optical attack data)'
-                              : language === 'bg'
-                              ? 'Опасните атаки се отчитат на живо след старта на мача'
-                              : 'Dangerous attacks tracked live after kickoff'
-                          }
-                        >
-                          <span className="text-neutral-400 font-semibold">
-                            O2.5: {(match.fairOdds.over25Prob * 100).toFixed(0)}%
-                          </span>
+                        <div className="flex flex-col items-center justify-center font-mono text-[10px] text-[#64748b] flex-1">
+                          <span className="text-neutral-500 font-bold">— / —</span>
                           <span className="text-[9px] text-[#475569]">
-                            BTTS: {(match.fairOdds.bttsProb * 100).toFixed(0)}%
+                            {hasStarted
+                              ? language === 'bg'
+                                ? 'НЯМА ДАННИ'
+                                : 'NO STATS'
+                              : 'PRE-MATCH'}
                           </span>
                         </div>
                       )}
