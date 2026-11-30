@@ -586,34 +586,30 @@ export function VipSection({ language }: { language: Language }) {
           <div>
             <div className="inline-flex items-center gap-2 text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded mb-1">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
-              <span>24/7 AUTONOMOUS NODE.JS + SQLITE CRON WORKER</span>
+              <span>24/7 AUTONOMOUS QUANTITATIVE PIPELINE</span>
             </div>
             <h2 className="text-base sm:text-lg font-extrabold text-white">
               {language === 'bg'
-                ? '100% Автоматизирана Инфраструктура (Нула Ръчно Въвеждане)'
-                : '100% Autonomous Calculation & Data Pipeline (Zero Manual Entry)'}
+                ? '4-Етапна Автоматизирана Квантова Архитектура (24/7 Сканиране на Пазара)'
+                : '4-Stage Autonomous Quantitative Pipeline (24/7 Market Scanning)'}
             </h2>
             <p className="text-xs text-neutral-400">
               {language === 'bg'
-                ? 'Сървърът ти в OVHcloud работи 24/7 на автопилот в 4 стъпки: сам тегли данните, сам смята формулите и сам праща VIP сигналите.'
-                : 'Your Node.js server runs on autopilot in 4 stages: pulls live feeds, computes Poisson/No-Vig math, and dispatches VIP alerts.'}
+                ? 'Платформата Oddspira работи 24/7 в реално време: автоматично обработва коефициенти, стартови състави, метеорологични данни и изчислява +EV стойност.'
+                : 'Oddspira operates 24/7 in real time: automatically processing market odds, confirmed lineups, stadium weather, and computing +EV edges.'}
             </p>
           </div>
 
-          <button
-            type="button"
-            disabled={runningCycle}
-            onClick={handleRunAutonomousCycle}
-            className="px-4 py-2.5 rounded-xl font-mono text-xs font-bold text-[#04120a] bg-emerald-400 hover:bg-emerald-300 transition-colors cursor-pointer shrink-0 disabled:opacity-50"
+          <a
+            href="https://t.me/oddspira"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-4 py-2.5 rounded-xl font-mono text-xs font-bold text-[#04120a] bg-emerald-400 hover:bg-emerald-300 transition-colors cursor-pointer shrink-0 text-center"
           >
-            {runningCycle
-              ? language === 'bg'
-                ? 'Изчисляване...'
-                : 'Running Cycle...'
-              : language === 'bg'
-              ? '🔄 Завърти Автоматичен Цикъл Сега'
-              : '🔄 Run Autonomous Cycle Now'}
-          </button>
+            {language === 'bg'
+              ? '✈️ Влез Безплатно в Telegram (@oddspira) →'
+              : '✈️ Join Free Telegram (@oddspira) →'}
+          </a>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 font-mono text-xs">
@@ -1065,20 +1061,21 @@ export function VipSection({ language }: { language: Language }) {
             </button>
           </div>
 
-          {/* PRO PLAN (€19/mo) */}
+          {/* PRO PLAN (€0 in Early Access, regularly €19/mo) */}
           <div className="rounded-2xl border border-emerald-500/60 bg-[#0b1522] p-6 flex flex-col justify-between space-y-6 shadow-xl shadow-emerald-500/5">
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-white font-mono">{t.tierProName}</h3>
                 <span className="text-[10px] font-mono font-bold text-[#04120a] bg-emerald-400 px-2 py-0.5 rounded">
-                  {t.mostPopular}
+                  EARLY ACCESS • 100% FREE
                 </span>
               </div>
               <div>
-                <div className="text-3xl font-extrabold text-white font-mono tabular-nums">
-                  €19
-                  <span className="text-xs font-normal text-neutral-400 ml-1.5 font-sans">
-                    / {t.perMonth}
+                <div className="flex items-baseline gap-2 font-mono tabular-nums">
+                  <span className="text-3xl font-extrabold text-emerald-400">€0</span>
+                  <span className="text-sm text-neutral-500 line-through">€19/{t.perMonth}</span>
+                  <span className="text-xs font-bold text-emerald-300">
+                    ({language === 'bg' ? 'Безплатно в момента' : 'Free Early Access'})
                   </span>
                 </div>
                 <p className="text-xs text-neutral-300 mt-1">{t.tierProDesc}</p>
@@ -1104,27 +1101,30 @@ export function VipSection({ language }: { language: Language }) {
             </div>
             <button
               type="button"
-              onClick={() => handleStripeCheckout('pro', `${t.tierProName} (€19/${t.perMonth})`)}
+              onClick={() => handleStripeCheckout('pro', `${t.tierProName} (Early Access €0)`)}
               className="w-full py-2.5 rounded-xl text-xs font-mono font-bold text-[#04120a] bg-emerald-400 hover:bg-emerald-300 transition-colors cursor-pointer"
             >
-              {t.activateBtn} (€19/{t.perMonth}) • Stripe
+              {language === 'bg'
+                ? 'Активирай Безплатно (€0 — Early Access)'
+                : 'Activate Free (€0 — Early Access)'}
             </button>
           </div>
 
-          {/* VIP SYNDICATE PLAN (€49/mo) */}
+          {/* VIP SYNDICATE PLAN (€0 in Early Access, regularly €49/mo) */}
           <div className="rounded-2xl border-2 border-emerald-400 bg-gradient-to-b from-[#0c1c24] to-[#08121c] p-6 flex flex-col justify-between space-y-6 shadow-2xl shadow-emerald-500/15">
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-bold text-white font-mono">{t.tierVipName}</h3>
                 <span className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 rounded">
-                  {t.vipExclusive}
+                  EARLY ACCESS • 100% FREE
                 </span>
               </div>
               <div>
-                <div className="text-3xl font-extrabold text-emerald-400 font-mono tabular-nums">
-                  €49
-                  <span className="text-xs font-normal text-neutral-300 ml-1.5 font-sans">
-                    / {t.perMonth}
+                <div className="flex items-baseline gap-2 font-mono tabular-nums">
+                  <span className="text-3xl font-extrabold text-emerald-400">€0</span>
+                  <span className="text-sm text-neutral-500 line-through">€49/{t.perMonth}</span>
+                  <span className="text-xs font-bold text-emerald-300">
+                    ({language === 'bg' ? 'Безплатно в момента' : 'Free Early Access'})
                   </span>
                 </div>
                 <p className="text-xs text-neutral-300 mt-1">{t.tierVipDesc}</p>
@@ -1148,13 +1148,25 @@ export function VipSection({ language }: { language: Language }) {
                 </li>
               </ul>
             </div>
-            <button
-              type="button"
-              onClick={() => handleStripeCheckout('vip', `${t.tierVipName} (€49/${t.perMonth})`)}
-              className="w-full py-2.5 rounded-xl text-xs font-mono font-bold text-[#04120a] bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
-            >
-              {t.activateBtn} (€49/{t.perMonth}) • Stripe
-            </button>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={() => handleStripeCheckout('vip', `${t.tierVipName} (Early Access €0)`)}
+                className="w-full py-2.5 rounded-xl text-xs font-mono font-bold text-[#04120a] bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+              >
+                {language === 'bg'
+                  ? 'Активирай VIP Безплатно (€0 — Early Access)'
+                  : 'Activate VIP Free (€0 — Early Access)'}
+              </button>
+              <a
+                href="https://t.me/oddspira"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="block w-full py-2 rounded-xl text-xs font-mono font-bold text-center text-sky-300 bg-[#229ED9]/15 hover:bg-[#229ED9]/25 border border-[#229ED9]/40 transition-colors"
+              >
+                ✈️ Отвори Telegram Канала (@oddspira) ↗
+              </a>
+            </div>
           </div>
         </div>
       </div>

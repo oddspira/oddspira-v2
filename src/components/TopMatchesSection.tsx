@@ -2322,7 +2322,7 @@ export function TopMatchesSection({
                 🔒 SHA-256 VERIFIED TRACK RECORD
               </span>
               <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                ✈️ VIP TELEGRAM &amp; DISCORD BOT (&gt;5% EV &amp; T-60 LINEUPS)
+                ✈️ TELEGRAM КАНАЛ @ODDSPIRA (100% БЕЗПЛАТЕН ДОСТЪП — EARLY ACCESS)
               </span>
             </div>
             <h2 className="text-base sm:text-lg font-extrabold text-white tracking-tight">
@@ -2332,8 +2332,8 @@ export function TopMatchesSection({
             </h2>
             <p className="text-xs text-neutral-300 leading-relaxed">
               {language === 'bg'
-                ? 'Всяка прогноза се заключва с предмачов SHA-256 хеш. Вместо да следиш пазара ръчно, нашият VIP Telegram & Discord Бот (€49/мес) изпраща автоматично известие при >5% математически Edge и при официални стартови състави (T-60 Lineups).'
-                : 'Every position is locked pre-match via SHA-256 and benchmarked against Pinnacle T-0 closing odds. Upgrade to VIP (€49/mo) for instant Telegram & Discord webhook pushes on >5% EV edges and T-60 confirmed lineups.'}
+                ? 'Всяка прогноза се заключва с предмачов SHA-256 хеш. В момента целият достъп до платформата и автоматичният ни Telegram канал (@oddspira) за сигнали с >5% математически Edge и официални стартови състави (T-60 Lineups) е 100% безплатен (Early Access).'
+                : 'Every position is locked pre-match via SHA-256 and benchmarked against Pinnacle T-0 closing odds. Full access to our Telegram channel (@oddspira) for >5% EV edges and T-60 confirmed lineups is currently 100% Free during Early Access.'}
             </p>
           </div>
 
@@ -2353,13 +2353,23 @@ export function TopMatchesSection({
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveTab('vip')}
-              className="w-full sm:w-auto px-4 py-3 rounded-xl font-mono text-xs font-bold text-[#04120a] bg-emerald-400 hover:bg-emerald-300 transition-colors cursor-pointer whitespace-nowrap shadow-lg shadow-emerald-500/15"
-            >
-              {language === 'bg' ? 'Виж Одита & VIP Бота →' : 'View Audit & VIP Bot →'}
-            </button>
+            <div className="flex flex-col sm:flex-row items-center gap-2 w-full sm:w-auto">
+              <a
+                href="https://t.me/oddspira"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="w-full sm:w-auto px-4 py-3 rounded-xl font-mono text-xs font-bold text-white bg-[#229ED9]/20 hover:bg-[#229ED9]/30 border border-[#229ED9]/60 transition-colors cursor-pointer whitespace-nowrap text-center"
+              >
+                ✈️ Telegram (@oddspira) ↗
+              </a>
+              <button
+                type="button"
+                onClick={() => setActiveTab('vip')}
+                className="w-full sm:w-auto px-4 py-3 rounded-xl font-mono text-xs font-bold text-[#04120a] bg-emerald-400 hover:bg-emerald-300 transition-colors cursor-pointer whitespace-nowrap shadow-lg shadow-emerald-500/15"
+              >
+                {language === 'bg' ? 'Виж Одита & Бота →' : 'View Audit & Bot →'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
