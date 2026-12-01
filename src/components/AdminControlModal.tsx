@@ -107,6 +107,7 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
   >('telegram_autopilot');
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [tgLedger, setTgLedger] = useState<TelegramLedgerData | null>(null);
+  const [signalStatusFilter, setSignalStatusFilter] = useState<'ALL' | 'PENDING' | 'WON' | 'LOST'>('ALL');
   const [lastTriggeredPreview, setLastTriggeredPreview] = useState<string | null>(null);
   const [previewType, setPreviewType] = useState<'welcome' | 'password_reset' | 'ev_digest'>(
     'welcome'
@@ -1121,29 +1122,86 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                     📋 Дневник на Всички Реални Telegram Сигнали (Автоматично + Ръчно Отчитане)
                   </h4>
                   <p className="text-[11px] text-[#8f9cae]">
-                    Тук се записват само реално изпратените сигнали в канала. Сървърът сам ги отчита след края на мача (FT), а от бутоните вдясно можеш и ръчно да сменяш статуса им.
+                    Тук виждаш всички прогнози, изпратени в Telegram. Сървърът проверява и вчерашните късни мачове по ID/дата в API-Football и сам ги урежда при краен резултат (FT).
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const res = await fetch('/api/admin/telegram-autopilot/grade', {
-                      method: 'POST',
-                      headers: { 'Content-Type': 'application/json' },
-                      body: JSON.stringify({ status: 'RESET_ALL' }),
-                    });
-                    const data = await res.json();
-                    if (data?.ok) {
-                      setTgLedger(data.ledger);
-                      window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
-                      setStatusToast('🧹 Броячът е нулиран на 0! Оттук нататък се записват само новите реални сигнали.');
-                      setTimeout(() => setStatusToast(null), 4000);
-                    }
-                  }}
-                  className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold cursor-pointer shrink-0"
-                >
-                  🧹 Нулирай на 0
-                </button>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/telegram/signals-ledger');
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setTgLedger(data);
+                        window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                        setStatusToast(
+                          data.newlySettledCount > 0
+                            ? `✓ Автоматично уредени ${data.newlySettledCount} чакащи мача от API-Football!`
+                            : '✓ Проверено с API-Football: Всички завършили мачове са уредени!'
+                        );
+                        setTimeout(() => setStatusToast(null), 4000);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#092618] hover:bg-[#0e3a25] border border-[#43f08a]/50 text-[#43f08a] text-[11px] font-bold cursor-pointer"
+                  >
+                    🔄 Провери и Уреди Чакащите (API-Football)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ status: 'RESET_ALL' }),
+                      });
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setTgLedger(data.ledger);
+                        window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                        setStatusToast('🧹 Броячът е нулиран на 0! Оттук нататък се записват само новите реални сигнали.');
+                        setTimeout(() => setStatusToast(null), 4000);
+                      }
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/40 text-rose-300 text-[11px] font-bold cursor-pointer"
+                  >
+                    🧹 Нулирай на 0
+                  </button>
+                </div>
+              </div>
+
+              {/* Filter Tabs: Всички / Чакащи (Неуредени) / Спечелени / Загубени */}
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {[
+                  {
+                    id: 'ALL' as const,
+                    label: `Всички (${tgLedger?.stats?.totalSignals ?? 0})`,
+                  },
+                  {
+                    id: 'PENDING' as const,
+                    label: `⏳ Чакащи / Неуредени (${tgLedger?.stats?.pendingCount ?? 0})`,
+                  },
+                  {
+                    id: 'WON' as const,
+                    label: `✅ Спечелени (${tgLedger?.stats?.wonCount ?? 0})`,
+                  },
+                  {
+                    id: 'LOST' as const,
+                    label: `❌ Загубени (${tgLedger?.stats?.lostCount ?? 0})`,
+                  },
+                ].map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setSignalStatusFilter(f.id)}
+                    className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors ${
+                      signalStatusFilter === f.id
+                        ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                        : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42] hover:text-white'
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
               </div>
 
               <div className="overflow-x-auto">
@@ -1158,7 +1216,11 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#162032]">
-                    {(tgLedger?.signals || []).map((sig) => (
+                    {(tgLedger?.signals || [])
+                      .filter((sig) =>
+                        signalStatusFilter === 'ALL' ? true : sig.status === signalStatusFilter
+                      )
+                      .map((sig) => (
                       <tr key={sig.id} className="hover:bg-[#11192b]/60">
                         <td className="py-2.5 pr-2">
                           <div className="font-bold text-white">{sig.fixture}</div>

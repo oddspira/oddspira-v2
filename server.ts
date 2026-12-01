@@ -6839,7 +6839,7 @@ async function startServer() {
     return [];
   }
 
-  // Auto-Settlement Engine: checks PENDING Telegram signals against FINISHED real matches
+  // Auto-Settlement Engine: checks PENDING Telegram signals against today's feed AND queries API-Football by fixture ID / sent_date for yesterday's late matches
   async function autoSettlePendingTelegramSignals(): Promise<number> {
     const pendingRows = db
       .prepare("SELECT * FROM telegram_signals WHERE status = 'PENDING'")
@@ -6850,14 +6850,43 @@ async function startServer() {
       selection_key: string;
       bookmaker_odds: number;
       kelly_percent: number;
+      sent_date: string;
     }>;
 
     if (pendingRows.length === 0) return 0;
 
     const liveMatches = await getNormalizedMatchesForAutopilot();
-    if (liveMatches.length === 0) return 0;
-
+    const settledStatuses = new Set(['FT', 'AET', 'PEN']);
     let settledCount = 0;
+    const settledIds = new Set<number>();
+    const unresolvedRows: typeof pendingRows = [];
+
+    const gradeAndSaveSignal = (
+      sig: (typeof pendingRows)[number],
+      h: number,
+      a: number
+    ) => {
+      if (settledIds.has(sig.id)) return;
+      let won = false;
+      if (sig.selection_key === 'home') won = h > a;
+      else if (sig.selection_key === 'draw') won = h === a;
+      else if (sig.selection_key === 'away') won = a > h;
+      else won = h + a >= 3; // over25
+
+      const newStatus = won ? 'WON' : 'LOST';
+      const pnl = won
+        ? Number((sig.kelly_percent * (sig.bookmaker_odds - 1)).toFixed(2))
+        : Number((-sig.kelly_percent).toFixed(2));
+      const finalScore = `${h}:${a}`;
+
+      db.prepare(
+        'UPDATE telegram_signals SET status = ?, units_pnl = ?, final_score = ? WHERE id = ?'
+      ).run(newStatus, pnl, finalScore, sig.id);
+      settledIds.add(sig.id);
+      settledCount += 1;
+    };
+
+    // Pass 1: Check against current normalized feed in cache
     for (const sig of pendingRows) {
       const matched = liveMatches.find(
         (m) =>
@@ -6870,26 +6899,102 @@ async function startServer() {
         typeof matched.homeScore === 'number' &&
         typeof matched.awayScore === 'number'
       ) {
-        const h = matched.homeScore;
-        const a = matched.awayScore;
-        let won = false;
-        if (sig.selection_key === 'home') won = h > a;
-        else if (sig.selection_key === 'draw') won = h === a;
-        else if (sig.selection_key === 'away') won = a > h;
-        else won = h + a >= 3; // over25
-
-        const newStatus = won ? 'WON' : 'LOST';
-        const pnl = won
-          ? Number((sig.kelly_percent * (sig.bookmaker_odds - 1)).toFixed(2))
-          : Number((-sig.kelly_percent).toFixed(2));
-        const finalScore = `${h}:${a}`;
-
-        db.prepare(
-          'UPDATE telegram_signals SET status = ?, units_pnl = ?, final_score = ? WHERE id = ?'
-        ).run(newStatus, pnl, finalScore, sig.id);
-        settledCount += 1;
+        gradeAndSaveSignal(sig, matched.homeScore, matched.awayScore);
+      } else {
+        unresolvedRows.push(sig);
       }
     }
+
+    // Pass 2: For any PENDING matches from yesterday/last night no longer in today's feed, query API-Football by fixture ID and by sent_date
+    const apiKey = (process.env.FOOTBALL_API_KEY || '').trim();
+    if (unresolvedRows.length > 0 && apiKey) {
+      const idToSignals = new Map<string, Array<(typeof pendingRows)[number]>>();
+      for (const sig of unresolvedRows) {
+        const cleanId = String(sig.fixture_id || '')
+          .replace(/^api-/, '')
+          .trim();
+        if (/^\d+$/.test(cleanId)) {
+          const list = idToSignals.get(cleanId) || [];
+          list.push(sig);
+          idToSignals.set(cleanId, list);
+        }
+      }
+
+      const numericIds = Array.from(idToSignals.keys()).slice(0, 20);
+      if (numericIds.length > 0) {
+        try {
+          const idsParam = numericIds.join('-');
+          const r = await fetch(
+            `https://v3.football.api-sports.io/fixtures?ids=${idsParam}`,
+            { headers: { 'x-apisports-key': apiKey } }
+          );
+          const j = (await r.json()) as { response?: any[] };
+          for (const item of Array.isArray(j?.response) ? j.response : []) {
+            const fId = String(item?.fixture?.id || '');
+            const stShort = String(item?.fixture?.status?.short || '');
+            const gHome = item?.goals?.home;
+            const gAway = item?.goals?.away;
+            if (
+              fId &&
+              settledStatuses.has(stShort) &&
+              typeof gHome === 'number' &&
+              typeof gAway === 'number'
+            ) {
+              const sigs = idToSignals.get(fId) || [];
+              for (const sig of sigs) {
+                gradeAndSaveSignal(sig, gHome, gAway);
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Auto-settle yesterday fixtures lookup error:', err);
+        }
+      }
+
+      // Pass 3: Fallback lookup by sent_date (e.g. yesterday's date) matching team names
+      const remainingUnresolved = unresolvedRows.filter((s) => !settledIds.has(s.id));
+      const uniqueDates = Array.from(
+        new Set(remainingUnresolved.map((s) => s.sent_date).filter(Boolean))
+      ).slice(0, 2);
+
+      for (const dateStr of uniqueDates) {
+        try {
+          const r = await fetch(
+            `https://v3.football.api-sports.io/fixtures?date=${dateStr}`,
+            { headers: { 'x-apisports-key': apiKey } }
+          );
+          const j = (await r.json()) as { response?: any[] };
+          const dateFixtures = Array.isArray(j?.response) ? j.response : [];
+          for (const sig of remainingUnresolved) {
+            if (settledIds.has(sig.id)) continue;
+            const targetTitle = String(sig.fixture || '').toLowerCase();
+            const found = dateFixtures.find((it) => {
+              const hName = String(it?.teams?.home?.name || '').toLowerCase();
+              const aName = String(it?.teams?.away?.name || '').toLowerCase();
+              return (
+                `${hName} vs ${aName}` === targetTitle ||
+                (hName && aName && targetTitle.includes(hName) && targetTitle.includes(aName))
+              );
+            });
+            if (found) {
+              const stShort = String(found?.fixture?.status?.short || '');
+              const gHome = found?.goals?.home;
+              const gAway = found?.goals?.away;
+              if (
+                settledStatuses.has(stShort) &&
+                typeof gHome === 'number' &&
+                typeof gAway === 'number'
+              ) {
+                gradeAndSaveSignal(sig, gHome, gAway);
+              }
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+
     return settledCount;
   }
 
@@ -7419,8 +7524,8 @@ async function startServer() {
   // Public & Admin Endpoint for Telegram Signal Ledger (Won / Lost / Total)
   app.get('/api/telegram/signals-ledger', async (_req: Request, res: Response) => {
     try {
-      await autoSettlePendingTelegramSignals();
-      res.json({ ok: true, ...getTelegramLedgerSummary() });
+      const newlySettledCount = await autoSettlePendingTelegramSignals();
+      res.json({ ok: true, newlySettledCount, ...getTelegramLedgerSummary() });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err) });
     }
