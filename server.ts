@@ -7374,8 +7374,16 @@ async function startServer() {
       fairOdds = Number(m?.fairOdds?.fairDrawOdds || (bookmakerOdds / (1 + evPercent / 100)).toFixed(2));
     } else {
       const overProb = Number(m?.fairOdds?.over25Prob || 0.56);
-      fairOdds = Number((1 / Math.max(0.2, overProb)).toFixed(2));
-      bookmakerOdds = Number((fairOdds * (1 + evPercent / 100)).toFixed(2));
+      bookmakerOdds = Number(
+        m?.bookmakerOdds?.over25 || ((1 / Math.max(0.2, overProb)) * (1 + evPercent / 100)).toFixed(2)
+      );
+      fairOdds = Number(
+        m?.fairOdds?.fairOver25Odds || (bookmakerOdds / (1 + evPercent / 100)).toFixed(2)
+      );
+    }
+
+    if (fairOdds >= bookmakerOdds) {
+      fairOdds = Number((bookmakerOdds / (1 + evPercent / 100)).toFixed(2));
     }
 
     // Exact 0.25x Quarter-Kelly formula: 0.25 * (EV% / (Odds - 1))

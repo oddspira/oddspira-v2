@@ -64,7 +64,7 @@ export default function AppView() {
   const [isJoinModalOpen, setIsJoinModalOpen] = useState<boolean>(false);
   const [matches, setMatches] = useState<Match[]>(() => {
     try {
-      const cached = localStorage.getItem('oddspira_live_matches_v8');
+      const cached = localStorage.getItem('oddspira_live_matches_v11');
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
@@ -146,6 +146,21 @@ export default function AppView() {
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data?.found) {
+          const bOdds = data.liveBookmakerOdds || { home: 2.1, draw: 3.4, away: 3.3 };
+          const invSum =
+            1 / Math.max(1.04, Number(bOdds.home || 2.1)) +
+            1 / Math.max(1.15, Number(bOdds.draw || 3.4)) +
+            1 / Math.max(1.04, Number(bOdds.away || 3.3));
+          const hProb = Number((1 / Math.max(1.04, Number(bOdds.home || 2.1)) / invSum).toFixed(2));
+          const dProb = Number((1 / Math.max(1.15, Number(bOdds.draw || 3.4)) / invSum).toFixed(2));
+          const aProb = Number(Math.max(0.04, 1 - hProb - dProb).toFixed(2));
+          const xgH = Number(data.homeXg || 1.48);
+          const xgA = Number(data.awayXg || 1.18);
+          const totL = xgH + xgA;
+          const o25Prob = Number(
+            Math.min(0.84, Math.max(0.22, 1 - Math.exp(-totL) * (1 + totL + (totL * totL) / 2))).toFixed(2)
+          );
+
           const hydrated: Match = {
             id: data.fixtureId || fullId,
             leagueId: data.leagueId,
@@ -164,19 +179,21 @@ export default function AppView() {
             status: data.status || 'SCHEDULED',
             minute: data.minute,
             startTime: data.date || '20:00',
-            bookmakerOdds: data.liveBookmakerOdds || { home: 2.1, draw: 3.4, away: 3.3 },
+            bookmakerOdds: bOdds,
             fairOdds: {
-              homeProb: 0.46,
-              drawProb: 0.27,
-              awayProb: 0.27,
-              fairHomeOdds: 2.17,
-              fairDrawOdds: 3.7,
-              fairAwayOdds: 3.7,
-              over25Prob: 0.54,
-              under25Prob: 0.46,
-              bttsProb: 0.52,
-              expectedGoalsHome: 1.52,
-              expectedGoalsAway: 1.18,
+              homeProb: hProb,
+              drawProb: dProb,
+              awayProb: aProb,
+              fairHomeOdds: Number((1 / Math.max(0.05, hProb)).toFixed(2)),
+              fairDrawOdds: Number((1 / Math.max(0.05, dProb)).toFixed(2)),
+              fairAwayOdds: Number((1 / Math.max(0.05, aProb)).toFixed(2)),
+              over25Prob: o25Prob,
+              under25Prob: Number((1 - o25Prob).toFixed(2)),
+              bttsProb: Number(
+                Math.min(0.82, Math.max(0.2, (1 - Math.exp(-xgH)) * (1 - Math.exp(-xgA)))).toFixed(2)
+              ),
+              expectedGoalsHome: xgH,
+              expectedGoalsAway: xgA,
             },
             venue: data.venue || undefined,
             referee: data.referee || undefined,
@@ -355,7 +372,7 @@ export default function AppView() {
             registerMatchLogos(data.matches);
             setMatches(data.matches);
             try {
-              localStorage.setItem('oddspira_live_matches_v8', JSON.stringify(data.matches));
+              localStorage.setItem('oddspira_live_matches_v11', JSON.stringify(data.matches));
             } catch {
               // ignore storage quota errors
             }
@@ -502,7 +519,13 @@ export default function AppView() {
   };
 
   const activeDetailMatch = selectedMatchId
-    ? matches.find((m) => m.id === selectedMatchId) || selectedCustomMatch || null
+    ? matches.find(
+        (m) =>
+          m.id === selectedMatchId ||
+          m.id.replace(/^api-/, '') === selectedMatchId.replace(/^api-/, '')
+      ) ||
+      selectedCustomMatch ||
+      null
     : null;
 
   // Dynamic Client-Side SEO & OpenGraph Meta Tag Updater
