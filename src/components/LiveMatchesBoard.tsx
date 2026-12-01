@@ -3473,18 +3473,22 @@ export function LiveMatchesBoard({
 
               {/* Totals & BTTS Markets */}
               {(() => {
-                const dynOver25Odd = Number(
-                  Math.min(
-                    4.5,
-                    Math.max(1.22, (1 / Math.max(0.18, detailMatch.fairOdds.over25Prob)) * 0.945)
-                  ).toFixed(2)
-                );
-                const dynBttsOdd = Number(
-                  Math.min(
-                    4.5,
-                    Math.max(1.22, (1 / Math.max(0.18, detailMatch.fairOdds.bttsProb)) * 0.945)
-                  ).toFixed(2)
-                );
+                const dynOver25Odd =
+                  detailMatch.bookmakerOdds.over25 ||
+                  Number(
+                    Math.min(
+                      4.5,
+                      Math.max(1.25, (1 / Math.max(0.18, detailMatch.fairOdds.over25Prob)) * 0.95)
+                    ).toFixed(2)
+                  );
+                const dynBttsOdd =
+                  detailMatch.bookmakerOdds.bttsYes ||
+                  Number(
+                    Math.min(
+                      4.5,
+                      Math.max(1.25, (1 / Math.max(0.18, detailMatch.fairOdds.bttsProb)) * 0.945)
+                    ).toFixed(2)
+                  );
                 return (
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
                     <button

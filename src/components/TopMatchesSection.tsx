@@ -2595,7 +2595,8 @@ export function TopMatchesSection({
                           : selType === 'draw'
                           ? selectedStatsMatch.bookmakerOdds.draw
                           : selType === 'over25'
-                          ? Number(
+                          ? selectedStatsMatch.bookmakerOdds.over25 ||
+                            Number(
                               (
                                 (1 / Math.max(0.2, selectedStatsMatch.fairOdds.over25Prob)) *
                                 (1 + (selectedStatsMatch.valueBetDetected?.evPercent || 4.0) / 100)

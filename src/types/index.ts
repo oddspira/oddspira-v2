@@ -19,6 +19,10 @@ export interface MatchOdds {
   home: number;
   draw: number;
   away: number;
+  over25?: number;
+  under25?: number;
+  bttsYes?: number;
+  bttsNo?: number;
 }
 
 export interface MatchFairProbabilities {
@@ -28,6 +32,7 @@ export interface MatchFairProbabilities {
   fairHomeOdds: number; // 1 / homeProb
   fairDrawOdds: number;
   fairAwayOdds: number;
+  fairOver25Odds?: number;
   over25Prob: number;
   under25Prob: number;
   bttsProb: number;     // Both teams to score

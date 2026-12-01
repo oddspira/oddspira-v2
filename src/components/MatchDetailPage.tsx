@@ -2505,7 +2505,7 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
   const activeBookmakerOdds = liveIntel?.liveBookmakerOdds || match.bookmakerOdds;
   const li = LINEUP_IMPACT_DICT[language] || LINEUP_IMPACT_DICT.en;
 
-  // Build list of Key Figures (real API injuries/suspensions + key attacking starters from lineups for interactive What-If toggling)
+  // Build list of Key Figures (ONLY real API injuries/suspensions + real Starting XI players when official lineups exist)
   const keyFiguresList = React.useMemo(() => {
     const apiInjuries = (liveIntel?.injuries || []).map((inj, i) => ({
       key: `inj-${inj.playerId || i}-${inj.name}`,
@@ -2515,10 +2515,23 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
       teamName: inj.teamName,
       reason: inj.reason || li.injuredStatus,
       isOfficialAbsence: true,
-      deltaLambda: inj.impactLambdaDelta || -0.22,
+      deltaLambda: inj.impactLambdaDelta || -0.15,
     }));
 
-    const homeXiAttackers = (liveIntel?.lineups?.homePlayers || meta.homePlayers || [])
+    const realHomeLineup =
+      liveIntel?.hasRealLineups && Array.isArray(liveIntel?.lineups?.homePlayers)
+        ? liveIntel.lineups.homePlayers
+        : !isApiMatch
+        ? meta.homePlayers
+        : [];
+    const realAwayLineup =
+      liveIntel?.hasRealLineups && Array.isArray(liveIntel?.lineups?.awayPlayers)
+        ? liveIntel.lineups.awayPlayers
+        : !isApiMatch
+        ? meta.awayPlayers
+        : [];
+
+    const homeXiAttackers = realHomeLineup
       .slice(-3)
       .reverse()
       .map((p, idx) => ({
@@ -2529,10 +2542,10 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
         teamName: match.homeTeam,
         reason: li.fitStarterStatus,
         isOfficialAbsence: false,
-        deltaLambda: idx === 0 ? -0.24 : idx === 1 ? -0.18 : -0.14,
+        deltaLambda: idx === 0 ? -0.20 : idx === 1 ? -0.15 : -0.12,
       }));
 
-    const awayXiAttackers = (liveIntel?.lineups?.awayPlayers || meta.awayPlayers || [])
+    const awayXiAttackers = realAwayLineup
       .slice(-3)
       .reverse()
       .map((p, idx) => ({
@@ -2543,7 +2556,7 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
         teamName: match.awayTeam,
         reason: li.fitStarterStatus,
         isOfficialAbsence: false,
-        deltaLambda: idx === 0 ? -0.22 : idx === 1 ? -0.17 : -0.13,
+        deltaLambda: idx === 0 ? -0.18 : idx === 1 ? -0.14 : -0.11,
       }));
 
     const combined = [...apiInjuries];
@@ -2555,20 +2568,26 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
       }
     }
     return combined;
-  }, [liveIntel?.injuries, liveIntel?.lineups, meta.homePlayers, meta.awayPlayers, match.homeTeam, match.awayTeam, li.injuredStatus, li.fitStarterStatus]);
+  }, [
+    liveIntel?.injuries,
+    liveIntel?.hasRealLineups,
+    liveIntel?.lineups,
+    isApiMatch,
+    meta.homePlayers,
+    meta.awayPlayers,
+    match.homeTeam,
+    match.awayTeam,
+    li.injuredStatus,
+    li.fitStarterStatus,
+  ]);
 
-  // Active absent keys (defaults to all official API injuries enabled automatically)
+  // Interactive What-If toggles: start empty by default because pre-match bookmaker odds ALREADY price in known official injuries.
+  // Users can click any player card to simulate additional late-breaking lineup changes without double-counting on page load.
   const [toggledAbsenceKeys, setToggledAbsenceKeys] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    const initialMap: Record<string, boolean> = {};
-    keyFiguresList.forEach((fig) => {
-      if (fig.isOfficialAbsence) {
-        initialMap[fig.key] = true;
-      }
-    });
-    setToggledAbsenceKeys(initialMap);
-  }, [match.id, liveIntel?.injuries?.length]);
+    setToggledAbsenceKeys({});
+  }, [match.id]);
 
   // Calibrate base Poisson expected goals (λ₁, λ₂) directly from real de-vigged bookmaker odds
   // so heavy favorites (e.g. 1.19 vs 14.60) and Over/Under lines are 100% reflected in Poisson & +EV
@@ -2604,16 +2623,22 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
     match.fairOdds.over25Prob,
   ]);
 
-  const homeLambdaPenalty = keyFiguresList
-    .filter((f) => f.team === 'home' && toggledAbsenceKeys[f.key])
-    .reduce((acc, f) => acc + f.deltaLambda, 0);
+  const homeLambdaPenalty = Math.max(
+    -0.45,
+    keyFiguresList
+      .filter((f) => f.team === 'home' && toggledAbsenceKeys[f.key])
+      .reduce((acc, f) => acc + f.deltaLambda, 0)
+  );
 
-  const awayLambdaPenalty = keyFiguresList
-    .filter((f) => f.team === 'away' && toggledAbsenceKeys[f.key])
-    .reduce((acc, f) => acc + f.deltaLambda, 0);
+  const awayLambdaPenalty = Math.max(
+    -0.45,
+    keyFiguresList
+      .filter((f) => f.team === 'away' && toggledAbsenceKeys[f.key])
+      .reduce((acc, f) => acc + f.deltaLambda, 0)
+  );
 
-  const adjustedLambdaHome = Number(Math.max(0.35, baseLambdaHome + homeLambdaPenalty).toFixed(2));
-  const adjustedLambdaAway = Number(Math.max(0.30, baseLambdaAway + awayLambdaPenalty).toFixed(2));
+  const adjustedLambdaHome = Number(Math.max(0.45, baseLambdaHome + homeLambdaPenalty).toFixed(2));
+  const adjustedLambdaAway = Number(Math.max(0.40, baseLambdaAway + awayLambdaPenalty).toFixed(2));
   const hasActiveLineupImpact = homeLambdaPenalty < -0.01 || awayLambdaPenalty < -0.01;
 
   const poissonMatrix = computePoissonMatrix(adjustedLambdaHome, adjustedLambdaAway, true);
@@ -3104,10 +3129,9 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
       return { ...c, rawEv };
     });
 
-    // Institutional filter: ONLY select liquid markets in the 1.24 – 3.55 odds range with >= 29% win probability.
-    // This prevents extreme longshots (like @14.65 Omonia Nicosia vs @1.19 Juventus) from ever being recommended.
+    // Institutional filter: ONLY select liquid markets in the 1.22 – 3.55 odds range with >= 29% win probability.
     const liquidCandidates = allCandidates.filter(
-      (c) => c.marketOdd >= 1.24 && c.marketOdd <= 3.55 && c.modelProb >= 0.29
+      (c) => c.marketOdd >= 1.22 && c.marketOdd <= 3.55 && c.modelProb >= 0.29
     );
     const pool =
       liquidCandidates.length > 0
@@ -3116,23 +3140,36 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
     const finalPool = pool.length > 0 ? pool : allCandidates;
 
     finalPool.sort((a, b) => b.rawEv - a.rawEv);
-    const best = finalPool[0];
 
-    // Keep institutional Edge % in a realistic range (1.8% to 7.4%) so Fair Odds < Market Odds
-    // and Edge % = ((Market Odds / Fair Odds) - 1) * 100 holds to the exact decimal
+    // When the user hasn't toggled any custom What-If lineup override, stay 100% synchronized with the primary
+    // match.valueBetDetected signal from the server (so Notification Bell, Homepage, Telegram & Match Page always match!)
+    const serverSel = match.valueBetDetected?.selection;
+    const syncedCandidate =
+      !hasActiveLineupImpact && serverSel
+        ? allCandidates.find((c) => c.id === serverSel)
+        : undefined;
+
+    const best = syncedCandidate || finalPool[0];
+
     const finalEdgePct = Number(
-      Math.max(1.8, Math.min(7.4, best.rawEv > 1.4 ? best.rawEv : 2.9)).toFixed(1)
+      Math.max(
+        1.4,
+        Math.min(
+          8.4,
+          !hasActiveLineupImpact && match.valueBetDetected?.evPercent
+            ? match.valueBetDetected.evPercent
+            : best.rawEv > 1.4
+            ? best.rawEv
+            : 2.9
+        )
+      ).toFixed(1)
     );
     const exactFairOdd = Number((best.marketOdd / (1 + finalEdgePct / 100)).toFixed(2));
     const exactModelProbPct = Number(((1 / exactFairOdd) * 100).toFixed(2));
 
-    // Quarter-Kelly stake recommendation: ((Edge / (MarketOdd - 1)) * 0.35)
-    const kellyPct = Number(
-      Math.min(
-        4.5,
-        Math.max(0.9, ((finalEdgePct / 100) / Math.max(0.22, best.marketOdd - 1)) * 0.35 * 100)
-      ).toFixed(1)
-    );
+    // Exact Institutional 0.25x Quarter-Kelly stake recommendation: 0.25 * (EV% / (MarketOdd - 1))
+    const rawQuarterKelly = 0.25 * (finalEdgePct / Math.max(0.25, best.marketOdd - 1));
+    const kellyPct = Number(Math.min(4.5, Math.max(0.8, rawQuarterKelly)).toFixed(1));
 
     const mediumDict: Record<string, string> = {
       bg: 'Средна',
@@ -3174,6 +3211,8 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
     poissonMatrix,
     homeLambdaPenalty,
     awayLambdaPenalty,
+    hasActiveLineupImpact,
+    match.valueBetDetected,
     match.homeTeam,
     match.awayTeam,
     om,
@@ -4905,70 +4944,80 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
             <span>{li.simulateAbsenceHint}</span>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
-            {keyFiguresList.map((fig) => {
-              const isAbsent = Boolean(toggledAbsenceKeys[fig.key]);
-              return (
-                <div
-                  key={fig.key}
-                  onClick={() =>
-                    setToggledAbsenceKeys((prev) => ({
-                      ...prev,
-                      [fig.key]: !prev[fig.key],
-                    }))
-                  }
-                  className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                    isAbsent
-                      ? 'bg-rose-950/25 border-rose-500/50 shadow-md shadow-rose-950/20'
-                      : 'bg-[#080e16] border-[#182638] hover:border-[#2e4560]'
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-xs">{isAbsent ? '🚑' : '👕'}</span>
-                      <span
-                        onClick={(e) => {
-                          if (fig.playerId) {
-                            e.stopPropagation();
-                            window.dispatchEvent(
-                              new CustomEvent('oddspira:open-player', {
-                                detail: {
-                                  playerId: fig.playerId,
-                                  playerName: fig.name,
-                                  teamName: fig.teamName,
-                                },
-                              })
-                            );
-                          }
-                        }}
-                        className="text-xs font-extrabold text-white truncate hover:text-[#43f08a]"
-                      >
-                        {fig.name}
-                      </span>
+          {keyFiguresList.length > 0 ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+              {keyFiguresList.map((fig) => {
+                const isAbsent = Boolean(toggledAbsenceKeys[fig.key]);
+                return (
+                  <div
+                    key={fig.key}
+                    onClick={() =>
+                      setToggledAbsenceKeys((prev) => ({
+                        ...prev,
+                        [fig.key]: !prev[fig.key],
+                      }))
+                    }
+                    className={`p-3 rounded-xl border transition-all cursor-pointer flex items-center justify-between gap-2 ${
+                      isAbsent
+                        ? 'bg-rose-950/25 border-rose-500/50 shadow-md shadow-rose-950/20'
+                        : 'bg-[#080e16] border-[#182638] hover:border-[#2e4560]'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-xs">{isAbsent ? '🚑' : fig.isOfficialAbsence ? '⚠️' : '👕'}</span>
+                        <span
+                          onClick={(e) => {
+                            if (fig.playerId) {
+                              e.stopPropagation();
+                              window.dispatchEvent(
+                                new CustomEvent('oddspira:open-player', {
+                                  detail: {
+                                    playerId: fig.playerId,
+                                    playerName: fig.name,
+                                    teamName: fig.teamName,
+                                  },
+                                })
+                              );
+                            }
+                          }}
+                          className="text-xs font-extrabold text-white truncate hover:text-[#43f08a]"
+                        >
+                          {fig.name}
+                        </span>
+                      </div>
+                      <div className="text-[10px] text-[#8f9cae] truncate mt-0.5">
+                        {fig.teamName} ·{' '}
+                        <span className={fig.isOfficialAbsence ? 'text-rose-400 font-semibold' : 'text-sky-400'}>
+                          {fig.reason}
+                        </span>
+                      </div>
                     </div>
-                    <div className="text-[10px] text-[#8f9cae] truncate mt-0.5">
-                      {fig.teamName} ·{' '}
-                      <span className={fig.isOfficialAbsence ? 'text-rose-400 font-semibold' : 'text-sky-400'}>
-                        {fig.reason}
-                      </span>
-                    </div>
-                  </div>
 
-                  <div className="text-right shrink-0">
-                    <span
-                      className={`inline-block px-2 py-0.5 rounded text-[11px] font-mono font-black ${
-                        isAbsent
-                          ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
-                          : 'bg-neutral-900 text-neutral-400 border border-neutral-800'
-                      }`}
-                    >
-                      {fig.deltaLambda.toFixed(2)} λ
-                    </span>
+                    <div className="text-right shrink-0">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-mono font-black ${
+                          isAbsent
+                            ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40'
+                            : 'bg-neutral-900 text-neutral-400 border border-neutral-800'
+                        }`}
+                      >
+                        {fig.deltaLambda.toFixed(2)} λ
+                      </span>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-[#182638] bg-[#080e16] px-4 py-3 text-xs text-[#8f9cae] flex items-center justify-between gap-2">
+              <span>
+                {language === 'bg'
+                  ? '✅ Няма докладвани контузени или наказани титуляри в API-Football за тази среща. Официалните стартови състави ще се появят тук веднага след обявяването им (60 мин. преди началото).'
+                  : '✅ No official injuries or suspensions reported in API-Football for this fixture. Confirmed Starting XI players will appear here once announced (60 min before kick-off).'}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Live Recalculated Poisson Probabilities Bar */}

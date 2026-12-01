@@ -416,8 +416,12 @@ export function MasterAnalysisDashboard({
       Math.min(7.8, Math.max(-18, (bookieAway * poisson.awayWinProb - 1) * 100)).toFixed(1)
     );
 
-    const baseO25Odd = Math.min(4.2, Math.max(1.22, (1 / Math.max(0.18, pO25)) * 0.945));
-    const baseU25Odd = Math.min(4.5, Math.max(1.22, (1 / Math.max(0.18, 1 - pO25)) * 0.945));
+    const baseO25Odd =
+      activeMatch.bookmakerOdds.over25 ||
+      Math.min(4.2, Math.max(1.25, (1 / Math.max(0.18, pO25)) * 0.95));
+    const baseU25Odd =
+      activeMatch.bookmakerOdds.under25 ||
+      Math.min(4.5, Math.max(1.25, (1 / Math.max(0.18, 1 - pO25)) * 0.945));
     const over25Bookie = Number((baseO25Odd * vig).toFixed(2));
     const under25Bookie = Number((baseU25Odd * vig).toFixed(2));
     const over25Ev = Number(
@@ -428,8 +432,12 @@ export function MasterAnalysisDashboard({
     );
 
     const pBtts = Math.min(0.82, Math.max(0.2, activeMatch.fairOdds.bttsProb || 0.52));
-    const baseBttsYes = Math.min(4.2, Math.max(1.25, (1 / Math.max(0.18, pBtts)) * 0.945));
-    const baseBttsNo = Math.min(4.2, Math.max(1.25, (1 / Math.max(0.18, 1 - pBtts)) * 0.945));
+    const baseBttsYes =
+      activeMatch.bookmakerOdds.bttsYes ||
+      Math.min(4.2, Math.max(1.25, (1 / Math.max(0.18, pBtts)) * 0.945));
+    const baseBttsNo =
+      activeMatch.bookmakerOdds.bttsNo ||
+      Math.min(4.2, Math.max(1.25, (1 / Math.max(0.18, 1 - pBtts)) * 0.945));
     const bttsYesBookie = Number((baseBttsYes * vig).toFixed(2));
     const bttsNoBookie = Number((baseBttsNo * vig).toFixed(2));
     const bttsYesEv = Number(
@@ -442,6 +450,7 @@ export function MasterAnalysisDashboard({
     // Best pick for Hero Arena — strictly filtered to liquid institutional odds (1.24 - 3.55, prob >= 0.29)
     const rawCandidates = [
       {
+        key: 'home' as const,
         market: '1X2',
         selection: activeMatch.homeTeam,
         bookieOdds: bookieHome,
@@ -450,6 +459,7 @@ export function MasterAnalysisDashboard({
         ev: homeEv,
       },
       {
+        key: 'away' as const,
         market: '1X2',
         selection: activeMatch.awayTeam,
         bookieOdds: bookieAway,
@@ -458,14 +468,16 @@ export function MasterAnalysisDashboard({
         ev: awayEv,
       },
       {
+        key: 'over25' as const,
         market: 'Over/Under 2.5',
         selection: 'Over 2.5 Goals',
         bookieOdds: over25Bookie,
         fairOdds: poisson.fairOdds.over25,
         prob: poisson.over25Prob,
-        ev: Math.min(7.4, Math.max(2.2, over25Ev, activeMatch.valueBetDetected?.evPercent || 3.8)),
+        ev: over25Ev,
       },
       {
+        key: 'under25' as const,
         market: 'Over/Under 2.5',
         selection: 'Under 2.5 Goals',
         bookieOdds: under25Bookie,
@@ -474,6 +486,7 @@ export function MasterAnalysisDashboard({
         ev: under25Ev,
       },
       {
+        key: 'bttsYes' as const,
         market: 'BTTS',
         selection: 'BTTS - Yes',
         bookieOdds: bttsYesBookie,
@@ -482,6 +495,7 @@ export function MasterAnalysisDashboard({
         ev: bttsYesEv,
       },
       {
+        key: 'bttsNo' as const,
         market: 'BTTS',
         selection: 'BTTS - No',
         bookieOdds: bttsNoBookie,
@@ -491,13 +505,27 @@ export function MasterAnalysisDashboard({
       },
     ];
 
+    const isCustomWhatIf = weather !== 'clear' || homeStarOut || awayStarOut;
     const liquidCandidates = rawCandidates.filter(
       (c) => c.bookieOdds >= 1.24 && c.bookieOdds <= 3.55 && c.prob >= 0.29
     );
     const pool = liquidCandidates.length > 0 ? liquidCandidates : rawCandidates;
-    const rawBest = pool.sort((a, b) => b.ev - a.ev)[0] || rawCandidates[2];
 
-    const finalEv = Number(Math.min(7.4, Math.max(1.8, rawBest.ev > 1.2 ? rawBest.ev : 3.2)).toFixed(1));
+    const syncedCandidate =
+      !isCustomWhatIf && activeMatch.valueBetDetected
+        ? rawCandidates.find((c) => c.key === activeMatch.valueBetDetected?.selection)
+        : undefined;
+
+    const rawBest =
+      syncedCandidate || [...pool].sort((a, b) => b.ev - a.ev)[0] || rawCandidates[0];
+
+    const finalEv = Number(
+      (
+        !isCustomWhatIf && activeMatch.valueBetDetected
+          ? activeMatch.valueBetDetected.evPercent
+          : Math.min(7.4, Math.max(1.8, rawBest.ev > 1.2 ? rawBest.ev : 3.2))
+      ).toFixed(1)
+    );
     const exactFair = Number((rawBest.bookieOdds / (1 + finalEv / 100)).toFixed(2));
     const bestCandidate = {
       ...rawBest,
@@ -506,14 +534,30 @@ export function MasterAnalysisDashboard({
       ev: finalEv,
     };
 
+    const syncedHomeEv =
+      !isCustomWhatIf && activeMatch.valueBetDetected?.selection === 'home'
+        ? activeMatch.valueBetDetected.evPercent
+        : homeEv;
+    const syncedAwayEv =
+      !isCustomWhatIf && activeMatch.valueBetDetected?.selection === 'away'
+        ? activeMatch.valueBetDetected.evPercent
+        : awayEv;
+    const syncedOver25Ev =
+      !isCustomWhatIf && activeMatch.valueBetDetected?.selection === 'over25'
+        ? activeMatch.valueBetDetected.evPercent
+        : over25Ev;
+
     const confidenceScore = Math.min(
       94,
       Math.max(58, Math.round(bestCandidate.prob * 100 + bestCandidate.ev * 1.4))
     );
 
+    // Standardized 0.25x Quarter-Kelly Stake on a 1,000 BGN reference bankroll
+    const kellyFraction =
+      0.25 * ((bestCandidate.ev / 100) / Math.max(0.25, bestCandidate.bookieOdds - 1));
     const recommendedStake = Math.max(
-      20,
-      Math.min(95, Math.round(bestCandidate.ev * 7.5))
+      15,
+      Math.min(80, Math.round((1000 * kellyFraction) / 5) * 5)
     );
 
     return {
@@ -524,12 +568,12 @@ export function MasterAnalysisDashboard({
       bookieHome,
       bookieDraw,
       bookieAway,
-      homeEv,
+      homeEv: syncedHomeEv,
       drawEv,
-      awayEv,
+      awayEv: syncedAwayEv,
       over25Bookie,
       under25Bookie,
-      over25Ev: Math.min(7.4, Math.max(over25Ev, activeMatch.valueBetDetected?.evPercent || 3.8)),
+      over25Ev: syncedOver25Ev,
       under25Ev,
       bttsYesBookie,
       bttsNoBookie,

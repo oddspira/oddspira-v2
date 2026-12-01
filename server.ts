@@ -2510,7 +2510,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = 'football:normalized_live_feed_v16';
+    const cacheKey = 'football:normalized_live_feed_v17';
     const ttlMs = 2 * 60 * 1000; // 2 minutes SQLite cache
 
     const getFeedSubCached = async (subKey: string, subTtlMs: number, url: string) => {
@@ -3244,10 +3244,11 @@ async function startServer() {
         }
 
         let calOver25Prob = Number(Math.min(0.92, Math.max(0.08, rawModelO25)).toFixed(2));
+        let calFairOver25Odds = Number((1 / Math.max(0.1, calOver25Prob)).toFixed(2));
         if (selection === 'over25') {
-          const fairOver25Odds = finalGoalsOU.over25 / (1 + evPercent / 100);
+          calFairOver25Odds = Number((finalGoalsOU.over25 / (1 + evPercent / 100)).toFixed(2));
           calOver25Prob = Number(
-            Math.min(0.92, Math.max(0.12, 1 / Math.max(1.08, fairOver25Odds))).toFixed(2)
+            Math.min(0.92, Math.max(0.12, 1 / Math.max(1.08, calFairOver25Odds))).toFixed(2)
           );
         }
         const calUnder25Prob = Number((1 - calOver25Prob).toFixed(2));
@@ -3320,6 +3321,10 @@ async function startServer() {
             home: finalBookieOdds.home,
             draw: finalBookieOdds.draw,
             away: finalBookieOdds.away,
+            over25: finalGoalsOU.over25,
+            under25: finalGoalsOU.under25,
+            bttsYes: finalBtts.yes,
+            bttsNo: finalBtts.no,
           },
           droppingOdds: oddsTracked.topDrop || undefined,
           fairOdds: {
@@ -3329,6 +3334,7 @@ async function startServer() {
             fairHomeOdds: calFairHomeOdds,
             fairDrawOdds: calFairDrawOdds,
             fairAwayOdds: calFairAwayOdds,
+            fairOver25Odds: calFairOver25Odds,
             over25Prob: calOver25Prob,
             under25Prob: calUnder25Prob,
             bttsProb: calBttsProb,
@@ -3430,7 +3436,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `football:match_intel_v11:${rawId}`;
+    const cacheKey = `football:match_intel_v12:${rawId}`;
     const ttlMs = 45 * 1000; // 45-second cache for live match telemetry
 
     const getCachedHelper = async (subKey: string, subTtlMs: number, url: string) => {
@@ -4051,7 +4057,7 @@ async function startServer() {
             .replace(/Round (\d+)/i, 'Кръг $1')
         : null;
 
-      // Parse real injuries / suspensions for this fixture
+      // Parse real injuries / suspensions for this fixture (strictly verifying team ID / name match)
       const rawInjuriesList: Array<Record<string, any>> = Array.isArray(injuriesJson?.response)
         ? injuriesJson.response
         : [];
@@ -4061,18 +4067,27 @@ async function startServer() {
           const pid = Number(inj?.player?.id || 0);
           const pname = String(inj?.player?.name || '').trim();
           if (!pname) return null;
-          const dedupKey = pid ? String(pid) : pname.toLowerCase();
+
+          const injTeamId = Number(inj?.team?.id || 0);
+          const injTeamName = String(inj?.team?.name || '').trim().toLowerCase();
+          const isHome =
+            (homeTeamId && injTeamId === Number(homeTeamId)) ||
+            (injTeamName && injTeamName === homeTeamName.toLowerCase());
+          const isAway =
+            (awayTeamId && injTeamId === Number(awayTeamId)) ||
+            (injTeamName && injTeamName === awayTeamName.toLowerCase());
+
+          // Strictly discard any record that does not belong to either homeTeam or awayTeam
+          if (!isHome && !isAway) return null;
+
+          const dedupKey = pid ? String(pid) : `${isHome ? 'H' : 'A'}-${pname.toLowerCase()}`;
           if (seenInjuredIds.has(dedupKey)) return null;
           seenInjuredIds.add(dedupKey);
 
-          const isHome =
-            (homeTeamId && inj?.team?.id === homeTeamId) ||
-            String(inj?.team?.name || '').toLowerCase() === homeTeamName.toLowerCase();
           const reason = String(inj?.player?.reason || inj?.player?.type || 'Injury').trim();
           const type = String(inj?.player?.type || 'Missing Fixture').trim();
-          // Key player xG impact delta (-0.18 to -0.28 lambda depending on role/index)
           const impactLambdaDelta = Number(
-            (idx === 0 ? -0.24 : idx === 1 ? -0.19 : -0.14).toFixed(2)
+            (idx === 0 ? -0.18 : idx === 1 ? -0.14 : -0.10).toFixed(2)
           );
 
           return {
@@ -4086,7 +4101,8 @@ async function startServer() {
             impactLambdaDelta,
           };
         })
-        .filter((x): x is NonNullable<typeof x> => Boolean(x));
+        .filter((x): x is NonNullable<typeof x> => Boolean(x))
+        .slice(0, 8);
 
       const payload = {
         configured: true,
@@ -6365,6 +6381,78 @@ async function startServer() {
 
   app.get('/api/quant/dropping-odds', (_req: Request, res: Response) => {
     try {
+      // First extract real live/pre-match dropping odds from today's API-Football feed cache
+      const liveDrops: Array<Record<string, any>> = [];
+      const cachedFeed =
+        memoryApiCache.get('football:normalized_live_feed_v17')?.data ||
+        memoryApiCache.get('football:normalized_live_feed_v16')?.data;
+      let feedMatches: Array<Record<string, any>> = Array.isArray(cachedFeed) ? cachedFeed : [];
+
+      if (feedMatches.length === 0) {
+        const row = db
+          .prepare(
+            "SELECT payload FROM api_cache WHERE cache_key LIKE 'football:normalized_live_feed%' ORDER BY updated_at DESC LIMIT 1"
+          )
+          .get() as { payload: string } | undefined;
+        if (row?.payload) {
+          try {
+            const parsed = JSON.parse(row.payload);
+            if (Array.isArray(parsed)) feedMatches = parsed;
+          } catch {
+            // ignore
+          }
+        }
+      }
+
+      const labelToSelection = (m: Record<string, any>, labelKey: string): { market: string; selection: string } => {
+        if (labelKey === 'homeWin') return { market: '1X2', selection: `${m.homeTeam} (1)` };
+        if (labelKey === 'awayWin') return { market: '1X2', selection: `${m.awayTeam} (2)` };
+        if (labelKey === 'draw') return { market: '1X2', selection: 'Draw (X)' };
+        if (labelKey === 'over25') return { market: 'Over/Under 2.5', selection: 'Over 2.5 Goals' };
+        if (labelKey === 'under25') return { market: 'Over/Under 2.5', selection: 'Under 2.5 Goals' };
+        if (labelKey === 'bttsYes') return { market: 'BTTS', selection: 'BTTS — Yes' };
+        if (labelKey === 'bttsNo') return { market: 'BTTS', selection: 'BTTS — No' };
+        return { market: '1X2 / Goals', selection: labelKey };
+      };
+
+      const matchesWithDrop = feedMatches
+        .filter((m) => m?.droppingOdds && Number(m.droppingOdds.dropPercent) >= 1.5)
+        .sort((a, b) => Number(b.droppingOdds.dropPercent) - Number(a.droppingOdds.dropPercent))
+        .slice(0, 8);
+
+      matchesWithDrop.forEach((m, idx) => {
+        const d = m.droppingOdds;
+        const dropPct = -Math.abs(Number(d.dropPercent || 3.5));
+        const currOdd = Number(d.currentOdds || m.bookmakerOdds?.home || 1.85);
+        const openOdd = Number(d.openingOdds || Number((currOdd * 1.06).toFixed(2)));
+        const edgePct = Number(m.valueBetDetected?.evPercent || Math.min(8.4, Math.max(2.4, Math.abs(dropPct) * 0.65))).toFixed(2);
+        const edgeNum = Number(edgePct);
+        // Fair Odds is strictly lower than Current Bookmaker Odds when Edge > 0
+        const fairOdd = Number((currOdd / (1 + edgeNum / 100)).toFixed(2));
+        const selInfo = labelToSelection(m, String(d.labelKey || 'homeWin'));
+
+        liveDrops.push({
+          id: idx + 1,
+          matchId: m.id,
+          fixture: `${m.homeTeam} vs ${m.awayTeam}`,
+          competition: `${m.leagueCountry ? `${m.leagueCountry} · ` : ''}${m.league}`,
+          market: selInfo.market,
+          selection: selInfo.selection,
+          openingOdds: openOdd,
+          currentOdds: currOdd,
+          dropPercent: Number(dropPct.toFixed(2)),
+          fairOdds: fairOdd,
+          edgePercent: edgeNum,
+          sharpVolumeTag: d.isSteamMove ? '🔥 HEAVY PINNACLE STEAM' : '📉 SHARP LINE DROP',
+          updatedAt: m.status === 'LIVE' ? `LIVE ${m.minute || 1}'` : m.startTime || 'TODAY',
+        });
+      });
+
+      if (liveDrops.length >= 3) {
+        res.json({ drops: liveDrops });
+        return;
+      }
+
       const rows = db
         .prepare(
           `SELECT
@@ -6385,7 +6473,7 @@ async function startServer() {
           ORDER BY drop_percent ASC`
         )
         .all();
-      res.json({ drops: rows });
+      res.json({ drops: [...liveDrops, ...rows].slice(0, 8) });
     } catch (err) {
       console.error('Dropping odds error:', err);
       res.status(500).json({ error: 'Failed to load dropping odds' });

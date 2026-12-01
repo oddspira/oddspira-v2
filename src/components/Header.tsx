@@ -55,7 +55,8 @@ export function Header({
           : sel === 'draw'
           ? 'Равенство (X)'
           : 'Над 2.5 Гола';
-      const baseOver25Fair = Number((1 / Math.max(0.2, m.fairOdds.over25Prob)).toFixed(2));
+      const baseOver25Fair =
+        m.fairOdds.fairOver25Odds || Number((1 / Math.max(0.2, m.fairOdds.over25Prob)).toFixed(2));
       const pickOdd =
         sel === 'home'
           ? m.bookmakerOdds.home
@@ -63,7 +64,7 @@ export function Header({
           ? m.bookmakerOdds.away
           : sel === 'draw'
           ? m.bookmakerOdds.draw
-          : Number((baseOver25Fair * (1 + ev / 100)).toFixed(2));
+          : m.bookmakerOdds.over25 || Number((baseOver25Fair * (1 + ev / 100)).toFixed(2));
       const fairOdd = Number((pickOdd / (1 + ev / 100)).toFixed(2));
 
       const isLive = m.status === 'LIVE';

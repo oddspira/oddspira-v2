@@ -233,8 +233,10 @@ export function BankrollTracker({
       const deVigA = 1 / Math.max(1.04, aOdd) / inv1x2;
 
       const over25Prob = Math.min(0.82, Math.max(0.24, m.fairOdds.over25Prob));
-      const over25Odds = Number(Math.min(3.4, Math.max(1.28, (1 / over25Prob) * 0.96)).toFixed(2));
       const baseEdge = Number(Math.min(7.2, Math.max(2.2, m.valueBetDetected?.evPercent || 3.8)).toFixed(1));
+      const over25Odds =
+        m.bookmakerOdds.over25 ||
+        Number(Math.min(3.4, Math.max(1.28, (1 / over25Prob) * (1 + baseEdge / 100))).toFixed(2));
 
       let market = 'Over/Under 2.5';
       let selection = 'Over 2.5 Goals';
@@ -242,12 +244,13 @@ export function BankrollTracker({
       let evPercent = baseEdge;
       let fairProb = Number(((1 + evPercent / 100) / odds).toFixed(3));
 
-      if (hOdd >= 1.25 && hOdd <= 2.95 && deVigH >= 0.35 && m.valueBetDetected?.selection !== 'over25') {
+      const detSel = m.valueBetDetected?.selection;
+      if (detSel === 'home' || (!detSel && hOdd >= 1.25 && hOdd <= 2.95 && deVigH >= 0.35)) {
         market = '1X2';
         selection = m.homeTeam;
         odds = hOdd;
         fairProb = Number(((1 + evPercent / 100) / odds).toFixed(3));
-      } else if (aOdd >= 1.25 && aOdd <= 2.95 && deVigA >= 0.35) {
+      } else if (detSel === 'away' || (!detSel && aOdd >= 1.25 && aOdd <= 2.95 && deVigA >= 0.35)) {
         market = '1X2';
         selection = m.awayTeam;
         odds = aOdd;
