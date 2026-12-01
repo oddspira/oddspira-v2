@@ -1514,18 +1514,27 @@ export function LiveMatchesBoard({
           id: `slip-real-${m.id}-${idx}`,
           matchId: m.id,
           matchTitle: `${m.homeTeam} vs ${m.awayTeam}`,
-          market: m.valueBetDetected ? 'Value Edge (1X2)' : 'Full Time Result',
+          market:
+            m.valueBetDetected?.selection === 'over25'
+              ? 'Over/Under 2.5'
+              : m.valueBetDetected
+              ? 'Value Edge (1X2)'
+              : 'Full Time Result',
           selection:
             m.valueBetDetected?.selection === 'away'
               ? m.awayTeam
               : m.valueBetDetected?.selection === 'draw'
               ? 'Draw (X)'
+              : m.valueBetDetected?.selection === 'over25'
+              ? 'Over 2.5 Goals'
               : m.homeTeam,
           odds:
             m.valueBetDetected?.selection === 'away'
               ? m.bookmakerOdds.away
               : m.valueBetDetected?.selection === 'draw'
               ? m.bookmakerOdds.draw
+              : m.valueBetDetected?.selection === 'over25'
+              ? m.bookmakerOdds.over25 || m.bookmakerOdds.home
               : m.bookmakerOdds.home,
           evPercent: m.valueBetDetected?.evPercent || 4.5,
         }))
@@ -1685,20 +1694,26 @@ export function LiveMatchesBoard({
       picked?.label ||
       (match.valueBetDetected?.selection === 'over25'
         ? 'Over 2.5 Goals'
+        : match.valueBetDetected?.selection === 'away'
+        ? match.awayTeam
         : match.valueBetDetected?.selection === 'draw'
         ? 'Draw (X)'
         : match.homeTeam);
     const odds =
       customOdds ||
       picked?.odds ||
-      (match.valueBetDetected?.selection === 'draw'
+      (match.valueBetDetected?.selection === 'over25'
+        ? match.bookmakerOdds.over25 || match.bookmakerOdds.home
+        : match.valueBetDetected?.selection === 'away'
+        ? match.bookmakerOdds.away
+        : match.valueBetDetected?.selection === 'draw'
         ? match.bookmakerOdds.draw
         : match.bookmakerOdds.home);
     const market =
       customMarket ||
       picked?.market ||
       (match.valueBetDetected?.selection === 'over25' ? 'Total Goals' : 'Full Time Result');
-    const ev = match.valueBetDetected?.evPercent || 6.2;
+    const ev = match.valueBetDetected?.evPercent || 4.8;
 
     // 1. Add directly to "Моите залози" (AppView bets state + SQL DB sync)
     onLogBet(match, selection, odds, ev, market, 50);
