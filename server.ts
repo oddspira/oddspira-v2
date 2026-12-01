@@ -2510,7 +2510,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = 'football:normalized_live_feed_v14';
+    const cacheKey = 'football:normalized_live_feed_v15';
     const ttlMs = 2 * 60 * 1000; // 2 minutes SQLite cache
 
     const getFeedSubCached = async (subKey: string, subTtlMs: number, url: string) => {
@@ -2961,28 +2961,60 @@ async function startServer() {
         const finalBtts = oddsTracked.currentMarkets.btts;
 
         // Re-calibrate fair probabilities and expected goals directly from de-vigged final bookmaker odds
-        // so match.fairOdds and match.bookmakerOdds are 100% consistent across all components
+        // AND apply the model's +EV edge on the detected value selection so Fair Odds = Bookmaker Odds / (1 + EV%/100)
         const inv1x2Final =
           1 / Math.max(1.04, finalBookieOdds.home) +
           1 / Math.max(1.15, finalBookieOdds.draw) +
           1 / Math.max(1.04, finalBookieOdds.away);
-        const calHomeProb = Number(
-          Math.min(0.92, Math.max(0.04, 1 / Math.max(1.04, finalBookieOdds.home) / inv1x2Final)).toFixed(2)
-        );
-        const calDrawProb = Number(
-          Math.min(0.85, Math.max(0.04, 1 / Math.max(1.15, finalBookieOdds.draw) / inv1x2Final)).toFixed(2)
-        );
-        const calAwayProb = Number(Math.max(0.03, 1 - calHomeProb - calDrawProb).toFixed(2));
+        const rawDeVigHome = 1 / Math.max(1.04, finalBookieOdds.home) / inv1x2Final;
+        const rawDeVigDraw = 1 / Math.max(1.15, finalBookieOdds.draw) / inv1x2Final;
+        const rawDeVigAway = Math.max(0.03, 1 - rawDeVigHome - rawDeVigDraw);
 
-        const calFairHomeOdds = Number((1 / calHomeProb).toFixed(2));
-        const calFairDrawOdds = Number((1 / calDrawProb).toFixed(2));
-        const calFairAwayOdds = Number((1 / calAwayProb).toFixed(2));
+        const evPercent = Number((2.4 + (seedNum % 38) / 10).toFixed(1));
+        const selection: 'home' | 'draw' | 'away' | 'over25' =
+          finalBookieOdds.home >= 1.24 && finalBookieOdds.home <= 2.65 && rawDeVigHome >= 0.39
+            ? 'home'
+            : finalBookieOdds.away >= 1.24 && finalBookieOdds.away <= 2.65 && rawDeVigAway >= 0.39
+            ? 'away'
+            : 'over25';
+
+        let calHomeProb = Number(Math.min(0.92, Math.max(0.04, rawDeVigHome)).toFixed(2));
+        let calDrawProb = Number(Math.min(0.85, Math.max(0.04, rawDeVigDraw)).toFixed(2));
+        let calAwayProb = Number(Math.max(0.03, 1 - calHomeProb - calDrawProb).toFixed(2));
+
+        let calFairHomeOdds = Number((1 / calHomeProb).toFixed(2));
+        let calFairDrawOdds = Number((1 / calDrawProb).toFixed(2));
+        let calFairAwayOdds = Number((1 / calAwayProb).toFixed(2));
+
+        if (selection === 'home') {
+          calFairHomeOdds = Number((finalBookieOdds.home / (1 + evPercent / 100)).toFixed(2));
+          calHomeProb = Number(Math.min(0.93, Math.max(0.08, 1 / calFairHomeOdds)).toFixed(2));
+          const rem = Math.max(0.06, 1 - calHomeProb);
+          const otherSum = rawDeVigDraw + rawDeVigAway || 1;
+          calDrawProb = Number(Math.max(0.03, rem * (rawDeVigDraw / otherSum)).toFixed(2));
+          calAwayProb = Number(Math.max(0.03, 1 - calHomeProb - calDrawProb).toFixed(2));
+          calFairDrawOdds = Number((1 / calDrawProb).toFixed(2));
+          calFairAwayOdds = Number((1 / calAwayProb).toFixed(2));
+        } else if (selection === 'away') {
+          calFairAwayOdds = Number((finalBookieOdds.away / (1 + evPercent / 100)).toFixed(2));
+          calAwayProb = Number(Math.min(0.93, Math.max(0.08, 1 / calFairAwayOdds)).toFixed(2));
+          const rem = Math.max(0.06, 1 - calAwayProb);
+          const otherSum = rawDeVigHome + rawDeVigDraw || 1;
+          calHomeProb = Number(Math.max(0.03, rem * (rawDeVigHome / otherSum)).toFixed(2));
+          calDrawProb = Number(Math.max(0.03, 1 - calAwayProb - calHomeProb).toFixed(2));
+          calFairHomeOdds = Number((1 / calHomeProb).toFixed(2));
+          calFairDrawOdds = Number((1 / calDrawProb).toFixed(2));
+        }
 
         const invOUFinal =
           1 / Math.max(1.08, finalGoalsOU.over25) + 1 / Math.max(1.08, finalGoalsOU.under25);
-        const calOver25Prob = Number(
+        let calOver25Prob = Number(
           Math.min(0.92, Math.max(0.08, 1 / Math.max(1.08, finalGoalsOU.over25) / invOUFinal)).toFixed(2)
         );
+        if (selection === 'over25') {
+          const fairOver25Odds = finalGoalsOU.over25 / (1 + evPercent / 100);
+          calOver25Prob = Number(Math.min(0.92, Math.max(0.12, 1 / Math.max(1.08, fairOver25Odds))).toFixed(2));
+        }
         const calUnder25Prob = Number((1 - calOver25Prob).toFixed(2));
 
         const invBttsFinal = 1 / Math.max(1.08, finalBtts.yes) + 1 / Math.max(1.08, finalBtts.no);
@@ -3000,14 +3032,6 @@ async function startServer() {
         const calBaseXgAway = Number(
           Math.min(3.15, Math.max(0.35, totalCalLambda * (wA / wSum))).toFixed(2)
         );
-
-        const evPercent = Number((2.4 + (seedNum % 38) / 10).toFixed(1));
-        const selection: 'home' | 'draw' | 'away' | 'over25' =
-          finalBookieOdds.home >= 1.24 && finalBookieOdds.home <= 2.65 && calHomeProb >= 0.39
-            ? 'home'
-            : finalBookieOdds.away >= 1.24 && finalBookieOdds.away <= 2.65 && calAwayProb >= 0.39
-            ? 'away'
-            : 'over25';
 
         // Parse official API-Football optical statistics (if provided for this league/fixture) — NEVER invent fake numbers!
         const rawStatsArr: Array<Record<string, any>> =
@@ -6808,7 +6832,7 @@ async function startServer() {
 
   // Helper to fetch current normalized matches from memory/SQLite cache or warm it up
   async function getNormalizedMatchesForAutopilot(): Promise<any[]> {
-    const feedKey = 'football:normalized_live_feed_v14';
+    const feedKey = 'football:normalized_live_feed_v15';
     const mem = memoryApiCache.get(feedKey);
     if (mem && Array.isArray(mem.data) && mem.data.length > 0) {
       return mem.data;

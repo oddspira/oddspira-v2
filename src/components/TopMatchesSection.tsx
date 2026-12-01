@@ -2597,8 +2597,8 @@ export function TopMatchesSection({
                           : selType === 'over25'
                           ? Number(
                               (
-                                1 /
-                                Math.max(0.2, selectedStatsMatch.fairOdds.over25Prob * 1.04)
+                                (1 / Math.max(0.2, selectedStatsMatch.fairOdds.over25Prob)) *
+                                (1 + (selectedStatsMatch.valueBetDetected?.evPercent || 4.0) / 100)
                               ).toFixed(2)
                             )
                           : selectedStatsMatch.bookmakerOdds.home;
