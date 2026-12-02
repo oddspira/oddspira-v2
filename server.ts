@@ -1150,6 +1150,7 @@ function recordAndGetOddsHistory(
     const timeLabel = dt.toLocaleTimeString('bg-BG', {
       hour: '2-digit',
       minute: '2-digit',
+      timeZone: 'Europe/Sofia',
     });
     return {
       id: r.id,
@@ -2789,6 +2790,7 @@ async function startServer() {
         const startTime = dateObj.toLocaleTimeString('bg-BG', {
           hour: '2-digit',
           minute: '2-digit',
+          timeZone: 'Europe/Sofia',
         });
 
         // Parse real events (goals, yellow/red cards, VAR) returned by API-Football
@@ -3314,6 +3316,7 @@ async function startServer() {
           status: isLive ? 'LIVE' : isFinished ? 'FINISHED' : 'SCHEDULED',
           minute: isLive ? Math.max(1, elapsed) : undefined,
           startTime,
+          kickoffIso: dateObj.toISOString(),
           venue: venueName,
           referee: refereeName,
           hasRealStats,
@@ -4593,6 +4596,7 @@ async function startServer() {
           ? fxDate.toLocaleTimeString('bg-BG', {
               hour: '2-digit',
               minute: '2-digit',
+              timeZone: 'Europe/Sofia',
             })
           : '20:00';
         const rawRound = String(fx?.league?.round || '').replace(/Regular Season - (\d+)/i, 'Кръг $1');
@@ -5088,6 +5092,7 @@ async function startServer() {
           ? fDate.toLocaleTimeString('bg-BG', {
               hour: '2-digit',
               minute: '2-digit',
+              timeZone: 'Europe/Sofia',
             })
           : '';
 
@@ -7527,12 +7532,36 @@ async function startServer() {
     const now = new Date();
     const today = now.toISOString().slice(0, 10);
     const hourUtc = now.getUTCHours();
-    // Sofia time is UTC+2 / UTC+3 (approx hourUtc + 2)
-    const sofiaHour = (hourUtc + 2) % 24;
+    // Sofia time is Europe/Sofia
+    const sofiaHour = Number(
+      now.toLocaleTimeString('en-GB', {
+        hour: '2-digit',
+        hour12: false,
+        timeZone: 'Europe/Sofia',
+      })
+    );
+    const nowSofiaHHMM = now.toLocaleTimeString('bg-BG', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'Europe/Sofia',
+    });
 
     const liveMatches = await getNormalizedMatchesForAutopilot();
+    const nowMs = now.getTime();
     const activeCandidates = liveMatches
-      .filter((m) => m.status !== 'FINISHED' && m.valueBetDetected)
+      .filter((m) => {
+        if (m.status !== 'SCHEDULED' || !m.valueBetDetected) return false;
+        if (m.kickoffIso) {
+          const kMs = new Date(m.kickoffIso).getTime();
+          if (!Number.isNaN(kMs) && kMs <= nowMs) return false;
+        }
+        const st = String(m.startTime || '').trim();
+        if (/^\d{2}:\d{2}$/.test(st) && st <= nowSofiaHHMM) {
+          return false;
+        }
+        return true;
+      })
       .sort(
         (a, b) =>
           Number(b?.valueBetDetected?.evPercent || 0) - Number(a?.valueBetDetected?.evPercent || 0)

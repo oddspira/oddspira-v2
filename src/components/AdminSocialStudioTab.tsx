@@ -91,7 +91,29 @@ export function AdminSocialStudioTab() {
     fetch('/api/football/live-feed')
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        const rawList: Match[] = Array.isArray(data?.matches) ? data.matches : [];
+        const allRaw: Match[] = Array.isArray(data?.matches) ? data.matches : [];
+        const nowSofia = new Date().toLocaleTimeString('bg-BG', {
+          hour: '2-digit',
+          minute: '2-digit',
+          hour12: false,
+          timeZone: 'Europe/Sofia',
+        });
+
+        // Keep ONLY upcoming matches that have NOT started yet
+        const nowMs = Date.now();
+        const upcomingOnly = allRaw.filter((m) => {
+          if (m.status !== 'SCHEDULED') return false;
+          if (m.kickoffIso) {
+            const kMs = new Date(m.kickoffIso).getTime();
+            if (!Number.isNaN(kMs) && kMs <= nowMs) return false;
+          }
+          const st = String(m.startTime || '').trim();
+          if (/^\d{2}:\d{2}$/.test(st) && st <= nowSofia) {
+            return false;
+          }
+          return true;
+        });
+        const rawList: Match[] = upcomingOnly.length > 0 ? upcomingOnly : allRaw.filter((m) => m.status === 'SCHEDULED');
 
         const mapped: SocialMatchOption[] = rawList.map((m) => {
           const xgH = Number(m.fairOdds?.expectedGoalsHome || 1.65);

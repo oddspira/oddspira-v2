@@ -166,6 +166,7 @@ export interface Match {
   status: 'LIVE' | 'SCHEDULED' | 'FINISHED';
   minute?: number;
   startTime: string;
+  kickoffIso?: string;
   bookmakerOdds: MatchOdds;
   fairOdds: MatchFairProbabilities;
   valueBetDetected?: {

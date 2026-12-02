@@ -369,10 +369,26 @@ export default function AppView() {
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (active && data?.configured && Array.isArray(data.matches) && data.matches.length > 0) {
-            registerMatchLogos(data.matches);
-            setMatches(data.matches);
+            const localizedMatches: Match[] = data.matches.map((m: Match) => {
+              if (m.kickoffIso) {
+                const d = new Date(m.kickoffIso);
+                if (!Number.isNaN(d.getTime())) {
+                  return {
+                    ...m,
+                    startTime: d.toLocaleTimeString([], {
+                      hour: '2-digit',
+                      minute: '2-digit',
+                      hour12: false,
+                    }),
+                  };
+                }
+              }
+              return m;
+            });
+            registerMatchLogos(localizedMatches);
+            setMatches(localizedMatches);
             try {
-              localStorage.setItem('oddspira_live_matches_v11', JSON.stringify(data.matches));
+              localStorage.setItem('oddspira_live_matches_v11', JSON.stringify(localizedMatches));
             } catch {
               // ignore storage quota errors
             }
