@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Language } from '../types';
+import { AdminSocialStudioTab } from './AdminSocialStudioTab';
 
 interface AdminControlModalProps {
   isOpen: boolean;
@@ -103,8 +104,8 @@ interface TelegramLedgerData {
 
 export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
   const [activeTab, setActiveTab] = useState<
-    'telegram_autopilot' | 'monetization' | 'brevo' | 'api_ovh' | 'users'
-  >('telegram_autopilot');
+    'telegram_autopilot' | 'social_studio' | 'monetization' | 'brevo' | 'api_ovh' | 'users'
+  >('social_studio');
   const [overview, setOverview] = useState<AdminOverviewData | null>(null);
   const [tgLedger, setTgLedger] = useState<TelegramLedgerData | null>(null);
   const [signalStatusFilter, setSignalStatusFilter] = useState<'ALL' | 'PENDING' | 'WON' | 'LOST'>('ALL');
@@ -229,6 +230,10 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
         <div className="flex flex-wrap gap-2 bg-[#080c14] p-1.5 rounded-xl border border-[#1a2436]">
           {[
             {
+              id: 'social_studio',
+              label: '📸 Социално Студио (Auto-Post Графики & TikTok Видео)',
+            },
+            {
               id: 'telegram_autopilot',
               label: `✈️ Telegram Автопилот & Сигнали (${tgLedger?.stats?.wonCount ?? 0}W - ${tgLedger?.stats?.lostCount ?? 0}L)`,
             },
@@ -263,6 +268,8 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
             </button>
           ))}
         </div>
+
+        {activeTab === 'social_studio' && <AdminSocialStudioTab />}
 
         {/* ===================================================================
             TAB 1: MONETIZATION, FREE VS PAID TIERS & STRIPE BANKING GATEWAY
