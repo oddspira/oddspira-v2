@@ -3,6 +3,7 @@ import { Match } from '../types';
 
 interface SocialMatchOption {
   id: string;
+  leagueId?: number;
   league: string;
   homeTeam: string;
   awayTeam: string;
@@ -71,9 +72,13 @@ function generateDeterministicLast10(home: string, away: string, totalXg: number
   return arr;
 }
 
+const TOP_LEAGUE_IDS = new Set([2, 3, 39, 140, 135, 78, 61, 848]);
+
 export function AdminSocialStudioTab() {
   const [matches, setMatches] = useState<SocialMatchOption[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
+  const [sortMode, setSortMode] = useState<'highest_ev' | 'top_leagues' | 'kickoff'>('highest_ev');
+  const [searchQuery, setSearchQuery] = useState<string>('');
   const [captionMode, setCaptionMode] = useState<'bg' | 'tiktok_safe' | 'en'>('bg');
   const [isRecordingVideo, setIsRecordingVideo] = useState<boolean>(false);
   const [recordProgress, setRecordProgress] = useState<number>(0);
@@ -87,7 +92,6 @@ export function AdminSocialStudioTab() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const rawList: Match[] = Array.isArray(data?.matches) ? data.matches : [];
-        const topLeagueIds = new Set([2, 3, 39, 140, 135, 78, 61, 848]);
 
         const mapped: SocialMatchOption[] = rawList.map((m) => {
           const xgH = Number(m.fairOdds?.expectedGoalsHome || 1.65);
@@ -143,6 +147,7 @@ export function AdminSocialStudioTab() {
 
           return {
             id: m.id,
+            leagueId: m.leagueId,
             league: m.league || 'Европейски Футбол',
             homeTeam: m.homeTeam,
             awayTeam: m.awayTeam,
@@ -165,14 +170,8 @@ export function AdminSocialStudioTab() {
           };
         });
 
-        mapped.sort((a, b) => {
-          const aRaw = rawList.find((r) => r.id === a.id);
-          const bRaw = rawList.find((r) => r.id === b.id);
-          const aTop = aRaw?.leagueId && topLeagueIds.has(aRaw.leagueId) ? 1 : 0;
-          const bTop = bRaw?.leagueId && topLeagueIds.has(bRaw.leagueId) ? 1 : 0;
-          if (aTop !== bTop) return bTop - aTop;
-          return b.edgePercent - a.edgePercent;
-        });
+        // Sort strictly by highest +EV % first by default!
+        mapped.sort((a, b) => b.edgePercent - a.edgePercent);
 
         setMatches(mapped);
         if (mapped.length > 0) {
@@ -182,7 +181,33 @@ export function AdminSocialStudioTab() {
       .catch(() => {});
   }, []);
 
-  const currentMatch = matches.find((m) => m.id === selectedId) || matches[0] || null;
+  const sortedMatches = [...matches]
+    .filter((m) => {
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        m.homeTeam.toLowerCase().includes(q) ||
+        m.awayTeam.toLowerCase().includes(q) ||
+        m.league.toLowerCase().includes(q)
+      );
+    })
+    .sort((a, b) => {
+      if (sortMode === 'highest_ev') {
+        return b.edgePercent - a.edgePercent;
+      }
+      if (sortMode === 'top_leagues') {
+        const aTop = a.leagueId && TOP_LEAGUE_IDS.has(a.leagueId) ? 1 : 0;
+        const bTop = b.leagueId && TOP_LEAGUE_IDS.has(b.leagueId) ? 1 : 0;
+        if (aTop !== bTop) return bTop - aTop;
+        return b.edgePercent - a.edgePercent;
+      }
+      return a.startTime.localeCompare(b.startTime);
+    });
+
+  const top5ByEv = [...matches].sort((a, b) => b.edgePercent - a.edgePercent).slice(0, 5);
+
+  const currentMatch =
+    matches.find((m) => m.id === selectedId) || sortedMatches[0] || matches[0] || null;
 
   // Draw Card 1 & Card 2 whenever currentMatch or captionMode changes
   useEffect(() => {
@@ -399,63 +424,161 @@ export function AdminSocialStudioTab() {
         </div>
       )}
 
+      {/* Top 5 Highest +EV Quick-Select Bar */}
+      <div className="p-3.5 rounded-xl bg-[#0b1322] border border-[#1e2e4a] space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[11px] font-bold text-[#43f08a] uppercase">
+            🔥 ТОП 5 МАЧА С НАЙ-ВИСОК +EV ЗА ДЕНЯ (ИЗБОР С 1 КЛИК):
+          </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[10px] text-[#94a3b8]">Подреди списъка:</span>
+            <button
+              type="button"
+              onClick={() => {
+                setSortMode('highest_ev');
+                if (top5ByEv[0]) setSelectedId(top5ByEv[0].id);
+              }}
+              className={`px-2.5 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                sortMode === 'highest_ev'
+                  ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
+                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+              }`}
+            >
+              🔥 Най-Висок +EV %
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMode('top_leagues')}
+              className={`px-2.5 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                sortMode === 'top_leagues'
+                  ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
+                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+              }`}
+            >
+              🏆 Топ Дербита
+            </button>
+            <button
+              type="button"
+              onClick={() => setSortMode('kickoff')}
+              className={`px-2.5 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
+                sortMode === 'kickoff'
+                  ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
+                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+              }`}
+            >
+              ⏰ По Час
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+          {top5ByEv.map((m, idx) => {
+            const isSel = currentMatch.id === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => setSelectedId(m.id)}
+                className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                  isSel
+                    ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_15px_rgba(67,240,138,0.2)]'
+                    : 'bg-[#070b14] border-[#1d2b42] hover:border-[#43f08a]/50'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-bold text-[#94a3b8]">#{idx + 1} ТОП +EV</span>
+                  <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] font-black text-[11px]">
+                    +{m.edgePercent.toFixed(1)}% EV
+                  </span>
+                </div>
+                <div className="font-bold text-white text-[11px] truncate mt-1">
+                  {m.homeTeam} vs {m.awayTeam}
+                </div>
+                <div className="text-[10px] text-[#94a3b8] truncate mt-0.5">
+                  {m.marketLabelBg} @{m.marketLine.toFixed(2)} • {m.startTime}
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Match Selector & Mode Controls */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-3 p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42]">
-        <div>
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42]">
+        <div className="md:col-span-5">
           <label className="block text-[11px] text-[#94a3b8] uppercase font-bold mb-1.5">
-            1. Избери Мач от Днешната Програма ({matches.length} мача):
+            1. Всички Мачове ({sortedMatches.length} мача — подредени по{' '}
+            {sortMode === 'highest_ev'
+              ? 'Най-Висок +EV %'
+              : sortMode === 'top_leagues'
+              ? 'Топ Първенства'
+              : 'Начален Час'}
+            ):
           </label>
           <select
-            value={selectedId}
+            value={currentMatch.id}
             onChange={(e) => setSelectedId(e.target.value)}
             className="w-full px-3 py-2.5 rounded-lg bg-[#080d17] border border-[#273854] text-white font-bold text-xs focus:outline-none focus:border-[#43f08a]"
           >
-            {matches.map((m) => (
+            {sortedMatches.map((m) => (
               <option key={m.id} value={m.id}>
-                [{m.league} • {m.startTime}] {m.homeTeam} vs {m.awayTeam} — +{m.edgePercent.toFixed(1)}%
-                ({m.marketLabelBg})
+                🔥 +{m.edgePercent.toFixed(1)}% EV | {m.homeTeam} vs {m.awayTeam} ({m.marketLabelBg}{' '}
+                @{m.marketLine.toFixed(2)}) • [{m.league} {m.startTime}]
               </option>
             ))}
           </select>
         </div>
 
-        <div>
+        <div className="md:col-span-3">
           <label className="block text-[11px] text-[#94a3b8] uppercase font-bold mb-1.5">
-            2. Избери Режим на Текста и Защита от Блокиране:
+            Търси Отбор / Лига:
           </label>
-          <div className="grid grid-cols-3 gap-2">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Напр. Real, Arsenal, Cup..."
+            className="w-full px-3 py-2.5 rounded-lg bg-[#080d17] border border-[#273854] text-white text-xs focus:outline-none focus:border-[#43f08a]"
+          />
+        </div>
+
+        <div className="md:col-span-4">
+          <label className="block text-[11px] text-[#94a3b8] uppercase font-bold mb-1.5">
+            2. Избери Режим на Текста и Защита:
+          </label>
+          <div className="grid grid-cols-3 gap-1.5">
             <button
               type="button"
               onClick={() => setCaptionMode('bg')}
-              className={`px-2.5 py-2 rounded-lg font-bold text-[11px] border cursor-pointer ${
+              className={`px-2 py-2 rounded-lg font-bold text-[10px] border cursor-pointer ${
                 captionMode === 'bg'
                   ? 'bg-[#092618] text-[#43f08a] border-[#43f08a]'
                   : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
               }`}
             >
-              🇧🇬 Български (X / FB / IG)
+              🇧🇬 БГ (X/FB/IG)
             </button>
             <button
               type="button"
               onClick={() => setCaptionMode('tiktok_safe')}
-              className={`px-2.5 py-2 rounded-lg font-bold text-[11px] border cursor-pointer ${
+              className={`px-2 py-2 rounded-lg font-bold text-[10px] border cursor-pointer ${
                 captionMode === 'tiktok_safe'
                   ? 'bg-[#092618] text-[#43f08a] border-[#43f08a]'
                   : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
               }`}
             >
-              🛡️ TikTok-Безопасен (БГ)
+              🛡️ TikTok-Safe
             </button>
             <button
               type="button"
               onClick={() => setCaptionMode('en')}
-              className={`px-2.5 py-2 rounded-lg font-bold text-[11px] border cursor-pointer ${
+              className={`px-2 py-2 rounded-lg font-bold text-[10px] border cursor-pointer ${
                 captionMode === 'en'
                   ? 'bg-[#092618] text-[#43f08a] border-[#43f08a]'
                   : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
               }`}
             >
-              🌍 Международен (EN)
+              🌍 EN (World)
             </button>
           </div>
         </div>
