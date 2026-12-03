@@ -7108,10 +7108,39 @@ async function startServer() {
   // Helper to fetch current normalized matches from memory/SQLite cache or warm it up
   async function getNormalizedMatchesForAutopilot(): Promise<any[]> {
     const feedKey = 'football:normalized_live_feed_v16';
+    const nowMs = Date.now();
+    const hasUpcomingMatch = (list: any[]) =>
+      Array.isArray(list) &&
+      list.some((m) => {
+        if (m?.status !== 'SCHEDULED') return false;
+        if (m?.kickoffIso) {
+          const k = new Date(m.kickoffIso).getTime();
+          return !Number.isNaN(k) && k > nowMs;
+        }
+        return true;
+      });
+
     const mem = memoryApiCache.get(feedKey);
-    if (mem && Array.isArray(mem.data) && mem.data.length > 0) {
+    if (
+      mem &&
+      nowMs - mem.updatedAt < 10 * 60 * 1000 &&
+      Array.isArray(mem.data) &&
+      hasUpcomingMatch(mem.data)
+    ) {
       return mem.data;
     }
+
+    // Warm up / refresh via local loopback so today's fixtures are freshly loaded from API-Football
+    try {
+      const localRes = await fetch(`http://127.0.0.1:${PORT}/api/football/live-feed`);
+      const localData = (await localRes.json()) as { matches?: any[] };
+      if (Array.isArray(localData?.matches) && localData.matches.length > 0) {
+        return localData.matches;
+      }
+    } catch {
+      // fallback to sqlite cache below if loopback fails
+    }
+
     const row = db
       .prepare('SELECT payload FROM api_cache WHERE cache_key = ?')
       .get(feedKey) as { payload: string } | undefined;
@@ -7119,18 +7148,6 @@ async function startServer() {
       try {
         const parsed = JSON.parse(row.payload);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      } catch {
-        // ignore
-      }
-    }
-    // If cache is cold and API key is present, warm up via local loopback
-    if (process.env.FOOTBALL_API_KEY) {
-      try {
-        const localRes = await fetch(`http://127.0.0.1:${PORT}/api/football/live-feed`);
-        const localData = (await localRes.json()) as { matches?: any[] };
-        if (Array.isArray(localData?.matches) && localData.matches.length > 0) {
-          return localData.matches;
-        }
       } catch {
         // ignore
       }
@@ -7678,15 +7695,16 @@ async function startServer() {
       );
 
       const recapText = recapLines.join('\n');
-      db.prepare(
-        'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
-      ).run(`tg_morning_recap_${sofiaDate}`, 'sent', now.toISOString());
-
       const delivery = await sendTelegramChannelHtml(
         recapText,
         'DAILY_09AM_RECAP',
         `24h Daily Signal Recap (${sofiaDate})`
       );
+      if (delivery.ok) {
+        db.prepare(
+          'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
+        ).run(`tg_en_morning_recap_${sofiaDate}`, 'sent', now.toISOString());
+      }
       return { executed: true, action: 'EVENING_RECAP', messageText: recapText, delivery };
     };
 
@@ -7759,15 +7777,16 @@ async function startServer() {
       );
 
       const msgText = lines.join('\n');
-      db.prepare(
-        'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
-      ).run(`tg_morning_digest_${sofiaDate}`, 'sent', now.toISOString());
-
       const delivery = await sendTelegramChannelHtml(
         msgText,
         'MORNING_TOP3_DIGEST',
         `Top 3 +EV Digest (${sofiaDate})`
       );
+      if (delivery.ok) {
+        db.prepare(
+          'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
+        ).run(`tg_en_morning_digest_${sofiaDate}`, 'sent', now.toISOString());
+      }
       return { executed: true, action: 'MORNING_DIGEST', messageText: msgText, delivery };
     };
 
@@ -7836,12 +7855,6 @@ async function startServer() {
         );
       }
 
-      if (slotKeyToMark) {
-        db.prepare(
-          'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
-        ).run(slotKeyToMark, 'sent', now.toISOString());
-      }
-
       const ledger = getTelegramLedgerSummary();
       const msgText = [
         `🚨 <b>ODDSPIRA QUANT // AUTOMATED +EV SIGNAL</b>`,
@@ -7864,6 +7877,11 @@ async function startServer() {
         'AUTOPILOT_HIGH_EDGE_SIGNAL',
         fixtureTitle
       );
+      if (slotKeyToMark && delivery.ok) {
+        db.prepare(
+          'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
+        ).run(slotKeyToMark, 'sent', now.toISOString());
+      }
       return { executed: true, action: 'HIGH_EDGE_SINGLE', messageText: msgText, delivery };
     };
 
@@ -7887,8 +7905,8 @@ async function startServer() {
     //    - Send 1 single +EV signal for an UNSTARTED match (or SKIP if none)
     // =========================================================================
     if (sofiaHour >= 9) {
-      const recapKey = `tg_morning_recap_${sofiaDate}`;
-      const digestKey = `tg_morning_digest_${sofiaDate}`;
+      const recapKey = `tg_en_morning_recap_${sofiaDate}`;
+      const digestKey = `tg_en_morning_digest_${sofiaDate}`;
       const recapSent = db
         .prepare('SELECT setting_value FROM app_settings WHERE setting_key = ?')
         .get(recapKey);
@@ -7925,12 +7943,18 @@ async function startServer() {
     return { executed: false, action: 'NO_SCHEDULED_POST_DUE' };
   }
 
-  // Run Telegram Autopilot check every 3 minutes so 09:00 AM and every 2-hour slot trigger right on time
+  // Trigger an immediate Telegram Autopilot check 8 seconds after server boot, and then every 60 seconds
+  setTimeout(() => {
+    runTelegramAutopilotCycle().catch((err) =>
+      console.error('Initial Telegram Autopilot boot check error:', err)
+    );
+  }, 8000);
+
   setInterval(() => {
     runTelegramAutopilotCycle().catch((err) =>
       console.error('Telegram Autopilot error:', err)
     );
-  }, 3 * 60 * 1000);
+  }, 60 * 1000);
 
   // Run Heavy Autonomous Quant Pipeline every 15 minutes
   setInterval(() => {
