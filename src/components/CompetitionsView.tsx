@@ -1600,6 +1600,19 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
     }
   };
 
+  // Pre-hydrate verified match details for displayed standings rows if not yet present
+  useEffect(() => {
+    for (const row of displayedStandings) {
+      if (!row.formDetails || row.formDetails.length === 0) {
+        const key = `${activeLeague.apiLeagueId}:${row.teamId || row.club.toLowerCase()}`;
+        if (!teamFormCache[key]) {
+          void ensureTeamFormDetails(row);
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeLeague.apiLeagueId, displayedStandings.length]);
+
   // Load deep match events & statistics whenever selectedPastMatchModal changes
   useEffect(() => {
     const rawId = selectedPastMatchModal?.match?.id?.replace(/^api-/, '');
@@ -1698,8 +1711,9 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
     align: 'right' | 'center' = 'right'
   ) => {
     const details = getResolvedFormDetails(row);
-    // Align details from the right (most recent match = last badge)
-    const offset = row.form.length - details.length;
+    const effectiveForm: ('W' | 'D' | 'L')[] =
+      details.length > 0 ? details.map((d) => d.result) : row.form;
+    const offset = effectiveForm.length - details.length;
 
     return (
       <div
@@ -1708,10 +1722,11 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
         } gap-1`}
         onClick={(e) => e.stopPropagation()}
       >
-        {row.form.map((f, i) => {
+        {effectiveForm.map((f, i) => {
           const detailIdx = i - offset;
           const matchDetail =
             detailIdx >= 0 && detailIdx < details.length ? details[detailIdx] : undefined;
+          const badgeChar: 'W' | 'D' | 'L' = matchDetail ? matchDetail.result : f;
 
           return (
             <button
@@ -1722,9 +1737,9 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                 const currentTop = rect.top;
                 const currentLeft = rect.left + rect.width / 2;
                 setHoveredFormBadge({
-                  row: { ...row, formDetails: details },
+                  row: { ...row, form: effectiveForm, formDetails: details },
                   badgeIdx: i,
-                  resultChar: f,
+                  resultChar: badgeChar,
                   matchDetail,
                   rect: {
                     top: currentTop,
@@ -1734,7 +1749,8 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                 if (details.length === 0) {
                   ensureTeamFormDetails(row).then((loaded) => {
                     if (loaded.length > 0) {
-                      const newOffset = row.form.length - loaded.length;
+                      const loadedForm = loaded.map((d) => d.result);
+                      const newOffset = loadedForm.length - loaded.length;
                       const newIdx = i - newOffset;
                       const resolvedMatch =
                         newIdx >= 0 && newIdx < loaded.length ? loaded[newIdx] : undefined;
@@ -1742,7 +1758,8 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                         prev && prev.row.club === row.club && prev.badgeIdx === i
                           ? {
                               ...prev,
-                              row: { ...row, formDetails: loaded },
+                              row: { ...row, form: loadedForm, formDetails: loaded },
+                              resultChar: resolvedMatch ? resolvedMatch.result : prev.resultChar,
                               matchDetail: resolvedMatch,
                             }
                           : prev
@@ -1754,17 +1771,17 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
               onMouseLeave={() => setHoveredFormBadge(null)}
               onClick={(e) => {
                 e.stopPropagation();
-                handleFormBadgeClick(row, i, f, matchDetail);
+                handleFormBadgeClick(row, i, badgeChar, matchDetail);
               }}
               className={`w-4 h-4 rounded text-[9px] font-black flex items-center justify-center transition-transform hover:scale-125 hover:ring-2 hover:ring-white/80 cursor-pointer ${
-                f === 'W'
+                badgeChar === 'W'
                   ? 'bg-[#10b981] text-[#04130b]'
-                  : f === 'D'
+                  : badgeChar === 'D'
                   ? 'bg-[#334155] text-white'
                   : 'bg-[#ef4444] text-white'
               }`}
             >
-              {f}
+              {badgeChar}
             </button>
           );
         })}
@@ -2644,10 +2661,19 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                   </thead>
                   <tbody className="divide-y divide-[#141f2e] font-mono text-[11px]">
                     {[...activeLeague.standings]
-                      .map((r) => ({
-                        ...r,
-                        formPts: r.form.reduce((acc, f) => acc + (f === 'W' ? 3 : f === 'D' ? 1 : 0), 0),
-                      }))
+                      .map((r) => {
+                        const rDetails = getResolvedFormDetails(r);
+                        const rForm =
+                          rDetails.length > 0 ? rDetails.map((d) => d.result) : r.form;
+                        return {
+                          ...r,
+                          form: rForm,
+                          formPts: rForm.reduce(
+                            (acc, f) => acc + (f === 'W' ? 3 : f === 'D' ? 1 : 0),
+                            0
+                          ),
+                        };
+                      })
                       .sort((a, b) => b.formPts - a.formPts || b.pts - a.pts)
                       .slice(0, showFullTable ? 25 : 8)
                       .map((row, idx) => (
@@ -3177,21 +3203,27 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                 {hoveredFormBadge.row.club}
               </span>
             </div>
-            <span
-              className={`px-2 py-0.5 rounded text-[10px] font-mono font-black ${
-                hoveredFormBadge.resultChar === 'W'
-                  ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
-                  : hoveredFormBadge.resultChar === 'D'
-                  ? 'bg-slate-700/60 text-slate-200 border border-slate-500/40'
-                  : 'bg-red-500/20 text-red-300 border border-red-500/40'
-              }`}
-            >
-              {hoveredFormBadge.resultChar === 'W'
-                ? 'W (+3)'
-                : hoveredFormBadge.resultChar === 'D'
-                ? 'D (+1)'
-                : 'L (0)'}
-            </span>
+            {(() => {
+              const activeChar =
+                hoveredFormBadge.matchDetail?.result || hoveredFormBadge.resultChar;
+              return (
+                <span
+                  className={`px-2 py-0.5 rounded text-[10px] font-mono font-black ${
+                    activeChar === 'W'
+                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
+                      : activeChar === 'D'
+                      ? 'bg-slate-700/60 text-slate-200 border border-slate-500/40'
+                      : 'bg-red-500/20 text-red-300 border border-red-500/40'
+                  }`}
+                >
+                  {activeChar === 'W'
+                    ? 'W (+3)'
+                    : activeChar === 'D'
+                    ? 'D (+1)'
+                    : 'L (0)'}
+                </span>
+              );
+            })()}
           </div>
 
           {/* Hovered Specific Match Detail */}
@@ -3705,11 +3737,14 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                   {(() => {
                     const row = selectedPastMatchModal.teamRow;
                     const resolvedList = getResolvedFormDetails(row);
-                    const offset = row.form.length - resolvedList.length;
-                    return row.form.map((f, idx) => {
+                    const effectiveForm: ('W' | 'D' | 'L')[] =
+                      resolvedList.length > 0 ? resolvedList.map((d) => d.result) : row.form;
+                    const offset = effectiveForm.length - resolvedList.length;
+                    return effectiveForm.map((f, idx) => {
                       const dIdx = idx - offset;
                       const md =
                         dIdx >= 0 && dIdx < resolvedList.length ? resolvedList[dIdx] : undefined;
+                      const badgeChar: 'W' | 'D' | 'L' = md ? md.result : f;
                       const isActive =
                         selectedPastMatchModal.badgeIdx === idx ||
                         (md && md.id === selectedPastMatchModal.match.id);
@@ -3717,21 +3752,21 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                         <button
                           key={idx}
                           type="button"
-                          onClick={() => handleFormBadgeClick(row, idx, f, md)}
-                          title={md ? `${md.homeTeam} ${md.homeGoals}:${md.awayGoals} ${md.awayTeam}` : f}
+                          onClick={() => handleFormBadgeClick(row, idx, badgeChar, md)}
+                          title={md ? `${md.homeTeam} ${md.homeGoals}:${md.awayGoals} ${md.awayTeam}` : badgeChar}
                           className={`px-2 py-1 rounded-lg text-[10px] font-mono font-black flex items-center gap-1 transition-all cursor-pointer ${
                             isActive
                               ? 'ring-2 ring-[#43f08a] scale-105'
                               : 'opacity-75 hover:opacity-100'
                           } ${
-                            f === 'W'
+                            badgeChar === 'W'
                               ? 'bg-[#10b981] text-[#04130b]'
-                              : f === 'D'
+                              : badgeChar === 'D'
                               ? 'bg-[#334155] text-white'
                               : 'bg-[#ef4444] text-white'
                           }`}
                         >
-                          <span>{f}</span>
+                          <span>{badgeChar}</span>
                           {md && (
                             <span className="text-[9px] font-bold opacity-90">
                               ({md.homeGoals}:{md.awayGoals})

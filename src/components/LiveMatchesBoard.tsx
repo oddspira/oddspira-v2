@@ -23,26 +23,7 @@ interface SlipItem {
   evPercent: number;
 }
 
-const TEAM_FORMS: Record<string, ('W' | 'D' | 'L')[]> = {
-  'Bayer Leverkusen': ['W', 'W', 'D', 'W', 'L'],
-  'AS Roma': ['W', 'L', 'D', 'W', 'D'],
-  'Man City': ['W', 'W', 'W', 'D', 'W'],
-  'Young Boys': ['L', 'D', 'L', 'W', 'L'],
-  'Real Madrid': ['W', 'W', 'W', 'W', 'W'],
-  Villarreal: ['W', 'D', 'L', 'W', 'D'],
-  Liverpool: ['W', 'W', 'D', 'W', 'W'],
-  Tottenham: ['D', 'L', 'W', 'L', 'D'],
-  'AC Milan': ['W', 'D', 'L', 'W', 'W'],
-  Atalanta: ['W', 'W', 'D', 'L', 'W'],
-  Arsenal: ['W', 'W', 'W', 'D', 'W'],
-  Chelsea: ['D', 'W', 'L', 'W', 'D'],
-  Barcelona: ['W', 'W', 'L', 'W', 'W'],
-  Juventus: ['W', 'D', 'D', 'W', 'W'],
-  'Bayern Munich': ['W', 'W', 'W', 'W', 'D'],
-  Dortmund: ['W', 'L', 'W', 'D', 'W'],
-  'Sporting CP': ['W', 'W', 'W', 'W', 'W'],
-  'Sturm Graz': ['L', 'W', 'D', 'L', 'W'],
-};
+const TEAM_FORMS: Record<string, ('W' | 'D' | 'L')[]> = {};
 
 const EXTRA_MARKETS_COUNT: Record<string, number> = {
   'match-mancity-youngboys': 128,

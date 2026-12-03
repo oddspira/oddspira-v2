@@ -337,8 +337,9 @@ export function Header({
   const t = navDict[language] || navDict.en;
 
   return (
-    <header className="sticky top-0 z-40 w-full bg-[#070b11] border-b border-[#18202c] select-none">
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[68px] sm:h-[74px] flex items-center justify-between gap-2 xl:gap-4">
+    <>
+      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#070b11]/95 backdrop-blur-md border-b border-[#18202c] select-none shadow-lg">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[68px] sm:h-[74px] flex items-center justify-between gap-2 xl:gap-4">
         {/* Oddspira Brand Logo with translated tagline (Directly returns to home page) */}
         <button
           onClick={handleGoHome}
@@ -680,6 +681,8 @@ export function Header({
           {t.learn}
         </button>
       </div>
-    </header>
+      </header>
+      <div className="h-[105px] sm:h-[111px] lg:h-[74px] w-full shrink-0" aria-hidden="true" />
+    </>
   );
 }

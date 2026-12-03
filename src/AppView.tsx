@@ -775,7 +775,7 @@ export default function AppView() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden flex flex-col bg-[#070b11] text-[#f7f8fb] selection:bg-[#43f08a] selection:text-[#070b11] font-sans antialiased">
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[#070b11] text-[#f7f8fb] selection:bg-[#43f08a] selection:text-[#070b11] font-sans antialiased">
       {/* Top Bar with user-specified menu order and aesthetics */}
       <Header
         activeTab={activeTab}

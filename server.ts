@@ -3439,7 +3439,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `football:match_intel_v12:${rawId}`;
+    const cacheKey = `football:match_intel_v13:${rawId}`;
     const ttlMs = 45 * 1000; // 45-second cache for live match telemetry
 
     const getCachedHelper = async (subKey: string, subTtlMs: number, url: string) => {
@@ -3684,6 +3684,21 @@ async function startServer() {
 
       const homeFormMatches = mapTeamFormFixtures(homeLastJson, homeTeamId, homeTeamName);
       const awayFormMatches = mapTeamFormFixtures(awayLastJson, awayTeamId, awayTeamName);
+
+      // Synchronize standings form for home and away teams with their verified finished matches (oldest -> newest)
+      for (const stRow of standings) {
+        const isHomeRow =
+          (homeTeamId && stRow.teamId === homeTeamId) ||
+          stRow.club.toLowerCase() === homeTeamName.toLowerCase();
+        const isAwayRow =
+          (awayTeamId && stRow.teamId === awayTeamId) ||
+          stRow.club.toLowerCase() === awayTeamName.toLowerCase();
+        if (isHomeRow && homeFormMatches.length > 0) {
+          stRow.form = [...homeFormMatches].reverse().map((m) => m.res);
+        } else if (isAwayRow && awayFormMatches.length > 0) {
+          stRow.form = [...awayFormMatches].reverse().map((m) => m.res);
+        }
+      }
 
       // Parse real Head-to-Head (H2H)
       const h2hRaw: Array<Record<string, any>> = Array.isArray(h2hJson?.response)
@@ -4329,7 +4344,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `football:league_intel_v7:${leagueId}:${requestedSeasonParam}`;
+    const cacheKey = `football:league_intel_v8:${leagueId}:${requestedSeasonParam}`;
     const ttlMs = 30 * 60 * 1000; // 30 minutes SQLite cache for fresh standings & fixtures
 
     try {
@@ -4426,7 +4441,7 @@ async function startServer() {
             { headers: { 'x-apisports-key': apiKey } }
           ),
           fetch(
-            `https://v3.football.api-sports.io/fixtures?league=${leagueId}&season=${activeSeason}&last=55`,
+            `https://v3.football.api-sports.io/fixtures?league=${leagueId}&season=${activeSeason}&last=90`,
             { headers: { 'x-apisports-key': apiKey } }
           ),
         ]);
@@ -4435,6 +4450,15 @@ async function startServer() {
 
         if (Array.isArray(lastJson?.response) && lastJson.response.length > 0) {
           rawRecentResults = lastJson.response;
+        } else {
+          const ftRes = await fetch(
+            `https://v3.football.api-sports.io/fixtures?league=${leagueId}&season=${activeSeason}&status=FT`,
+            { headers: { 'x-apisports-key': apiKey } }
+          );
+          const ftJson = (await ftRes.json()) as { response?: Array<Record<string, any>> };
+          if (Array.isArray(ftJson?.response) && ftJson.response.length > 0) {
+            rawRecentResults = ftJson.response;
+          }
         }
 
         if (Array.isArray(nextJson?.response) && nextJson.response.length > 0) {
@@ -4533,6 +4557,11 @@ async function startServer() {
             };
           });
 
+        const syncedForm: ('W' | 'D' | 'L')[] =
+          teamFinished.length > 0
+            ? teamFinished.map((m) => m.result)
+            : formArr;
+
         return {
           rank: Number(row?.rank || 1),
           teamId: teamIdNum,
@@ -4546,7 +4575,7 @@ async function startServer() {
           ga: Number(row?.all?.goals?.against || 0),
           gd: gdNum > 0 ? `+${gdNum}` : String(gdNum),
           pts: Number(row?.points || 0),
-          form: formArr,
+          form: syncedForm,
           formDetails: teamFinished,
         };
       });
@@ -4805,7 +4834,7 @@ async function startServer() {
         return;
       }
 
-      const mainCacheKey = `football:team_intel_v3:${resolvedTeamId}:${hintLeagueId || 'auto'}`;
+      const mainCacheKey = `football:team_intel_v4:${resolvedTeamId}:${hintLeagueId || 'auto'}`;
       const mainTtlMs = 15 * 60 * 1000; // 15 minutes cache for team profile & live standings
       const cachedMain = db
         .prepare('SELECT payload, updated_at FROM api_cache WHERE cache_key = ?')
@@ -5200,10 +5229,24 @@ async function startServer() {
           const gdNum = Number(row?.goalsDiff || 0);
           const formStr = String(row?.form || '').slice(-5);
           const rowTeamId = Number(row?.team?.id || 0);
+          const rowClubName = String(row?.team?.name || 'Club');
+          const isTargetTeam =
+            (resolvedTeamId && rowTeamId === resolvedTeamId) ||
+            rowClubName.toLowerCase() === teamName.toLowerCase();
+          const rawFormArr = formStr
+            .split('')
+            .filter((c) => c === 'W' || c === 'D' || c === 'L') as ('W' | 'D' | 'L')[];
+          const syncedTeamForm: ('W' | 'D' | 'L')[] =
+            isTargetTeam && recentMatches.length > 0
+              ? [...recentMatches.slice(0, 5)]
+                  .reverse()
+                  .map((m) => (m.result === 'W' || m.result === 'D' || m.result === 'L' ? m.result : 'D'))
+              : rawFormArr;
+
           const mappedRow = {
             rank: Number(row?.rank || 1),
             teamId: rowTeamId || undefined,
-            club: String(row?.team?.name || 'Club'),
+            club: rowClubName,
             clubLogo: proxyMediaUrl(row?.team?.logo, 'teams', rowTeamId),
             description: row?.description ? String(row.description) : null,
             p: Number(row?.all?.played || 0),
@@ -5214,7 +5257,7 @@ async function startServer() {
             ga: Number(row?.all?.goals?.against || 0),
             gd: gdNum > 0 ? `+${gdNum}` : String(gdNum),
             pts: Number(row?.points || 0),
-            form: formStr.split('').filter((c) => c === 'W' || c === 'D' || c === 'L'),
+            form: syncedTeamForm,
             home: {
               p: Number(row?.home?.played || 0),
               w: Number(row?.home?.win || 0),

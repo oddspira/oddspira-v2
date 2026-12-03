@@ -1251,9 +1251,9 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
     setSelectedFixture(fx);
   };
 
-  // Interactive W/D/L Form Pills (hover shows match tooltip, click opens match modal)
+  // Interactive W/D/L Form Pills (chronological oldest -> newest left-to-right, matching standings tables)
   const renderFormPills = (matchesList: TeamFixtureItem[]) => {
-    const last5 = matchesList.slice(0, 5);
+    const last5 = [...matchesList.slice(0, 5)].reverse();
     if (last5.length === 0) return null;
     return (
       <div className="flex items-center gap-1.5 flex-wrap">
@@ -1459,78 +1459,85 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
                   {!compact && (
                     <td className="py-2.5 pl-2 pr-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
-                        {(row.form || []).map((f, fIdx) => {
-                          // For the currently viewed team, map directly to its recentMatches (oldest to newest of last 5)
+                        {(() => {
                           const last5Chrono = isCurrentTeam
                             ? [...recentMatches.slice(0, 5)].reverse()
                             : [];
-                          const offset = (row.form || []).length - last5Chrono.length;
-                          const matchedFx =
-                            isCurrentTeam && fIdx - offset >= 0
-                              ? last5Chrono[fIdx - offset]
-                              : undefined;
+                          const effectiveRowForm: ('W' | 'D' | 'L')[] =
+                            isCurrentTeam && last5Chrono.length > 0
+                              ? last5Chrono.map((m) => m.result || 'D')
+                              : row.form || [];
+                          const offset = effectiveRowForm.length - last5Chrono.length;
 
-                          return (
-                            <button
-                              key={fIdx}
-                              type="button"
-                              title={
-                                matchedFx
-                                  ? `${matchedFx.date}: ${matchedFx.homeTeam} ${matchedFx.homeScore}-${matchedFx.awayScore} ${matchedFx.awayTeam}`
-                                  : `${row.club} (${f})`
-                              }
-                              onClick={async (e) => {
-                                e.stopPropagation();
-                                if (matchedFx) {
-                                  handleFixtureClick(matchedFx);
-                                  return;
+                          return effectiveRowForm.map((f, fIdx) => {
+                            const matchedFx =
+                              isCurrentTeam && fIdx - offset >= 0
+                                ? last5Chrono[fIdx - offset]
+                                : undefined;
+                            const badgeChar: 'W' | 'D' | 'L' = matchedFx?.result || f;
+
+                            return (
+                              <button
+                                key={fIdx}
+                                type="button"
+                                title={
+                                  matchedFx
+                                    ? `${matchedFx.date}: ${matchedFx.homeTeam} ${matchedFx.homeScore}-${matchedFx.awayScore} ${matchedFx.awayTeam} (${badgeChar})`
+                                    : `${row.club} (${badgeChar})`
                                 }
-                                try {
-                                  const qs = new URLSearchParams();
-                                  if (row.teamId) qs.set('teamId', String(row.teamId));
-                                  qs.set('teamName', row.club);
-                                  if (intel?.league?.id) qs.set('leagueId', String(intel.league.id));
-                                  const res = await fetch(`/api/football/team-intel?${qs.toString()}`);
-                                  if (res.ok) {
-                                    const data = await res.json();
-                                    if (Array.isArray(data?.recentMatches) && data.recentMatches.length > 0) {
-                                      const chrono: TeamFixtureItem[] = [...data.recentMatches.slice(0, 5)].reverse();
-                                      const off = (row.form || []).length - chrono.length;
-                                      const pick =
-                                        (fIdx - off >= 0 && fIdx - off < chrono.length
-                                          ? chrono[fIdx - off]
-                                          : undefined) ||
-                                        chrono.find((m) => m.result === f) ||
-                                        chrono[chrono.length - 1];
-                                      if (pick) {
-                                        setSelectedFixture(pick);
-                                        return;
+                                onClick={async (e) => {
+                                  e.stopPropagation();
+                                  if (matchedFx) {
+                                    handleFixtureClick(matchedFx);
+                                    return;
+                                  }
+                                  try {
+                                    const qs = new URLSearchParams();
+                                    if (row.teamId) qs.set('teamId', String(row.teamId));
+                                    qs.set('teamName', row.club);
+                                    if (intel?.league?.id) qs.set('leagueId', String(intel.league.id));
+                                    const res = await fetch(`/api/football/team-intel?${qs.toString()}`);
+                                    if (res.ok) {
+                                      const data = await res.json();
+                                      if (Array.isArray(data?.recentMatches) && data.recentMatches.length > 0) {
+                                        const chrono: TeamFixtureItem[] = [...data.recentMatches.slice(0, 5)].reverse();
+                                        const off = effectiveRowForm.length - chrono.length;
+                                        const pick =
+                                          (fIdx - off >= 0 && fIdx - off < chrono.length
+                                            ? chrono[fIdx - off]
+                                            : undefined) ||
+                                          chrono.find((m) => m.result === badgeChar) ||
+                                          chrono[chrono.length - 1];
+                                        if (pick) {
+                                          setSelectedFixture(pick);
+                                          return;
+                                        }
                                       }
                                     }
+                                  } catch {
+                                    // fallback to opening team profile
                                   }
-                                } catch {
-                                  // fallback to opening team profile
-                                }
-                                openTeamProfile({
-                                  teamId: row.teamId,
-                                  teamName: row.club,
-                                  teamLogo: row.clubLogo,
-                                  leagueId: intel?.league?.id || undefined,
-                                  leagueName: intel?.league?.name,
-                                });
-                              }}
-                              className={`w-4 h-4 rounded-full text-[9px] font-mono font-black flex items-center justify-center transition-transform hover:scale-125 hover:ring-2 hover:ring-white/80 cursor-pointer ${
-                                f === 'W'
-                                  ? 'bg-[#10b981] text-[#04130b]'
-                                  : f === 'D'
-                                  ? 'bg-[#475569] text-white'
-                                  : 'bg-[#ef4444] text-white'
-                              }`}
-                            >
-                              {f}
-                            </button>
-                          );
-                        })}
+                                  openTeamProfile({
+                                    teamId: row.teamId,
+                                    teamName: row.club,
+                                    teamLogo: row.clubLogo,
+                                    leagueId: intel?.league?.id || undefined,
+                                    leagueName: intel?.league?.name,
+                                  });
+                                }}
+                                className={`w-4 h-4 rounded-full text-[9px] font-mono font-black flex items-center justify-center transition-transform hover:scale-125 hover:ring-2 hover:ring-white/80 cursor-pointer ${
+                                  badgeChar === 'W'
+                                    ? 'bg-[#10b981] text-[#04130b]'
+                                    : badgeChar === 'D'
+                                    ? 'bg-[#475569] text-white'
+                                    : 'bg-[#ef4444] text-white'
+                                }`}
+                              >
+                                {badgeChar}
+                              </button>
+                            );
+                          });
+                        })()}
                       </div>
                     </td>
                   )}

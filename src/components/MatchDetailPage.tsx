@@ -3483,22 +3483,61 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
                     {row.pts}
                   </td>
                   {!compact && (
-                    <td className="py-2 pl-2 pr-2">
+                    <td className="py-2 pl-2 pr-2" onClick={(e) => e.stopPropagation()}>
                       <div className="flex items-center justify-end gap-1">
-                        {(row.form || []).map((f, idx) => (
-                          <span
-                            key={idx}
-                            className={`w-4 h-4 rounded-full text-[9px] font-mono font-black flex items-center justify-center ${
-                              f === 'W'
-                                ? 'bg-[#10b981] text-[#04130b]'
-                                : f === 'D'
-                                ? 'bg-[#475569] text-white'
-                                : 'bg-[#ef4444] text-white'
-                            }`}
-                          >
-                            {f}
-                          </span>
-                        ))}
+                        {(() => {
+                          const isHomeRow =
+                            row.club.toLowerCase() === match.homeTeam.toLowerCase();
+                          const isAwayRow =
+                            row.club.toLowerCase() === match.awayTeam.toLowerCase();
+                          const teamMatchesChrono = isHomeRow
+                            ? [...(meta.homeFormMatches || []).slice(0, 5)].reverse()
+                            : isAwayRow
+                            ? [...(meta.awayFormMatches || []).slice(0, 5)].reverse()
+                            : [];
+                          const effectiveRowForm: ('W' | 'D' | 'L')[] =
+                            teamMatchesChrono.length > 0
+                              ? teamMatchesChrono.map((m) => m.res)
+                              : row.form || [];
+
+                          return effectiveRowForm.map((f, idx) => {
+                            const fm = teamMatchesChrono[idx];
+                            const badgeChar: 'W' | 'D' | 'L' = fm ? fm.res : f;
+                            return (
+                              <button
+                                key={idx}
+                                type="button"
+                                title={
+                                  fm
+                                    ? `${fm.date ? `${fm.date}: ` : ''}${fm.homeTeam} ${fm.score} ${fm.awayTeam} (${badgeChar})`
+                                    : `${row.club} (${badgeChar})`
+                                }
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  if (fm) {
+                                    setSelectedPastMatch(fm);
+                                  } else {
+                                    openTeamProfile({
+                                      teamId: row.teamId,
+                                      teamName: row.club,
+                                      teamLogo: row.clubLogo,
+                                      leagueName: liveIntel?.league || match.league,
+                                    });
+                                  }
+                                }}
+                                className={`w-4 h-4 rounded-full text-[9px] font-mono font-black flex items-center justify-center transition-transform hover:scale-125 cursor-pointer ${
+                                  badgeChar === 'W'
+                                    ? 'bg-[#10b981] text-[#04130b]'
+                                    : badgeChar === 'D'
+                                    ? 'bg-[#475569] text-white'
+                                    : 'bg-[#ef4444] text-white'
+                                }`}
+                              >
+                                {badgeChar}
+                              </button>
+                            );
+                          });
+                        })()}
                       </div>
                     </td>
                   )}
