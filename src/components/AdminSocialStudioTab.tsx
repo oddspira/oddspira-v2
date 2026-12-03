@@ -1130,7 +1130,17 @@ export function AdminSocialStudioTab() {
       const t = elapsed / 1000;
       setRecordProgress(Math.min(99, Math.round((elapsed / durationMs) * 100)));
 
-      if (contentMode === 'daily_recap') {
+      if (card1CanvasRef.current && card2CanvasRef.current) {
+        drawVerticalDualCardsVideoFramePro(
+          ctx,
+          card1CanvasRef.current,
+          card2CanvasRef.current,
+          contentMode,
+          t,
+          theme,
+          rData.dateLabel
+        );
+      } else if (contentMode === 'daily_recap') {
         drawVerticalRecapFramePro(ctx, rData, t, theme);
       } else if (contentMode === 'top3_daily') {
         const focusMatch = top3ByEv[Math.min(2, Math.floor(t / 4))] || currentMatch;
@@ -4021,4 +4031,205 @@ function drawTop3Card2Pro(
   );
   ctx.restore();
 }
+
+function drawVerticalDualCardsVideoFramePro(
+  ctx: CanvasRenderingContext2D,
+  card1Canvas: HTMLCanvasElement,
+  card2Canvas: HTMLCanvasElement,
+  contentMode: StudioContentMode,
+  t: number,
+  theme: ThemePalette,
+  dateLabel: string
+) {
+  const w = 1080;
+  const h = 1920;
+
+  // 1. Cyber Arena Background + Animated Grid
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, theme.bgStart);
+  bg.addColorStop(0.5, theme.bgMid);
+  bg.addColorStop(1, theme.bgEnd);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
+  ctx.lineWidth = 1;
+  const off = (t * 40) % 60;
+  for (let x = 0; x < w; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = off; y < h; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  const focusCard1 = t < 6;
+  const pulse = 0.65 + 0.35 * Math.sin(t * 4.5);
+
+  // 2. Top Compact Header Bar (Y: 22..112)
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 17, 29, 0.94)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(28, 22, 1024, 90, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  drawOddspiraRadarEmblem(ctx, 76, 67, 26, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 38px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODD', 114, 80);
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('SPIRA', 198, 80);
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 22px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  const modeHeadline =
+    contentMode === 'daily_recap'
+      ? `📊 24H DAILY RECAP & EQUITY LEDGER (${dateLabel})`
+      : contentMode === 'top3_daily'
+      ? `🔥 TOP 3 +EV SIGNALS OF THE DAY (${dateLabel})`
+      : '⚽ BIVARIATE POISSON xG & MONTE CARLO RADAR';
+  ctx.fillText(modeHeadline, 585, 62);
+
+  ctx.font = `800 14px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText(
+    focusCard1
+      ? '⚡ PART 1/2: QUANT MODEL SUMMARY & KEY METRICS'
+      : '📈 PART 2/2: VERIFIED EQUITY LEDGER & POISSON MATRIX',
+    585,
+    88
+  );
+
+  // Live Badge on right
+  ctx.fillStyle = 'rgba(0, 255, 135, 0.16)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(910, 44, 122, 44, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = theme.primary;
+  ctx.beginPath();
+  ctx.arc(932, 66, 6 * pulse, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.font = `900 15px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('LIVE 9:16', 948, 72);
+  ctx.restore();
+
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  // 3. TOP CARD: NEW HD CARD 1 (1200x900 -> 1024x768 at X: 28, Y: 126)
+  const c1X = 28;
+  const c1Y = 126;
+  const c1W = 1024;
+  const c1H = 768;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(c1X, c1Y, c1W, c1H, 24);
+  ctx.clip();
+  ctx.drawImage(card1Canvas, c1X, c1Y, c1W, c1H);
+
+  // Subtle moving laser scan line on Card 1 during first 6 seconds
+  if (focusCard1) {
+    const scanY = c1Y + ((t / 6) * c1H);
+    const scanGrad = ctx.createLinearGradient(0, scanY - 35, 0, scanY + 35);
+    scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
+    scanGrad.addColorStop(0.5, `${theme.primary}44`);
+    scanGrad.addColorStop(1, 'rgba(0, 255, 135, 0)');
+    ctx.fillStyle = scanGrad;
+    ctx.fillRect(c1X, scanY - 35, c1W, 70);
+  }
+  ctx.restore();
+
+  // Glowing border around Card 1
+  ctx.save();
+  ctx.strokeStyle = focusCard1 ? theme.primary : 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = focusCard1 ? 4 : 2;
+  ctx.beginPath();
+  ctx.roundRect(c1X, c1Y, c1W, c1H, 24);
+  ctx.stroke();
+  ctx.restore();
+
+  // 4. BOTTOM CARD: NEW HD CARD 2 (900x900 -> 1024x862 at X: 28, Y: 910)
+  const c2X = 28;
+  const c2Y = 910;
+  const c2W = 1024;
+  const c2H = 862;
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.roundRect(c2X, c2Y, c2W, c2H, 24);
+  ctx.clip();
+  ctx.drawImage(card2Canvas, c2X, c2Y, c2W, c2H);
+
+  // Subtle moving laser scan line on Card 2 during seconds 6..12
+  if (!focusCard1) {
+    const scanY = c2Y + (((t - 6) / 6) * c2H);
+    const scanGrad = ctx.createLinearGradient(0, scanY - 35, 0, scanY + 35);
+    scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
+    scanGrad.addColorStop(0.5, `${theme.primary}44`);
+    scanGrad.addColorStop(1, 'rgba(0, 255, 135, 0)');
+    ctx.fillStyle = scanGrad;
+    ctx.fillRect(c2X, scanY - 35, c2W, 70);
+  }
+  ctx.restore();
+
+  // Glowing border around Card 2
+  ctx.save();
+  ctx.strokeStyle = !focusCard1 ? theme.primary : 'rgba(255, 255, 255, 0.22)';
+  ctx.lineWidth = !focusCard1 ? 4 : 2;
+  ctx.beginPath();
+  ctx.roundRect(c2X, c2Y, c2W, c2H, 24);
+  ctx.stroke();
+  ctx.restore();
+
+  // 5. Bottom Footer Banner + Progress Bar (Y: 1788..1878, safely inside 1920)
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 22, 32, 0.96)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(28, 1788, 1024, 88, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 24px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    '🌐 oddspira.com   •   ✈️ t.me/oddspira   •   🔥 Follow @oddspira',
+    540,
+    1832
+  );
+
+  // Animated 12s progress bar inside footer
+  const progW = Math.min(960, Math.max(20, (t / 12) * 960));
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.beginPath();
+  ctx.roundRect(60, 1850, 960, 10, 5);
+  ctx.fill();
+
+  ctx.fillStyle = theme.primary;
+  ctx.beginPath();
+  ctx.roundRect(60, 1850, progW, 10, 5);
+  ctx.fill();
+  ctx.restore();
+}
+
 
