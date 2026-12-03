@@ -203,6 +203,58 @@ export function AdminSocialStudioTab() {
   const [isSendingX, setIsSendingX] = useState<boolean>(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
   const [recentTelegramSignals, setRecentTelegramSignals] = useState<SettledSignalItem[]>([]);
+  const [postedMatchKeys, setPostedMatchKeys] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('oddspira_social_posted_matches_v1');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  });
+
+  const getMatchPostKey = (homeTeam: string, awayTeam: string) =>
+    `${String(homeTeam || '').trim().toLowerCase()}__${String(awayTeam || '').trim().toLowerCase()}`;
+
+  const isMatchPosted = (homeTeam: string, awayTeam: string) =>
+    postedMatchKeys.includes(getMatchPostKey(homeTeam, awayTeam));
+
+  const markMatchAsPosted = (homeTeam: string, awayTeam: string) => {
+    const key = getMatchPostKey(homeTeam, awayTeam);
+    if (!key || key === '__') return;
+    setPostedMatchKeys((prev) => {
+      if (prev.includes(key)) return prev;
+      const next = [key, ...prev].slice(0, 150);
+      try {
+        localStorage.setItem('oddspira_social_posted_matches_v1', JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+      return next;
+    });
+  };
+
+  const unmarkMatchAsPosted = (homeTeam: string, awayTeam: string) => {
+    const key = getMatchPostKey(homeTeam, awayTeam);
+    setPostedMatchKeys((prev) => {
+      const next = prev.filter((k) => k !== key);
+      try {
+        localStorage.setItem('oddspira_social_posted_matches_v1', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const clearAllPostedMatches = () => {
+    setPostedMatchKeys([]);
+    try {
+      localStorage.removeItem('oddspira_social_posted_matches_v1');
+    } catch {
+      // ignore
+    }
+  };
 
   const card1CanvasRef = useRef<HTMLCanvasElement | null>(null);
   const card2CanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -691,6 +743,9 @@ export function AdminSocialStudioTab() {
       : matchCaptionEn;
 
   const handleDownloadCards = () => {
+    if (contentMode === 'match_signal') {
+      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
+    }
     const prefix =
       contentMode === 'daily_recap'
         ? `oddspira-24h-recap-${rData.dateLabel}-${themeId}`
@@ -710,12 +765,15 @@ export function AdminSocialStudioTab() {
         a2.click();
       }
     }, 350);
-    setCopyToast('✓ Свалени са и двете HD графики (Карта 1 + Карта 2) за X / Facebook / Instagram!');
-    setTimeout(() => setCopyToast(null), 4000);
+    setCopyToast('✓ Мачът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и са свалени и двете HD графики (Карта 1 + Карта 2)!');
+    setTimeout(() => setCopyToast(null), 4500);
   };
 
   const handlePublishCardToTelegram = async () => {
     if (!card1CanvasRef.current || isSendingTelegram) return;
+    if (contentMode === 'match_signal') {
+      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
+    }
     setIsSendingTelegram(true);
     setCopyToast('✈️ Изпращане на HD Картите + Текста към Telegram (@oddspira)...');
     try {
@@ -768,6 +826,9 @@ export function AdminSocialStudioTab() {
 
   const handlePublishCardToX = async () => {
     if (!card1CanvasRef.current || isSendingX) return;
+    if (contentMode === 'match_signal') {
+      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
+    }
     setIsSendingX(true);
     const xTweetText = contentMode === 'daily_recap' ? recapTweetX : matchTweetX;
 
@@ -824,7 +885,7 @@ export function AdminSocialStudioTab() {
         a.rel = 'noopener noreferrer';
         a.click();
         setCopyToast(
-          '✅ HD Картата е копирана в клипборда ти! В отворения прозорец на X само натисни Ctrl + V (за да се залепи снимката) и Post!'
+          '✅ Мачът е отбелязан като ВЕЧЕ ПУСНАТ, а HD Картата е копирана в клипборда ти! В прозореца на X само натисни Ctrl + V и Post!'
         );
       }
       setTimeout(() => setCopyToast(null), 9000);
@@ -840,6 +901,9 @@ export function AdminSocialStudioTab() {
 
   const handleDownloadTikTokSafeVideo = async () => {
     if (isRecordingVideo) return;
+    if (contentMode === 'match_signal') {
+      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
+    }
     setIsRecordingVideo(true);
     setRecordProgress(5);
 
@@ -1059,14 +1123,27 @@ export function AdminSocialStudioTab() {
       {contentMode === 'match_signal' && (
         <>
           {recentTelegramSignals.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-[#071824] border border-cyan-500/40 space-y-2">
+            <div className="p-3.5 rounded-xl bg-[#071824] border border-cyan-500/40 space-y-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-black text-cyan-300 uppercase">
-                  ✈️ ПУСНАТИ ОТ TELEGRAM БОТА (@oddspira) — КЛИКНИ ЗА ЗАРЕЖДАНЕ НА КАРТИТЕ &amp; ПОСТ В X / FACEBOOK:
-                </span>
-                <span className="text-[10px] text-[#94a3b8]">
-                  Дори да не си бил на компютъра, тук се пазят всички пуснати в Telegram сигнали
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-black text-cyan-300 uppercase">
+                    ✈️ ПУСНАТИ ОТ TELEGRAM БОТА (@oddspira) — КЛИКНИ ЗА ЗАРЕЖДАНЕ, КОПИРАНЕ &amp; ОТБЕЛЯЗВАНЕ КАТО ПУСНАТ:
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-[10px] text-[#94a3b8]">
+                    Когато натиснеш мач, той веднага става <strong className="text-[#43f08a]">✅ ВЕЧЕ ПУСНАТ</strong>
+                  </span>
+                  {postedMatchKeys.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={clearAllPostedMatches}
+                      className="px-2 py-0.5 rounded bg-[#132236] hover:bg-[#1c324f] text-[10px] font-bold text-cyan-300 border border-cyan-500/30 cursor-pointer"
+                    >
+                      ↺ Нулирай всички пуснати ({postedMatchKeys.length})
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 {recentTelegramSignals.slice(0, 8).map((sig) => {
@@ -1076,83 +1153,130 @@ export function AdminSocialStudioTab() {
                   const isSelected =
                     currentMatch.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
                     currentMatch.awayTeam.toLowerCase() === aTeam.toLowerCase();
+                  const alreadyPosted = isMatchPosted(hTeam, aTeam);
 
                   return (
-                    <button
+                    <div
                       key={sig.id}
-                      type="button"
-                      onClick={() => {
-                        setContentMode('match_signal');
-                        const existing = matches.find(
-                          (m) =>
-                            m.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
-                            m.awayTeam.toLowerCase() === aTeam.toLowerCase()
-                        );
-                        if (existing) {
-                          setSelectedId(existing.id);
-                        } else {
-                          const synthId = `tg-sig-${sig.id}`;
-                          const fairLine = Number(
-                            (sig.bookmakerOdds / (1 + sig.evPercent / 100)).toFixed(2)
-                          );
-                          const modelProb = Math.min(
-                            82,
-                            Math.max(25, Math.round(100 / Math.max(1.15, fairLine)))
-                          );
-                          const synthOpt: SocialMatchOption = {
-                            id: synthId,
-                            homeTeam: hTeam,
-                            awayTeam: aTeam,
-                            league: sig.competition || 'Football League',
-                            startTime: '19:00',
-                            xgHome: 1.58,
-                            xgAway: 1.18,
-                            homeProbPercent: 46,
-                            drawProbPercent: 27,
-                            awayProbPercent: 27,
-                            marketKey: 'over25',
-                            marketLabelBg:
-                              sig.selectionLabel === 'Over 2.5 Goals'
-                                ? 'Над 2.5 Гола'
-                                : sig.selectionLabel,
-                            marketLabelEn: sig.selectionLabel || 'Over 2.5 Goals',
-                            marketLabelSafe: `${sig.selectionLabel} (xG Проекция)`,
-                            marketLine: sig.bookmakerOdds,
-                            fairLine,
-                            modelProbPercent: modelProb,
-                            edgePercent: sig.evPercent,
-                            kellyPercent: Number(
-                              Math.min(3.5, Math.max(0.6, sig.evPercent * 0.22)).toFixed(1)
-                            ),
-                            last10Goals: [3, 2, 4, 3, 3, 1, 3, 4, 2, 3],
-                            topScores: buildPoissonMatrix4x4(1.58, 1.18),
-                          };
-                          setMatches((prev) => [
-                            synthOpt,
-                            ...prev.filter((x) => x.id !== synthId),
-                          ]);
-                          setSelectedId(synthId);
-                        }
-                        setCopyToast(
-                          `✓ Зареден е сигналът от Telegram: ${sig.fixture} (+${sig.evPercent.toFixed(1)}% EV) — натисни бутона за X или Свали Картите!`
-                        );
-                        setTimeout(() => setCopyToast(null), 5000);
-                      }}
-                      className={`px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                      className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
                         isSelected
                           ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
+                          : alreadyPosted
+                          ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
                           : 'bg-[#08101c] border-[#1c2f4a] text-neutral-200 hover:border-cyan-400/60'
                       }`}
                     >
-                      <div className="text-[11px] font-black text-white">
-                        ⚽ {sig.fixture}
-                      </div>
-                      <div className="text-[10px] text-cyan-300 font-bold">
-                        {sig.selectionLabel} @{sig.bookmakerOdds.toFixed(2)} • 🔥 +
-                        {sig.evPercent.toFixed(1)}% EV{' '}
-                        {sig.status !== 'PENDING' ? `[${sig.status}]` : '[ACTIVE]'}
-                      </div>
-                    </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setContentMode('match_signal');
+                          const existing = matches.find(
+                            (m) =>
+                              m.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
+                              m.awayTeam.toLowerCase() === aTeam.toLowerCase()
+                          );
+                          let targetOpt: SocialMatchOption;
+                          if (existing) {
+                            targetOpt = existing;
+                            setSelectedId(existing.id);
+                          } else {
+                            const synthId = `tg-sig-${sig.id}`;
+                            const fairLine = Number(
+                              (sig.bookmakerOdds / (1 + sig.evPercent / 100)).toFixed(2)
+                            );
+                            const modelProb = Math.min(
+                              82,
+                              Math.max(25, Math.round(100 / Math.max(1.15, fairLine)))
+                            );
+                            targetOpt = {
+                              id: synthId,
+                              homeTeam: hTeam,
+                              awayTeam: aTeam,
+                              league: sig.competition || 'Football League',
+                              startTime: '19:00',
+                              xgHome: 1.58,
+                              xgAway: 1.18,
+                              homeProbPercent: 46,
+                              drawProbPercent: 27,
+                              awayProbPercent: 27,
+                              marketKey: 'over25',
+                              marketLabelBg:
+                                sig.selectionLabel === 'Over 2.5 Goals'
+                                  ? 'Над 2.5 Гола'
+                                  : sig.selectionLabel,
+                              marketLabelEn: sig.selectionLabel || 'Over 2.5 Goals',
+                              marketLabelSafe: `${sig.selectionLabel} (xG Проекция)`,
+                              marketLine: sig.bookmakerOdds,
+                              fairLine,
+                              modelProbPercent: modelProb,
+                              edgePercent: sig.evPercent,
+                              kellyPercent: Number(
+                                Math.min(3.5, Math.max(0.6, sig.evPercent * 0.22)).toFixed(1)
+                              ),
+                              last10Goals: [3, 2, 4, 3, 3, 1, 3, 4, 2, 3],
+                              topScores: buildPoissonMatrix4x4(1.58, 1.18),
+                            };
+                            setMatches((prev) => [
+                              targetOpt,
+                              ...prev.filter((x) => x.id !== synthId),
+                            ]);
+                            setSelectedId(synthId);
+                          }
+
+                          // Маркираме веднага мача като ВЕЧЕ ПУСНАТ и копираме текста му в клипборда!
+                          markMatchAsPosted(hTeam, aTeam);
+                          const quickTweet = [
+                            `🎯 ODDSPIRA QUANT SIGNAL (+${targetOpt.edgePercent.toFixed(1)}% EV)`,
+                            `⚽ ${targetOpt.homeTeam} vs ${targetOpt.awayTeam}`,
+                            `🏆 ${targetOpt.league}`,
+                            `📈 Pick: ${targetOpt.marketLabelEn} @ ${targetOpt.marketLine.toFixed(2)} (Fair ${targetOpt.fairLine.toFixed(2)} | ${targetOpt.modelProbPercent}% Prob)`,
+                            `📊 xG: ${targetOpt.xgHome.toFixed(2)} - ${targetOpt.xgAway.toFixed(2)}`,
+                            `🌐 https://oddspira.com | ✈️ t.me/oddspira`,
+                          ].join('\n');
+                          navigator.clipboard?.writeText(quickTweet).catch(() => {});
+
+                          setCopyToast(
+                            `✅ ${sig.fixture} вече е маркиран като ПУСНАТ и текстът му е копиран! Сега можеш с 1 клик да натиснеш бутона за X или Свали Картите!`
+                          );
+                          setTimeout(() => setCopyToast(null), 5500);
+                        }}
+                        className="text-left cursor-pointer"
+                      >
+                        <div className="flex items-center gap-1.5 mb-0.5">
+                          {alreadyPosted ? (
+                            <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
+                              ✅ ВЕЧЕ ПУСНАТ
+                            </span>
+                          ) : (
+                            <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
+                              🔴 ОЩЕ НЕ Е ПУСНАТ
+                            </span>
+                          )}
+                          <span className="text-[11px] font-black text-white">
+                            ⚽ {sig.fixture}
+                          </span>
+                        </div>
+                        <div className="text-[10px] text-cyan-300 font-bold">
+                          {sig.selectionLabel} @{sig.bookmakerOdds.toFixed(2)} • 🔥 +
+                          {sig.evPercent.toFixed(1)}% EV{' '}
+                          {sig.status !== 'PENDING' ? `[${sig.status}]` : '[ACTIVE]'}
+                        </div>
+                      </button>
+
+                      {alreadyPosted && (
+                        <button
+                          type="button"
+                          title="Върни обратно като НЕПУСНАТ"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            unmarkMatchAsPosted(hTeam, aTeam);
+                          }}
+                          className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+                        >
+                          ↺
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -1162,7 +1286,7 @@ export function AdminSocialStudioTab() {
           <div className="p-3.5 rounded-xl bg-[#0b1322] border border-[#1e2e4a] space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-[#43f08a] uppercase">
-                🔥 ТОП 5 НЕЗАПОЧНАЛИ МАЧА С НАЙ-ВИСОК +EV (ИЗБОР С 1 КЛИК):
+                🔥 ТОП 5 НЕЗАПОЧНАЛИ МАЧА С НАЙ-ВИСОК +EV (КЛИКНИ ЗА КОПИРАНЕ &amp; ОТБЕЛЯЗВАНЕ КАТО ПУСНАТ):
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="text-[10px] text-[#94a3b8]">Подреди списъка:</span>
@@ -1208,24 +1332,63 @@ export function AdminSocialStudioTab() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
               {top5ByEv.map((m, idx) => {
                 const isSel = currentMatch.id === m.id;
+                const alreadyPosted = isMatchPosted(m.homeTeam, m.awayTeam);
                 return (
-                  <button
+                  <div
                     key={m.id}
-                    type="button"
-                    onClick={() => setSelectedId(m.id)}
+                    onClick={() => {
+                      setSelectedId(m.id);
+                      markMatchAsPosted(m.homeTeam, m.awayTeam);
+                      const quickTweet = [
+                        `🎯 ODDSPIRA QUANT SIGNAL (+${m.edgePercent.toFixed(1)}% EV)`,
+                        `⚽ ${m.homeTeam} vs ${m.awayTeam}`,
+                        `🏆 ${m.league} • ⏰ ${m.startTime}`,
+                        `📈 Pick: ${m.marketLabelEn} @ ${m.marketLine.toFixed(2)} (Fair ${m.fairLine.toFixed(2)} | ${m.modelProbPercent}% Prob)`,
+                        `📊 xG: ${m.xgHome.toFixed(2)} - ${m.xgAway.toFixed(2)}`,
+                        `🌐 https://oddspira.com | ✈️ t.me/oddspira`,
+                      ].join('\n');
+                      navigator.clipboard?.writeText(quickTweet).catch(() => {});
+                      setCopyToast(
+                        `✅ ${m.homeTeam} vs ${m.awayTeam} вече е маркиран като ВЕЧЕ ПУСНАТ и текстът му е копиран!`
+                      );
+                      setTimeout(() => setCopyToast(null), 5000);
+                    }}
                     className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                       isSel
                         ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_15px_rgba(67,240,138,0.2)]'
+                        : alreadyPosted
+                        ? 'bg-[#06150f] border-[#43f08a]/40 opacity-75'
                         : 'bg-[#070b14] border-[#1d2b42] hover:border-[#43f08a]/50'
                     }`}
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-[#94a3b8]">
-                        #{idx + 1} ТОП +EV
-                      </span>
-                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] font-black text-[11px]">
-                        +{m.edgePercent.toFixed(1)}% EV
-                      </span>
+                    <div className="flex items-center justify-between gap-1">
+                      {alreadyPosted ? (
+                        <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 font-black text-[9px] uppercase">
+                          ✅ ВЕЧЕ ПУСНАТ
+                        </span>
+                      ) : (
+                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-[9px] uppercase">
+                          🔴 ЗА ПУСКАНЕ #{idx + 1}
+                        </span>
+                      )}
+                      <div className="flex items-center gap-1">
+                        <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] font-black text-[11px]">
+                          +{m.edgePercent.toFixed(1)}% EV
+                        </span>
+                        {alreadyPosted && (
+                          <button
+                            type="button"
+                            title="Върни като НЕПУСНАТ"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              unmarkMatchAsPosted(m.homeTeam, m.awayTeam);
+                            }}
+                            className="px-1 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+                          >
+                            ↺
+                          </button>
+                        )}
+                      </div>
                     </div>
                     <div className="font-bold text-white text-[11px] truncate mt-1">
                       {m.homeTeam} vs {m.awayTeam}
@@ -1233,7 +1396,7 @@ export function AdminSocialStudioTab() {
                     <div className="text-[10px] text-[#94a3b8] truncate mt-0.5">
                       {m.marketLabelEn} @{m.marketLine.toFixed(2)} • {m.startTime}
                     </div>
-                  </button>
+                  </div>
                 );
               })}
             </div>
@@ -1246,15 +1409,26 @@ export function AdminSocialStudioTab() {
               </label>
               <select
                 value={currentMatch.id}
-                onChange={(e) => setSelectedId(e.target.value)}
+                onChange={(e) => {
+                  const nextId = e.target.value;
+                  setSelectedId(nextId);
+                  const found = sortedMatches.find((x) => x.id === nextId);
+                  if (found) {
+                    markMatchAsPosted(found.homeTeam, found.awayTeam);
+                  }
+                }}
                 className="w-full px-3 py-2.5 rounded-lg bg-[#080d17] border border-[#273854] text-white font-bold text-xs focus:outline-none focus:border-[#43f08a]"
               >
-                {sortedMatches.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    🔥 +{m.edgePercent.toFixed(1)}% EV | {m.homeTeam} vs {m.awayTeam} (
-                    {m.marketLabelEn} @{m.marketLine.toFixed(2)}) • [{m.league} {m.startTime}]
-                  </option>
-                ))}
+                {sortedMatches.map((m) => {
+                  const posted = isMatchPosted(m.homeTeam, m.awayTeam);
+                  return (
+                    <option key={m.id} value={m.id}>
+                      {posted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 НЕ Е ПУСНАТ'} | 🔥 +{m.edgePercent.toFixed(1)}% EV |{' '}
+                      {m.homeTeam} vs {m.awayTeam} ({m.marketLabelEn} @{m.marketLine.toFixed(2)}) • [
+                      {m.league} {m.startTime}]
+                    </option>
+                  );
+                })}
               </select>
             </div>
 
@@ -1371,13 +1545,16 @@ export function AdminSocialStudioTab() {
           <button
             type="button"
             onClick={() => {
+              if (contentMode === 'match_signal') {
+                markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
+              }
               navigator.clipboard.writeText(activeCaption);
-              setCopyToast('✓ Текстът за публикацията е копиран в клипборда!');
-              setTimeout(() => setCopyToast(null), 3500);
+              setCopyToast('✓ Мачът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и текстът за публикацията е копиран в клипборда!');
+              setTimeout(() => setCopyToast(null), 4000);
             }}
             className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-white border border-[#2c3e5e] font-bold text-xs cursor-pointer"
           >
-            📋 4. Копирай Текста
+            📋 5. Копирай Текста
           </button>
         </div>
       </div>
