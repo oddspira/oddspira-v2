@@ -202,6 +202,7 @@ export function AdminSocialStudioTab() {
   const [isSendingTelegram, setIsSendingTelegram] = useState<boolean>(false);
   const [isSendingX, setIsSendingX] = useState<boolean>(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
+  const [recentTelegramSignals, setRecentTelegramSignals] = useState<SettledSignalItem[]>([]);
 
   const card1CanvasRef = useRef<HTMLCanvasElement | null>(null);
   const card2CanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -226,6 +227,7 @@ export function AdminSocialStudioTab() {
             createdAt: String(s.createdAt || ''),
           })
         );
+        setRecentTelegramSignals(rawSignals.slice(0, 10));
 
         const settledAll = rawSignals.filter((s) => s.status === 'WON' || s.status === 'LOST');
         const nowMs = Date.now();
@@ -1056,6 +1058,107 @@ export function AdminSocialStudioTab() {
       {/* Match Selector Controls (Only shown when in Match Signal mode) */}
       {contentMode === 'match_signal' && (
         <>
+          {recentTelegramSignals.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-[#071824] border border-cyan-500/40 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[11px] font-black text-cyan-300 uppercase">
+                  ✈️ ПУСНАТИ ОТ TELEGRAM БОТА (@oddspira) — КЛИКНИ ЗА ЗАРЕЖДАНЕ НА КАРТИТЕ &amp; ПОСТ В X / FACEBOOK:
+                </span>
+                <span className="text-[10px] text-[#94a3b8]">
+                  Дори да не си бил на компютъра, тук се пазят всички пуснати в Telegram сигнали
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {recentTelegramSignals.slice(0, 8).map((sig) => {
+                  const parts = sig.fixture.split(' vs ');
+                  const hTeam = (parts[0] || sig.fixture).trim();
+                  const aTeam = (parts[1] || 'Opponent').trim();
+                  const isSelected =
+                    currentMatch.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
+                    currentMatch.awayTeam.toLowerCase() === aTeam.toLowerCase();
+
+                  return (
+                    <button
+                      key={sig.id}
+                      type="button"
+                      onClick={() => {
+                        setContentMode('match_signal');
+                        const existing = matches.find(
+                          (m) =>
+                            m.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
+                            m.awayTeam.toLowerCase() === aTeam.toLowerCase()
+                        );
+                        if (existing) {
+                          setSelectedId(existing.id);
+                        } else {
+                          const synthId = `tg-sig-${sig.id}`;
+                          const fairLine = Number(
+                            (sig.bookmakerOdds / (1 + sig.evPercent / 100)).toFixed(2)
+                          );
+                          const modelProb = Math.min(
+                            82,
+                            Math.max(25, Math.round(100 / Math.max(1.15, fairLine)))
+                          );
+                          const synthOpt: SocialMatchOption = {
+                            id: synthId,
+                            homeTeam: hTeam,
+                            awayTeam: aTeam,
+                            league: sig.competition || 'Football League',
+                            startTime: '19:00',
+                            xgHome: 1.58,
+                            xgAway: 1.18,
+                            homeProbPercent: 46,
+                            drawProbPercent: 27,
+                            awayProbPercent: 27,
+                            marketKey: 'over25',
+                            marketLabelBg:
+                              sig.selectionLabel === 'Over 2.5 Goals'
+                                ? 'Над 2.5 Гола'
+                                : sig.selectionLabel,
+                            marketLabelEn: sig.selectionLabel || 'Over 2.5 Goals',
+                            marketLabelSafe: `${sig.selectionLabel} (xG Проекция)`,
+                            marketLine: sig.bookmakerOdds,
+                            fairLine,
+                            modelProbPercent: modelProb,
+                            edgePercent: sig.evPercent,
+                            kellyPercent: Number(
+                              Math.min(3.5, Math.max(0.6, sig.evPercent * 0.22)).toFixed(1)
+                            ),
+                            last10Goals: [3, 2, 4, 3, 3, 1, 3, 4, 2, 3],
+                            topScores: buildPoissonMatrix4x4(1.58, 1.18),
+                          };
+                          setMatches((prev) => [
+                            synthOpt,
+                            ...prev.filter((x) => x.id !== synthId),
+                          ]);
+                          setSelectedId(synthId);
+                        }
+                        setCopyToast(
+                          `✓ Зареден е сигналът от Telegram: ${sig.fixture} (+${sig.evPercent.toFixed(1)}% EV) — натисни бутона за X или Свали Картите!`
+                        );
+                        setTimeout(() => setCopyToast(null), 5000);
+                      }}
+                      className={`px-3 py-2 rounded-lg border text-left transition-all cursor-pointer ${
+                        isSelected
+                          ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
+                          : 'bg-[#08101c] border-[#1c2f4a] text-neutral-200 hover:border-cyan-400/60'
+                      }`}
+                    >
+                      <div className="text-[11px] font-black text-white">
+                        ⚽ {sig.fixture}
+                      </div>
+                      <div className="text-[10px] text-cyan-300 font-bold">
+                        {sig.selectionLabel} @{sig.bookmakerOdds.toFixed(2)} • 🔥 +
+                        {sig.evPercent.toFixed(1)}% EV{' '}
+                        {sig.status !== 'PENDING' ? `[${sig.status}]` : '[ACTIVE]'}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="p-3.5 rounded-xl bg-[#0b1322] border border-[#1e2e4a] space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-[#43f08a] uppercase">
