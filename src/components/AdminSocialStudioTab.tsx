@@ -696,8 +696,12 @@ export function AdminSocialStudioTab() {
   const handlePublishCardToTelegram = async () => {
     if (!card1CanvasRef.current || isSendingTelegram) return;
     setIsSendingTelegram(true);
+    setCopyToast('✈️ Изпращане на HD Картите + Текста към Telegram (@oddspira)...');
     try {
-      const imageDataUrl = card1CanvasRef.current.toDataURL('image/png', 0.95);
+      const imageDataUrl = card1CanvasRef.current.toDataURL('image/jpeg', 0.88);
+      const image2DataUrl = card2CanvasRef.current
+        ? card2CanvasRef.current.toDataURL('image/jpeg', 0.88)
+        : undefined;
       const tgCaption = contentMode === 'daily_recap' ? recapCaptionEn : matchCaptionEn;
       const tgFixture =
         contentMode === 'daily_recap'
@@ -709,20 +713,33 @@ export function AdminSocialStudioTab() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           imageDataUrl,
+          image2DataUrl,
           caption: tgCaption,
           fixture: tgFixture,
         }),
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data: { ok?: boolean; liveSent?: boolean; description?: string; error?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = { description: `HTTP ${res.status}` };
+      }
+      if (data?.liveSent) {
+        setCopyToast(
+          '✅ УСПЕШНО ПУБЛИКУВАНО! Двете HD Карти + Текстът са изпратени директно в Telegram канала (@oddspira)!'
+        );
+      } else {
+        setCopyToast(
+          `⚠️ Telegram отговор: ${data?.description || data?.error || `HTTP ${res.status}`}`
+        );
+      }
+      setTimeout(() => setCopyToast(null), 7000);
+    } catch (err) {
       setCopyToast(
-        data?.liveSent
-          ? '✈️ Успешно публикувано! HD Картата + Текстът на английски са изпратени в Telegram канала (@oddspira)!'
-          : `ℹ️ Статус: ${data?.description || 'Готово'}`
+        `⚠️ Грешка при връзка със сървъра: ${err instanceof Error ? err.message : 'Network error'}`
       );
-      setTimeout(() => setCopyToast(null), 5000);
-    } catch {
-      setCopyToast('⚠️ Възникна грешка при изпращане към Telegram.');
-      setTimeout(() => setCopyToast(null), 4000);
+      setTimeout(() => setCopyToast(null), 6000);
     } finally {
       setIsSendingTelegram(false);
     }
@@ -1109,48 +1126,55 @@ export function AdminSocialStudioTab() {
       </div>
 
       {/* Action Buttons: Download Both PNG Cards, Send Directly to Telegram Channel, Download TikTok Video */}
-      <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42]">
-        <button
-          type="button"
-          onClick={handleDownloadCards}
-          className="px-4 py-3 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#05120c] font-black text-xs cursor-pointer shadow-lg"
-        >
-          📸 1. Свали Двете HD Графики (Карта 1 + Карта 2 за X / Facebook / Instagram)
-        </button>
+      <div className="p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42] space-y-3">
+        {copyToast && (
+          <div className="px-4 py-2.5 rounded-lg bg-[#072619] border border-[#43f08a] text-[#43f08a] text-xs font-bold shadow-lg">
+            {copyToast}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="button"
+            onClick={handleDownloadCards}
+            className="px-4 py-3 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#05120c] font-black text-xs cursor-pointer shadow-lg"
+          >
+            📸 1. Свали Двете HD Графики (Карта 1 + Карта 2 за X / Facebook / Instagram)
+          </button>
 
-        <button
-          type="button"
-          onClick={handlePublishCardToTelegram}
-          disabled={isSendingTelegram}
-          className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-[#041019] font-black text-xs cursor-pointer shadow-lg disabled:opacity-60"
-        >
-          {isSendingTelegram
-            ? '✈️ Изпращане към @oddspira...'
-            : '✈️ 2. Публикувай HD Картата + Текста Директно в Telegram (@oddspira)'}
-        </button>
+          <button
+            type="button"
+            onClick={handlePublishCardToTelegram}
+            disabled={isSendingTelegram}
+            className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-[#041019] font-black text-xs cursor-pointer shadow-lg disabled:opacity-60"
+          >
+            {isSendingTelegram
+              ? '✈️ Изпращане към @oddspira...'
+              : '✈️ 2. Публикувай Двете HD Карти + Текста Директно в Telegram (@oddspira)'}
+          </button>
 
-        <button
-          type="button"
-          onClick={handleDownloadTikTokSafeVideo}
-          disabled={isRecordingVideo}
-          className="px-4 py-3 rounded-xl bg-[#112838] hover:bg-[#17374d] text-[#43f08a] border border-[#43f08a]/50 font-black text-xs cursor-pointer disabled:opacity-60"
-        >
-          {isRecordingVideo
-            ? `🎬 Записване на TikTok Видео... (${recordProgress}%)`
-            : '🎬 3. Свали 12-сек 9:16 Видео (100% TikTok-Безопасно)'}
-        </button>
+          <button
+            type="button"
+            onClick={handleDownloadTikTokSafeVideo}
+            disabled={isRecordingVideo}
+            className="px-4 py-3 rounded-xl bg-[#112838] hover:bg-[#17374d] text-[#43f08a] border border-[#43f08a]/50 font-black text-xs cursor-pointer disabled:opacity-60"
+          >
+            {isRecordingVideo
+              ? `🎬 Записване на TikTok Видео... (${recordProgress}%)`
+              : '🎬 3. Свали 12-сек 9:16 Видео (100% TikTok-Безопасно)'}
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            navigator.clipboard.writeText(activeCaption);
-            setCopyToast('✓ Текстът за публикацията е копиран в клипборда!');
-            setTimeout(() => setCopyToast(null), 3500);
-          }}
-          className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-white border border-[#2c3e5e] font-bold text-xs cursor-pointer"
-        >
-          📋 4. Копирай Текста
-        </button>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard.writeText(activeCaption);
+              setCopyToast('✓ Текстът за публикацията е копиран в клипборда!');
+              setTimeout(() => setCopyToast(null), 3500);
+            }}
+            className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-white border border-[#2c3e5e] font-bold text-xs cursor-pointer"
+          >
+            📋 4. Копирай Текста
+          </button>
+        </div>
       </div>
 
       {/* Ready-to-copy Caption Box */}

@@ -1401,7 +1401,7 @@ function getAuthenticatedUser(req: Request): TokenPayload | null {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '15mb' }));
 
   // Production HTTP Security Headers
   app.use((_req, res, next) => {
@@ -7986,10 +7986,10 @@ async function startServer() {
     }
   });
 
-  // Admin Endpoint: Send HD Graphic Card (PNG DataURL) + Caption directly to Telegram Channel (@oddspira)
+  // Admin Endpoint: Send HD Graphic Cards (Card 1 + Card 2 as Album or Single Photo) + Caption directly to Telegram Channel (@oddspira)
   app.post('/api/admin/telegram-autopilot/send-studio-card', async (req: Request, res: Response) => {
     try {
-      const { imageDataUrl, caption, fixture } = req.body || {};
+      const { imageDataUrl, image2DataUrl, caption, fixture } = req.body || {};
       const botToken = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
       const chatId = String(
         process.env.TELEGRAM_CHAT_ID || process.env.TELEGRAM_VIP_CHAT_ID || '@oddspira'
@@ -8006,19 +8006,65 @@ async function startServer() {
         });
       }
 
-      const base64Part = imageDataUrl.replace(/^data:image\/\w+;base64,/, '');
-      const imgBuffer = Buffer.from(base64Part, 'base64');
-      const form = new FormData();
-      form.append('chat_id', chatId);
-      form.append('photo', new Blob([imgBuffer], { type: 'image/png' }), 'oddspira-quant-card.png');
-      if (caption) {
-        form.append('caption', String(caption).slice(0, 1020));
+      const isJpeg1 = imageDataUrl.startsWith('data:image/jpeg');
+      const base64Part1 = imageDataUrl.replace(/^data:image\/\w+;base64,/, '');
+      const imgBuffer1 = Buffer.from(base64Part1, 'base64');
+
+      let tgRes: globalThis.Response;
+
+      if (image2DataUrl && typeof image2DataUrl === 'string') {
+        const isJpeg2 = image2DataUrl.startsWith('data:image/jpeg');
+        const base64Part2 = image2DataUrl.replace(/^data:image\/\w+;base64,/, '');
+        const imgBuffer2 = Buffer.from(base64Part2, 'base64');
+
+        const form = new FormData();
+        form.append('chat_id', chatId);
+        form.append(
+          'media',
+          JSON.stringify([
+            {
+              type: 'photo',
+              media: 'attach://card1',
+              caption: caption ? String(caption).slice(0, 1020) : undefined,
+            },
+            {
+              type: 'photo',
+              media: 'attach://card2',
+            },
+          ])
+        );
+        form.append(
+          'card1',
+          new Blob([imgBuffer1], { type: isJpeg1 ? 'image/jpeg' : 'image/png' }),
+          isJpeg1 ? 'oddspira-card1.jpg' : 'oddspira-card1.png'
+        );
+        form.append(
+          'card2',
+          new Blob([imgBuffer2], { type: isJpeg2 ? 'image/jpeg' : 'image/png' }),
+          isJpeg2 ? 'oddspira-card2.jpg' : 'oddspira-card2.png'
+        );
+
+        tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendMediaGroup`, {
+          method: 'POST',
+          body: form,
+        });
+      } else {
+        const form = new FormData();
+        form.append('chat_id', chatId);
+        form.append(
+          'photo',
+          new Blob([imgBuffer1], { type: isJpeg1 ? 'image/jpeg' : 'image/png' }),
+          isJpeg1 ? 'oddspira-card1.jpg' : 'oddspira-card1.png'
+        );
+        if (caption) {
+          form.append('caption', String(caption).slice(0, 1020));
+        }
+        tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+          method: 'POST',
+          body: form,
+        });
       }
 
-      const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
-        method: 'POST',
-        body: form,
-      });
       const tgJson = (await tgRes.json()) as { ok?: boolean; description?: string };
       db.prepare(
         'INSERT INTO webhook_logs (channel, alert_type, fixture, delivery_status, created_at) VALUES (?, ?, ?, ?, ?)'
@@ -8033,7 +8079,9 @@ async function startServer() {
       res.json({
         ok: tgRes.ok,
         liveSent: tgRes.ok,
-        description: tgJson?.description || (tgRes.ok ? 'Изпратено успешно в Telegram!' : 'Грешка'),
+        description:
+          tgJson?.description ||
+          (tgRes.ok ? 'Двете HD карти и текстът са изпратени успешно в Telegram!' : 'Грешка'),
       });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err) });
