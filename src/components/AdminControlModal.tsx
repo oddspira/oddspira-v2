@@ -231,27 +231,23 @@ export function AdminControlModal({ isOpen, onClose }: AdminControlModalProps) {
           {[
             {
               id: 'social_studio',
-              label: '📸 Социално Студио (Auto-Post Графики & TikTok Видео)',
-            },
-            {
-              id: 'telegram_autopilot',
-              label: `✈️ Telegram Автопилот & Сигнали (${tgLedger?.stats?.wonCount ?? 0}W - ${tgLedger?.stats?.lostCount ?? 0}L)`,
+              label: `📸 Социално Студио (1.Телеграм ${tgLedger?.stats?.wonCount ?? 0}W-${tgLedger?.stats?.lostCount ?? 0}L • 2.𝕏 • 3.Фейсбук • 4.ТикТок • 5.Инстаграм • 6.Ютуб)`,
             },
             {
               id: 'monetization',
-              label: '💳 Монетизация, Планове & Банкови Плащания (Stripe)',
+              label: '💳 Монетизация & Stripe',
             },
             {
               id: 'brevo',
-              label: '✉️ Brevo Email Engine (300/ден & HTML Шаблони)',
+              label: '✉️ Brevo Email (300/ден)',
             },
             {
               id: 'api_ovh',
-              label: '🚀 API-Football (19€) & Качване на OVHcloud VPS',
+              label: '🚀 API-Football & OVHcloud VPS',
             },
             {
               id: 'users',
-              label: `👥 Потребители (${overview?.users?.length || 0}) & Абонати (${overview?.subscribers?.length || 0})`,
+              label: `👥 Потребители (${overview?.users?.length || 0})`,
             },
           ].map((tab) => (
             <button

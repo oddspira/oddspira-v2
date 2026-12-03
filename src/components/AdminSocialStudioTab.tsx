@@ -188,58 +188,120 @@ function generateDeterministicLast10(home: string, away: string, totalXg: number
 const TOP_LEAGUE_IDS = new Set([2, 3, 39, 140, 135, 78, 61, 848]);
 const MODERN_FONT = '"Segoe UI", "Inter", system-ui, -apple-system, sans-serif';
 
-export function AdminSocialStudioTab() {
-  const [contentMode, setContentMode] = useState<StudioContentMode>('match_signal');
+export type SocialPlatformTab =
+  | 'telegram'
+  | 'x_twitter'
+  | 'facebook'
+  | 'tiktok'
+  | 'instagram'
+  | 'youtube_shorts';
+
+interface TelegramFullRecord {
+  id: number;
+  pickCode: string;
+  fixtureId: string;
+  fixture: string;
+  competition: string;
+  kickoffTime: string;
+  market: string;
+  selectionKey: string;
+  selectionLabel: string;
+  bookmakerOdds: number;
+  fairOdds: number;
+  evPercent: number;
+  kellyPercent: number;
+  signalKind: string;
+  status: 'WON' | 'LOST' | 'PENDING';
+  unitsPnl: number;
+  finalScore: string;
+  sentDate: string;
+  createdAt: string;
+}
+
+interface TelegramFullLedger {
+  autopilotEnabled: boolean;
+  statsPublic: boolean;
+  telegramConfigured: boolean;
+  chatId: string;
+  stats: {
+    totalSignals: number;
+    settledSignals: number;
+    wonCount: number;
+    lostCount: number;
+    pendingCount: number;
+    winRatePercent: number;
+    netUnitsPnl: number;
+    roiPercent: number;
+    todaySentCount: number;
+  };
+  signals: TelegramFullRecord[];
+}
+
+interface DailyScheduleSlot {
+  slotId: string;
+  timeLabel: string;
+  title: string;
+  subtitle: string;
+  badgeText: string;
+  mode: StudioContentMode;
+  matchId?: string;
+}
+
+export function AdminSocialStudioTab({
+  initialPlatformTab = 'x_twitter',
+}: {
+  initialPlatformTab?: SocialPlatformTab;
+}) {
+  const [platformTab, setPlatformTab] = useState<SocialPlatformTab>(initialPlatformTab);
+  const [contentMode, setContentMode] = useState<StudioContentMode>('daily_recap');
   const [matches, setMatches] = useState<SocialMatchOption[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
   const [recapData, setRecapData] = useState<DailyRecapData | null>(null);
   const [themeId, setThemeId] = useState<StudioThemeId>('cyber_arena');
-  const [sortMode, setSortMode] = useState<'highest_ev' | 'top_leagues' | 'kickoff'>('highest_ev');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [captionMode, setCaptionMode] = useState<'bg' | 'tiktok_safe' | 'en'>('en');
+  const [captionLang, setCaptionLang] = useState<'en' | 'bg'>('en');
   const [isRecordingVideo, setIsRecordingVideo] = useState<boolean>(false);
   const [recordProgress, setRecordProgress] = useState<number>(0);
   const [isSendingTelegram, setIsSendingTelegram] = useState<boolean>(false);
   const [isSendingX, setIsSendingX] = useState<boolean>(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
-  const [recentTelegramSignals, setRecentTelegramSignals] = useState<SettledSignalItem[]>([]);
-  const [postedMatchKeys, setPostedMatchKeys] = useState<string[]>(() => {
+
+  // Telegram Tab 1 state
+  const [tgLedger, setTgLedger] = useState<TelegramFullLedger | null>(null);
+  const [signalStatusFilter, setSignalStatusFilter] = useState<'ALL' | 'PENDING' | 'WON' | 'LOST'>('ALL');
+  const [lastTriggeredPreview, setLastTriggeredPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPlatformTab(initialPlatformTab);
+  }, [initialPlatformTab]);
+
+  // Независима маркировка 🔴 ЗА ПУСКАНЕ / 🟢 ПУСНАТО за всяка социална мрежа и за всеки часови сигнал
+  const [postedByNetwork, setPostedByNetwork] = useState<Record<string, string[]>>(() => {
     try {
-      const raw = localStorage.getItem('oddspira_social_posted_matches_v1');
-      const parsed = raw ? JSON.parse(raw) : [];
-      return Array.isArray(parsed) ? parsed : [];
+      const raw = localStorage.getItem('oddspira_social_posted_by_network_v2');
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed : {};
     } catch {
-      return [];
+      return {};
     }
   });
 
-  const getMatchPostKey = (homeTeam: string, awayTeam: string) =>
-    `${String(homeTeam || '').trim().toLowerCase()}__${String(awayTeam || '').trim().toLowerCase()}`;
+  const todaySofiaDateKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
 
-  const isMatchPosted = (homeTeam: string, awayTeam: string) =>
-    postedMatchKeys.includes(getMatchPostKey(homeTeam, awayTeam));
+  const makeNetworkSlotKey = (slotId: string) => `${todaySofiaDateKey}__${slotId}`;
 
-  const markMatchAsPosted = (homeTeam: string, awayTeam: string) => {
-    const key = getMatchPostKey(homeTeam, awayTeam);
-    if (!key || key === '__') return;
-    setPostedMatchKeys((prev) => {
-      if (prev.includes(key)) return prev;
-      const next = [key, ...prev].slice(0, 150);
-      try {
-        localStorage.setItem('oddspira_social_posted_matches_v1', JSON.stringify(next));
-      } catch {
-        // ignore storage quota errors
-      }
-      return next;
-    });
+  const isSlotPostedForNetwork = (net: SocialPlatformTab, slotId: string): boolean => {
+    const list = postedByNetwork[net] || [];
+    return list.includes(makeNetworkSlotKey(slotId));
   };
 
-  const unmarkMatchAsPosted = (homeTeam: string, awayTeam: string) => {
-    const key = getMatchPostKey(homeTeam, awayTeam);
-    setPostedMatchKeys((prev) => {
-      const next = prev.filter((k) => k !== key);
+  const markSlotPostedForNetwork = (net: SocialPlatformTab, slotId: string) => {
+    const key = makeNetworkSlotKey(slotId);
+    setPostedByNetwork((prev) => {
+      const existing = prev[net] || [];
+      if (existing.includes(key)) return prev;
+      const next = { ...prev, [net]: [key, ...existing].slice(0, 200) };
       try {
-        localStorage.setItem('oddspira_social_posted_matches_v1', JSON.stringify(next));
+        localStorage.setItem('oddspira_social_posted_by_network_v2', JSON.stringify(next));
       } catch {
         // ignore
       }
@@ -247,13 +309,32 @@ export function AdminSocialStudioTab() {
     });
   };
 
-  const clearAllPostedMatches = () => {
-    setPostedMatchKeys([]);
-    try {
-      localStorage.removeItem('oddspira_social_posted_matches_v1');
-    } catch {
-      // ignore
-    }
+  const toggleSlotPostedForNetwork = (net: SocialPlatformTab, slotId: string) => {
+    const key = makeNetworkSlotKey(slotId);
+    setPostedByNetwork((prev) => {
+      const existing = prev[net] || [];
+      const isPosted = existing.includes(key);
+      const updatedList = isPosted ? existing.filter((k) => k !== key) : [key, ...existing];
+      const next = { ...prev, [net]: updatedList };
+      try {
+        localStorage.setItem('oddspira_social_posted_by_network_v2', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  };
+
+  const clearNetworkPostedToday = (net: SocialPlatformTab) => {
+    setPostedByNetwork((prev) => {
+      const next = { ...prev, [net]: [] };
+      try {
+        localStorage.setItem('oddspira_social_posted_by_network_v2', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
   };
 
   const card1CanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -264,6 +345,7 @@ export function AdminSocialStudioTab() {
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (!data?.ok) return;
+        setTgLedger(data);
         const rawSignals: SettledSignalItem[] = (Array.isArray(data.signals) ? data.signals : []).map(
           (s: any) => ({
             id: Number(s.id || 0),
@@ -280,14 +362,6 @@ export function AdminSocialStudioTab() {
           })
         );
         const todaySofia = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
-
-        // Показваме само АКТИВНИТЕ (незапочнали/неприключили) сигнали от днес, за да не стоят вчерашните минали мачове ([WON]/[LOST]) като непуснати!
-        const activePendingSignals = rawSignals.filter((s) => {
-          if (s.status !== 'PENDING') return false;
-          if (s.sentDate && s.sentDate < todaySofia) return false;
-          return true;
-        });
-        setRecentTelegramSignals(activePendingSignals.slice(0, 10));
 
         const settledAll = rawSignals.filter((s) => s.status === 'WON' || s.status === 'LOST');
         const nowMs = Date.now();
@@ -308,7 +382,6 @@ export function AdminSocialStudioTab() {
           active24hSet.reduce((acc, s) => acc + Number(s.unitsPnl || 0), 0).toFixed(2)
         );
 
-        // Build cumulative equity curve in chronological order
         const chronological = [...settledAll].reverse();
         const equityPoints: number[] = [0];
         let running = 0;
@@ -333,7 +406,10 @@ export function AdminSocialStudioTab() {
           winRate24h,
           netUnits24h,
           settledList: settledAll.slice(0, 6),
-          equityPoints: equityPoints.length > 1 ? equityPoints.slice(-12) : [0, 0.7, 1.4, 0.6, 1.38, 2.12, 2.64, 3.34],
+          equityPoints:
+            equityPoints.length > 1
+              ? equityPoints.slice(-12)
+              : [0, 0.7, 1.4, 0.6, 1.38, 2.12, 2.64, 3.34],
         });
       })
       .catch(() => {});
@@ -466,35 +542,14 @@ export function AdminSocialStudioTab() {
       .catch(() => {});
   }, []);
 
-  const sortedMatches = [...matches]
-    .filter((m) => {
-      if (!searchQuery.trim()) return true;
-      const q = searchQuery.toLowerCase();
-      return (
-        m.homeTeam.toLowerCase().includes(q) ||
-        m.awayTeam.toLowerCase().includes(q) ||
-        m.league.toLowerCase().includes(q)
-      );
-    })
-    .sort((a, b) => {
-      if (sortMode === 'highest_ev') {
-        return b.edgePercent - a.edgePercent;
-      }
-      if (sortMode === 'top_leagues') {
-        const aTop = a.leagueId && TOP_LEAGUE_IDS.has(a.leagueId) ? 1 : 0;
-        const bTop = b.leagueId && TOP_LEAGUE_IDS.has(b.leagueId) ? 1 : 0;
-        if (aTop !== bTop) return bTop - aTop;
-        return b.edgePercent - a.edgePercent;
-      }
-      return a.startTime.localeCompare(b.startTime);
-    });
-
-  const top5ByEv = [...matches].sort((a, b) => b.edgePercent - a.edgePercent).slice(0, 5);
-  const top3ByEv = top5ByEv.slice(0, 3);
-  const todaySofiaDateKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
-
+  const topMatchesByEv = [...matches].sort((a, b) => b.edgePercent - a.edgePercent);
+  const top3ByEv = topMatchesByEv.slice(0, 3);
   const currentMatch =
-    matches.find((m) => m.id === selectedId) || sortedMatches[0] || matches[0] || null;
+    matches.find((m) => m.id === selectedId) || topMatchesByEv[0] || matches[0] || null;
+
+  // В Таб 4 (TikTok) графиките автоматично се рисуват в 100% TikTok Zero-Ban Safe Mode
+  const isSafeGraphicsActive = platformTab === 'tiktok';
+  const isEnglishGraphicsActive = platformTab === 'tiktok' ? true : captionLang === 'en';
 
   useEffect(() => {
     const theme = STUDIO_THEMES[themeId];
@@ -503,8 +558,8 @@ export function AdminSocialStudioTab() {
         drawRecapCard1Pro(
           card1CanvasRef.current,
           recapData,
-          captionMode === 'tiktok_safe',
-          captionMode === 'en',
+          isSafeGraphicsActive,
+          isEnglishGraphicsActive,
           theme
         );
       }
@@ -512,8 +567,8 @@ export function AdminSocialStudioTab() {
         drawRecapCard2Pro(
           card2CanvasRef.current,
           recapData,
-          captionMode === 'tiktok_safe',
-          captionMode === 'en',
+          isSafeGraphicsActive,
+          isEnglishGraphicsActive,
           theme
         );
       }
@@ -525,8 +580,8 @@ export function AdminSocialStudioTab() {
         drawTop3Card1Pro(
           card1CanvasRef.current,
           top3ByEv,
-          captionMode === 'tiktok_safe',
-          captionMode === 'en',
+          isSafeGraphicsActive,
+          isEnglishGraphicsActive,
           theme
         );
       }
@@ -534,8 +589,8 @@ export function AdminSocialStudioTab() {
         drawTop3Card2Pro(
           card2CanvasRef.current,
           top3ByEv,
-          captionMode === 'tiktok_safe',
-          captionMode === 'en',
+          isSafeGraphicsActive,
+          isEnglishGraphicsActive,
           theme
         );
       }
@@ -564,8 +619,8 @@ export function AdminSocialStudioTab() {
             currentMatch,
             homeImg,
             awayImg,
-            captionMode === 'tiktok_safe',
-            captionMode === 'en',
+            isSafeGraphicsActive,
+            isEnglishGraphicsActive,
             theme
           );
         }
@@ -575,8 +630,8 @@ export function AdminSocialStudioTab() {
             currentMatch,
             homeImg,
             awayImg,
-            captionMode === 'tiktok_safe',
-            captionMode === 'en',
+            isSafeGraphicsActive,
+            isEnglishGraphicsActive,
             theme
           );
         }
@@ -586,7 +641,16 @@ export function AdminSocialStudioTab() {
     return () => {
       isCancelled = true;
     };
-  }, [contentMode, currentMatch, recapData, captionMode, themeId, matches]);
+  }, [
+    contentMode,
+    currentMatch,
+    recapData,
+    isSafeGraphicsActive,
+    isEnglishGraphicsActive,
+    themeId,
+    matches,
+    platformTab,
+  ]);
 
   if (!currentMatch) {
     return (
@@ -598,6 +662,68 @@ export function AdminSocialStudioTab() {
 
   const hitsCount = currentMatch.last10Goals.filter((g) => g >= 3).length;
   const todayStr = new Date().toLocaleDateString('bg-BG', { day: '2-digit', month: '2-digit' });
+
+  const rData: DailyRecapData = recapData || {
+    dateLabel: new Date().toISOString().slice(0, 10),
+    totalSignalsAllTime: 18,
+    settledAllTime: 18,
+    wonAllTime: 12,
+    lostAllTime: 6,
+    pendingCount: 0,
+    winRateAllTime: 66.7,
+    netUnitsAllTime: 3.34,
+    roiAllTime: 14.5,
+    signals24hCount: 7,
+    won24h: 5,
+    lost24h: 2,
+    winRate24h: 71.4,
+    netUnits24h: 1.72,
+    settledList: [],
+    equityPoints: [0, 0.7, 1.4, 0.6, 1.38, 2.12, 2.64, 3.34],
+  };
+
+  // =====================================================================
+  // ДНЕВЕН ГРАФИК ПО ЧАСОВЕ (ЕДНАКЪВ ЗА ТАБОВЕ 2, 3, 4, 5 И 6)
+  // Започва винаги с:
+  // 1) 09:00 -> 📊 1. 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА)
+  // 2) 09:00 -> 🔥 2. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY
+  // 3..9) Сигналите за деня по часове (11:00, 13:00, 15:00, 17:00, 19:00, 21:00, 23:00)
+  // =====================================================================
+  const scheduleHours = ['11:00', '13:00', '15:00', '17:00', '19:00', '21:00', '23:00'];
+  const dailyScheduleSlots: DailyScheduleSlot[] = [
+    {
+      slotId: 'DAILY_RECAP_0900',
+      timeLabel: '09:00 ч.',
+      title: '📊 1. 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА)',
+      subtitle: `Последни 24ч: ${rData.won24h}W - ${rData.lost24h}L • Общо: ${rData.wonAllTime}W - ${rData.lostAllTime}L (${rData.winRateAllTime}%) • +${rData.netUnitsAllTime}u`,
+      badgeText: `ROI +${rData.roiAllTime}%`,
+      mode: 'daily_recap',
+    },
+    {
+      slotId: 'TOP3_SIGNALS_0900',
+      timeLabel: '09:00 ч.',
+      title: '🔥 2. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY',
+      subtitle: top3ByEv.map((m) => `${m.homeTeam} vs ${m.awayTeam}`).join(' • '),
+      badgeText: 'ТОП 3 БЮЛЕТИН',
+      mode: 'top3_daily',
+    },
+    ...topMatchesByEv.slice(0, 7).map((m, idx) => ({
+      slotId: `MATCH_${m.homeTeam.toLowerCase()}_${m.awayTeam.toLowerCase()}`,
+      timeLabel: `${scheduleHours[idx] || '23:00'} ч.`,
+      title: `⚽ ${idx + 3}. ${m.homeTeam} vs ${m.awayTeam}`,
+      subtitle: `${m.league} • Начало на мача: ${m.startTime} ч. • Прогноза: ${m.marketLabelEn} @${m.marketLine.toFixed(2)}`,
+      badgeText: `+${m.edgePercent.toFixed(1)}% EV`,
+      mode: 'match_signal' as StudioContentMode,
+      matchId: m.id,
+    })),
+  ];
+
+  const activeSlotId =
+    contentMode === 'daily_recap'
+      ? 'DAILY_RECAP_0900'
+      : contentMode === 'top3_daily'
+      ? 'TOP3_SIGNALS_0900'
+      : `MATCH_${currentMatch.homeTeam.toLowerCase()}_${currentMatch.awayTeam.toLowerCase()}`;
 
   // Match Captions
   const matchCaptionBg = [
@@ -704,26 +830,6 @@ export function AdminSocialStudioTab() {
     ``,
     `#Oddspira #FootballAnalytics #xG #FootballStats #SoccerData #Poisson #MatchAnalysis`,
   ].join('\n\n');
-
-  // 24H Daily Recap Captions
-  const rData: DailyRecapData = recapData || {
-    dateLabel: new Date().toISOString().slice(0, 10),
-    totalSignalsAllTime: 18,
-    settledAllTime: 18,
-    wonAllTime: 12,
-    lostAllTime: 6,
-    pendingCount: 0,
-    winRateAllTime: 66.7,
-    netUnitsAllTime: 3.34,
-    roiAllTime: 14.5,
-    signals24hCount: 7,
-    won24h: 5,
-    lost24h: 2,
-    winRate24h: 71.4,
-    netUnits24h: 1.72,
-    settledList: [],
-    equityPoints: [0, 0.7, 1.4, 0.6, 1.38, 2.12, 2.64, 3.34],
-  };
 
   const settledLinesEn = rData.settledList
     .slice(0, 6)
@@ -833,37 +939,35 @@ export function AdminSocialStudioTab() {
       ? top3TweetX
       : matchTweetX;
 
-  const activeCaption =
+  const activeFullCaption =
     contentMode === 'daily_recap'
-      ? captionMode === 'bg'
+      ? captionLang === 'bg'
         ? recapCaptionBg
-        : captionMode === 'tiktok_safe'
-        ? recapCaptionTikTokSafe
         : recapCaptionEn
       : contentMode === 'top3_daily'
-      ? captionMode === 'bg'
+      ? captionLang === 'bg'
         ? top3CaptionBg
-        : captionMode === 'tiktok_safe'
-        ? top3CaptionTikTokSafe
         : top3CaptionEn
-      : captionMode === 'bg'
+      : captionLang === 'bg'
       ? matchCaptionBg
-      : captionMode === 'tiktok_safe'
-      ? matchCaptionTikTokSafe
       : matchCaptionEn;
 
-  const markCurrentActiveModeAsPosted = () => {
-    if (contentMode === 'top3_daily') {
-      markMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
-    } else if (contentMode === 'daily_recap') {
-      markMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
-    } else {
-      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
-    }
-  };
+  const activeTikTokSafeCaption =
+    contentMode === 'daily_recap'
+      ? recapCaptionTikTokSafe
+      : contentMode === 'top3_daily'
+      ? top3CaptionTikTokSafe
+      : matchCaptionTikTokSafe;
 
-  const handleDownloadCards = () => {
-    markCurrentActiveModeAsPosted();
+  // YouTube Shorts Заглавие (до 100 знака) + Описание
+  const activeYouTubeTitle =
+    contentMode === 'daily_recap'
+      ? `📊 Oddspira AI 24H Poisson xG Report: ${rData.won24h}W-${rData.lost24h}L (${rData.winRate24h}% Accuracy) #Shorts #FootballAnalytics`
+      : contentMode === 'top3_daily'
+      ? `🔥 Top 3 Poisson xG Football Matches Today (${todayStr}) | AI Simulation #Shorts #xG`
+      : `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} | AI Poisson xG Simulation (${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG) #Shorts`;
+
+  const downloadBothCardsPng = () => {
     const prefix =
       contentMode === 'daily_recap'
         ? `oddspira-24h-recap-${rData.dateLabel}-${themeId}`
@@ -885,13 +989,265 @@ export function AdminSocialStudioTab() {
         a2.click();
       }
     }, 350);
-    setCopyToast('✓ Сигналът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и са свалени и двете HD графики (Карта 1 + Карта 2)!');
-    setTimeout(() => setCopyToast(null), 4500);
   };
 
+  const copySingleCardToClipboard = async (cardNumber: 1 | 2) => {
+    const targetCanvas = cardNumber === 1 ? card1CanvasRef.current : card2CanvasRef.current;
+    if (!targetCanvas) return;
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        targetCanvas.toBlob(resolve, 'image/png', 1.0)
+      );
+      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        setCopyToast(
+          `✅ КАРТА ${cardNumber} е копирана като снимка в клипборда за директно поставяне (Ctrl + V)!`
+        );
+        setTimeout(() => setCopyToast(null), 5000);
+      }
+    } catch {
+      setCopyToast('⚠️ Браузърът не позволи директно копиране на изображението.');
+      setTimeout(() => setCopyToast(null), 4000);
+    }
+  };
+
+  const copyCombinedDualCardsToClipboard = async (): Promise<boolean> => {
+    if (!card1CanvasRef.current) return false;
+    try {
+      const c1 = card1CanvasRef.current;
+      const c2 = card2CanvasRef.current;
+      const gap = 24;
+      const combo = document.createElement('canvas');
+      combo.width = c2 ? c1.width + gap + c2.width : c1.width;
+      combo.height = Math.max(c1.height, c2 ? c2.height : 900);
+      const ctx = combo.getContext('2d');
+      if (!ctx) return false;
+
+      ctx.fillStyle = '#040914';
+      ctx.fillRect(0, 0, combo.width, combo.height);
+      ctx.drawImage(c1, 0, 0);
+      if (c2) {
+        ctx.drawImage(c2, c1.width + gap, 0);
+      }
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        combo.toBlob(resolve, 'image/png', 1.0)
+      );
+      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        return true;
+      }
+    } catch {
+      // fallback ignored
+    }
+    return false;
+  };
+
+  // ТАБ 2 (X / TWITTER): 1-Клик Пускане + автоматично маркиране 🟢 ПУСНАТО В X
+  const handlePublishCardToX = async () => {
+    if (!card1CanvasRef.current || isSendingX) return;
+    markSlotPostedForNetwork('x_twitter', activeSlotId);
+    setIsSendingX(true);
+
+    await copyCombinedDualCardsToClipboard();
+
+    setCopyToast('𝕏 Подготовка на Двете HD Карти + Туита за X (@Oddspira)...');
+    try {
+      const imageDataUrl = card1CanvasRef.current.toDataURL('image/jpeg', 0.88);
+      const image2DataUrl = card2CanvasRef.current
+        ? card2CanvasRef.current.toDataURL('image/jpeg', 0.88)
+        : undefined;
+      const xFixture =
+        contentMode === 'daily_recap'
+          ? `24H Daily Recap (${rData.dateLabel})`
+          : contentMode === 'top3_daily'
+          ? `TOP 3 +EV Signals (${todaySofiaDateKey})`
+          : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`;
+
+      const res = await fetch('/api/admin/x-autopilot/send-studio-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageDataUrl,
+          image2DataUrl,
+          tweetText: activeXTweet,
+          fixture: xFixture,
+        }),
+      });
+      const rawText = await res.text();
+      let data: { ok?: boolean; liveSent?: boolean; description?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = { description: `HTTP ${res.status}` };
+      }
+      if (data?.liveSent) {
+        setCopyToast(
+          '🟢 УСПЕШНО ПУБЛИКУВАНО В 𝕏 (@Oddspira) И МАРКИРАНО В ЗЕЛЕНО! Двете HD Карти + Туитът са качени!'
+        );
+      } else {
+        const intentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(activeXTweet)}`;
+        const a = document.createElement('a');
+        a.href = intentUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.click();
+        setCopyToast(
+          '🟢 МАРКИРАНО КАТО ПУСНАТО В 𝕏! И двете графики са в клипборда ти — в отворения прозорец на X само натисни Ctrl + V и Post!'
+        );
+      }
+      setTimeout(() => setCopyToast(null), 9000);
+    } catch (err) {
+      setCopyToast(
+        `⚠️ Грешка при изпращане към X: ${err instanceof Error ? err.message : 'Network error'}`
+      );
+      setTimeout(() => setCopyToast(null), 6000);
+    } finally {
+      setIsSendingX(false);
+    }
+  };
+
+  // Запис и сваляне на 9:16 Вертикално Видео (за Facebook Reels, TikTok, Instagram Reels, YouTube Shorts)
+  const handleDownload916VideoForPlatform = async (targetNet: SocialPlatformTab) => {
+    if (isRecordingVideo) return;
+    markSlotPostedForNetwork(targetNet, activeSlotId);
+
+    const textToCopy =
+      targetNet === 'tiktok'
+        ? activeTikTokSafeCaption
+        : targetNet === 'youtube_shorts'
+        ? activeYouTubeTitle
+        : activeFullCaption;
+    navigator.clipboard?.writeText(textToCopy).catch(() => {});
+
+    setIsRecordingVideo(true);
+    setRecordProgress(5);
+
+    const vc = document.createElement('canvas');
+    vc.width = 1080;
+    vc.height = 1920;
+    const ctx = vc.getContext('2d');
+    if (!ctx) {
+      setIsRecordingVideo(false);
+      return;
+    }
+
+    const theme = STUDIO_THEMES[themeId];
+    // За TikTok и Reels винаги използваме чистите 100% Zero-Ban карти или текущите карти според мрежата
+    const useSafeModeInVideo = targetNet === 'tiktok';
+
+    const vCard1 = document.createElement('canvas');
+    vCard1.width = 1200;
+    vCard1.height = 900;
+    const vCard2 = document.createElement('canvas');
+    vCard2.width = 900;
+    vCard2.height = 900;
+
+    if (contentMode === 'daily_recap') {
+      drawRecapCard1Pro(vCard1, rData, useSafeModeInVideo, true, theme);
+      drawRecapCard2Pro(vCard2, rData, useSafeModeInVideo, true, theme);
+    } else if (contentMode === 'top3_daily') {
+      drawTop3Card1Pro(vCard1, top3ByEv, useSafeModeInVideo, true, theme);
+      drawTop3Card2Pro(vCard2, top3ByEv, useSafeModeInVideo, true, theme);
+    } else {
+      const loadLogo = (url?: string): Promise<HTMLImageElement | null> =>
+        new Promise((resolve) => {
+          if (!url) return resolve(null);
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = url;
+        });
+      const [hImg, aImg] = await Promise.all([
+        loadLogo(currentMatch.homeLogo),
+        loadLogo(currentMatch.awayLogo),
+      ]);
+      drawCard1RadarPro(vCard1, currentMatch, hImg, aImg, useSafeModeInVideo, true, theme);
+      drawCard2AnalyticsPro(vCard2, currentMatch, hImg, aImg, useSafeModeInVideo, true, theme);
+    }
+
+    const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')
+      ? 'video/mp4;codecs=avc1'
+      : MediaRecorder.isTypeSupported('video/mp4')
+      ? 'video/mp4'
+      : 'video/webm;codecs=vp9';
+    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
+
+    const rec = new MediaRecorder(vc.captureStream(30), {
+      mimeType: mime,
+      videoBitsPerSecond: 8000000,
+    });
+    const chunks: BlobPart[] = [];
+    rec.ondataavailable = (e) => {
+      if (e.data.size > 0) chunks.push(e.data);
+    };
+    rec.onstop = () => {
+      const blob = new Blob(chunks, { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      const fileSlug =
+        contentMode === 'daily_recap'
+          ? `oddspira-${targetNet}-24h-recap-${rData.dateLabel}`
+          : contentMode === 'top3_daily'
+          ? `oddspira-${targetNet}-top3-daily-${todaySofiaDateKey}`
+          : `oddspira-${targetNet}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
+      a.download = `${fileSlug}.${ext}`;
+      a.click();
+      navigator.clipboard?.writeText(textToCopy).catch(() => {});
+      setIsRecordingVideo(false);
+      setRecordProgress(0);
+      setCopyToast(
+        targetNet === 'tiktok'
+          ? '🟢 ГОТОВО ЗА TIKTOK И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото (100% без бан + Cover Hook) се свали И безопасният текст е копиран в клипборда за Ctrl + V!'
+          : targetNet === 'youtube_shorts'
+          ? '🟢 ГОТОВО ЗА YOUTUBE SHORTS И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото се свали И заглавието е копирано в клипборда!'
+          : '🟢 ГОТОВО REEL ВИДЕО И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото (с автоматичен Cover Hook) се свали И текстът е копиран в клипборда!'
+      );
+      setTimeout(() => setCopyToast(null), 8500);
+    };
+
+    rec.start();
+    const durationMs = 12000;
+    const start = performance.now();
+
+    while (performance.now() - start < durationMs) {
+      const elapsed = performance.now() - start;
+      const t = elapsed / 1000;
+      setRecordProgress(Math.min(99, Math.round((elapsed / durationMs) * 100)));
+
+      drawVerticalDualCardsVideoFramePro(
+        ctx,
+        vCard1,
+        vCard2,
+        contentMode,
+        t,
+        theme,
+        rData,
+        currentMatch
+      );
+      await new Promise((r) => setTimeout(r, 33));
+    }
+
+    rec.stop();
+  };
+
+  // Пускане на Пост с 2-те Карти + Текст за Facebook или Instagram
+  const handlePreparePostForPlatform = (targetNet: 'facebook' | 'instagram') => {
+    markSlotPostedForNetwork(targetNet, activeSlotId);
+    navigator.clipboard?.writeText(activeFullCaption).catch(() => {});
+    downloadBothCardsPng();
+    setCopyToast(
+      targetNet === 'facebook'
+        ? '🟢 ГОТОВО ЗА FACEBOOK ПОСТ И МАРКИРАНО В ЗЕЛЕНО! Свалиха се Карта 1 + Карта 2 И текстът е копиран в клипборда за Ctrl + V!'
+        : '🟢 ГОТОВО ЗА INSTAGRAM ПОСТ И МАРКИРАНО В ЗЕЛЕНО! Свалиха се Карта 1 + Карта 2 И текстът е копиран в клипборда за Ctrl + V!'
+    );
+    setTimeout(() => setCopyToast(null), 8000);
+  };
+
+  // Изпращане на HD Картите директно в Telegram (@oddspira) от Таб 1
   const handlePublishCardToTelegram = async () => {
     if (!card1CanvasRef.current || isSendingTelegram) return;
-    markCurrentActiveModeAsPosted();
     setIsSendingTelegram(true);
     setCopyToast('✈️ Изпращане на HD Картите + Текста към Telegram (@oddspira)...');
     try {
@@ -949,997 +1305,1224 @@ export function AdminSocialStudioTab() {
     }
   };
 
-  const copySingleCardToClipboard = async (cardNumber: 1 | 2) => {
-    const targetCanvas = cardNumber === 1 ? card1CanvasRef.current : card2CanvasRef.current;
-    if (!targetCanvas) return;
-    markCurrentActiveModeAsPosted();
-    try {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        targetCanvas.toBlob(resolve, 'image/png', 1.0)
-      );
-      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        setCopyToast(
-          `✅ КАРТА ${cardNumber} е копирана като снимка в клипборда! Отиди в X и натисни Ctrl + V (можеш да пейстнеш Карта 1, после да копираш Карта 2 и пак Ctrl + V за 2 снимки в туита)!`
-        );
-        setTimeout(() => setCopyToast(null), 7000);
-      }
-    } catch {
-      setCopyToast('⚠️ Браузърът не позволи директно копиране на изображението.');
-      setTimeout(() => setCopyToast(null), 4000);
-    }
-  };
+  const countPostedForNet = (net: SocialPlatformTab) =>
+    dailyScheduleSlots.filter((s) => isSlotPostedForNetwork(net, s.slotId)).length;
 
-  const copyCombinedDualCardsToClipboard = async (): Promise<boolean> => {
-    if (!card1CanvasRef.current) return false;
-    try {
-      const c1 = card1CanvasRef.current;
-      const c2 = card2CanvasRef.current;
-      const gap = 24;
-      const combo = document.createElement('canvas');
-      combo.width = c2 ? c1.width + gap + c2.width : c1.width;
-      combo.height = Math.max(c1.height, c2 ? c2.height : 900);
-      const ctx = combo.getContext('2d');
-      if (!ctx) return false;
+  const platformTabsConfig: {
+    id: SocialPlatformTab;
+    label: string;
+    shortSub: string;
+    activeClass: string;
+  }[] = [
+    {
+      id: 'telegram',
+      label: '✈️ Таб 1: Телеграм',
+      shortSub: 'Автопилот 24/7 (Самостоятелен)',
+      activeClass: 'bg-cyan-400 text-[#03131d] border-cyan-300 shadow-[0_0_15px_rgba(34,211,238,0.35)]',
+    },
+    {
+      id: 'x_twitter',
+      label: `𝕏 Таб 2: Соц. мрежа X (${countPostedForNet('x_twitter')}/${dailyScheduleSlots.length})`,
+      shortSub: '2 Карти + Кратък Туит',
+      activeClass: 'bg-white text-[#040914] border-white shadow-[0_0_15px_rgba(255,255,255,0.35)]',
+    },
+    {
+      id: 'facebook',
+      label: `📘 Таб 3: Фейсбук (${countPostedForNet('facebook')}/${dailyScheduleSlots.length})`,
+      shortSub: 'Пост в страницата + Video Reels',
+      activeClass: 'bg-[#3b82f6] text-white border-blue-300 shadow-[0_0_15px_rgba(59,130,246,0.4)]',
+    },
+    {
+      id: 'tiktok',
+      label: `🎵 Таб 4: ТикТок (${countPostedForNet('tiktok')}/${dailyScheduleSlots.length})`,
+      shortSub: '9:16 Видео (100% Без Бан)',
+      activeClass: 'bg-[#a855f7] text-white border-purple-300 shadow-[0_0_15px_rgba(168,85,247,0.4)]',
+    },
+    {
+      id: 'instagram',
+      label: `📸 Таб 5: Инстаграм (${countPostedForNet('instagram')}/${dailyScheduleSlots.length})`,
+      shortSub: 'Пост (2 Карти) + Video Reels',
+      activeClass: 'bg-gradient-to-r from-pink-500 to-amber-500 text-white border-pink-300 shadow-[0_0_15px_rgba(236,72,153,0.4)]',
+    },
+    {
+      id: 'youtube_shorts',
+      label: `▶️ Таб 6: Ютуб Шортс (${countPostedForNet('youtube_shorts')}/${dailyScheduleSlots.length})`,
+      shortSub: '9:16 Shorts Видео + Заглавие',
+      activeClass: 'bg-rose-600 text-white border-rose-300 shadow-[0_0_15px_rgba(225,29,72,0.4)]',
+    },
+  ];
 
-      ctx.fillStyle = '#040914';
-      ctx.fillRect(0, 0, combo.width, combo.height);
-      ctx.drawImage(c1, 0, 0);
-      if (c2) {
-        ctx.drawImage(c2, c1.width + gap, 0);
-      }
-
-      const blob = await new Promise<Blob | null>((resolve) =>
-        combo.toBlob(resolve, 'image/png', 1.0)
-      );
-      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-        return true;
-      }
-    } catch {
-      // fallback ignored
-    }
-    return false;
-  };
-
-  const handlePublishCardToX = async () => {
-    if (!card1CanvasRef.current || isSendingX) return;
-    markCurrentActiveModeAsPosted();
-    setIsSendingX(true);
-    const xTweetText =
-      contentMode === 'daily_recap'
-        ? recapTweetX
-        : contentMode === 'top3_daily'
-        ? top3TweetX
-        : matchTweetX;
-
-    // 1. Копираме И ДВЕТЕ КАРТИ ЗАЕДНО (Карта 1 + Карта 2 една до друга) в клипборда, така че едно Ctrl+V в X да залепи и двете графики наведнъж!
-    await copyCombinedDualCardsToClipboard();
-
-    setCopyToast('𝕏 Подготовка на Двете HD Карти + Туита за X (@Oddspira)...');
-    try {
-      const imageDataUrl = card1CanvasRef.current.toDataURL('image/jpeg', 0.88);
-      const image2DataUrl = card2CanvasRef.current
-        ? card2CanvasRef.current.toDataURL('image/jpeg', 0.88)
-        : undefined;
-      const xFixture =
-        contentMode === 'daily_recap'
-          ? `24H Daily Recap (${rData.dateLabel})`
-          : contentMode === 'top3_daily'
-          ? `TOP 3 +EV Signals (${todaySofiaDateKey})`
-          : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`;
-
-      const res = await fetch('/api/admin/x-autopilot/send-studio-card', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          imageDataUrl,
-          image2DataUrl,
-          tweetText: xTweetText,
-          fixture: xFixture,
-        }),
-      });
-      const rawText = await res.text();
-      let data: { ok?: boolean; liveSent?: boolean; description?: string } = {};
-      try {
-        data = JSON.parse(rawText);
-      } catch {
-        data = { description: `HTTP ${res.status}` };
-      }
-      if (data?.liveSent) {
-        setCopyToast(
-          '✅ УСПЕШНО ПУБЛИКУВАНО В X (@Oddspira)! Двете HD Карти + Туитът са качени!'
-        );
-      } else {
-        // 100% Free Instant X Web Intent + Both HD Cards already in Clipboard (Ctrl+V)
-        const intentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xTweetText)}`;
-        const a = document.createElement('a');
-        a.href = intentUrl;
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.click();
-        setCopyToast(
-          '✅ И ДВЕТЕ ГРАФИКИ (Карта 1 + Карта 2) са копирани в клипборда ти! В отворения прозорец на X само натисни Ctrl + V (за да се залепят графиките под текста) и натисни Post!'
-        );
-      }
-      setTimeout(() => setCopyToast(null), 10000);
-    } catch (err) {
-      setCopyToast(
-        `⚠️ Грешка при изпращане към X: ${err instanceof Error ? err.message : 'Network error'}`
-      );
-      setTimeout(() => setCopyToast(null), 6000);
-    } finally {
-      setIsSendingX(false);
-    }
-  };
-
-  const handleDownloadTikTokSafeVideo = async () => {
-    if (isRecordingVideo) return;
-    markCurrentActiveModeAsPosted();
-
-    const safeText =
-      contentMode === 'daily_recap'
-        ? recapCaptionTikTokSafe
-        : contentMode === 'top3_daily'
-        ? top3CaptionTikTokSafe
-        : matchCaptionTikTokSafe;
-    navigator.clipboard?.writeText(safeText).catch(() => {});
-
-    setIsRecordingVideo(true);
-    setRecordProgress(5);
-
-    const vc = document.createElement('canvas');
-    vc.width = 1080;
-    vc.height = 1920;
-    const ctx = vc.getContext('2d');
-    if (!ctx) {
-      setIsRecordingVideo(false);
-      return;
-    }
-
-    const theme = STUDIO_THEMES[themeId];
-
-    // Create dedicated 100% TikTok-Safe Dual HD Cards (no odds, no Kelly, no ROI, no t.me links inside the video frames!)
-    const safeCard1 = document.createElement('canvas');
-    safeCard1.width = 1200;
-    safeCard1.height = 900;
-    const safeCard2 = document.createElement('canvas');
-    safeCard2.width = 900;
-    safeCard2.height = 900;
-
-    if (contentMode === 'daily_recap') {
-      drawRecapCard1Pro(safeCard1, rData, true, true, theme);
-      drawRecapCard2Pro(safeCard2, rData, true, true, theme);
-    } else if (contentMode === 'top3_daily') {
-      drawTop3Card1Pro(safeCard1, top3ByEv, true, true, theme);
-      drawTop3Card2Pro(safeCard2, top3ByEv, true, true, theme);
-    } else {
-      const loadLogo = (url?: string): Promise<HTMLImageElement | null> =>
-        new Promise((resolve) => {
-          if (!url) return resolve(null);
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => resolve(img);
-          img.onerror = () => resolve(null);
-          img.src = url;
-        });
-      const [hImg, aImg] = await Promise.all([
-        loadLogo(currentMatch.homeLogo),
-        loadLogo(currentMatch.awayLogo),
-      ]);
-      drawCard1RadarPro(safeCard1, currentMatch, hImg, aImg, true, true, theme);
-      drawCard2AnalyticsPro(safeCard2, currentMatch, hImg, aImg, true, true, theme);
-    }
-
-    const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')
-      ? 'video/mp4;codecs=avc1'
-      : MediaRecorder.isTypeSupported('video/mp4')
-      ? 'video/mp4'
-      : 'video/webm;codecs=vp9';
-    const ext = mime.includes('mp4') ? 'mp4' : 'webm';
-
-    const rec = new MediaRecorder(vc.captureStream(30), {
-      mimeType: mime,
-      videoBitsPerSecond: 8000000,
-    });
-    const chunks: BlobPart[] = [];
-    rec.ondataavailable = (e) => {
-      if (e.data.size > 0) chunks.push(e.data);
-    };
-    rec.onstop = () => {
-      const blob = new Blob(chunks, { type: mime });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      const fileSlug =
-        contentMode === 'daily_recap'
-          ? `oddspira-24h-recap-reel-${rData.dateLabel}`
-          : contentMode === 'top3_daily'
-          ? `oddspira-top3-daily-reel-${todaySofiaDateKey}`
-          : `oddspira-tiktok-safe-reel-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
-      a.download = `${fileSlug}.${ext}`;
-      a.click();
-      navigator.clipboard?.writeText(safeText).catch(() => {});
-      setIsRecordingVideo(false);
-      setRecordProgress(0);
-      setCopyToast(
-        '🛡️ ГОТОВО ЗА TIKTOK! Видеото е 100% изчистено от коефициенти/линкове И в клипборда ти ВЕЧЕ Е КОПИРАН безопасният TikTok текст — в TikTok само натисни Ctrl + V!'
-      );
-      setTimeout(() => setCopyToast(null), 9000);
-    };
-
-    rec.start();
-    const durationMs = 12000;
-    const start = performance.now();
-
-    while (performance.now() - start < durationMs) {
-      const elapsed = performance.now() - start;
-      const t = elapsed / 1000;
-      setRecordProgress(Math.min(99, Math.round((elapsed / durationMs) * 100)));
-
-      drawVerticalDualCardsVideoFramePro(
-        ctx,
-        safeCard1,
-        safeCard2,
-        contentMode,
-        t,
-        theme,
-        rData,
-        currentMatch
-      );
-      await new Promise((r) => setTimeout(r, 33));
-    }
-
-    rec.stop();
-  };
-
-  const isTop3DailyPosted = isMatchPosted('__TOP3_DAILY__', todaySofiaDateKey);
-  const isDailyRecapPosted = isMatchPosted('__DAILY_RECAP__', todaySofiaDateKey);
-
-  const selectAndMarkTop3Daily = () => {
-    setContentMode('top3_daily');
-    markMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
-    navigator.clipboard?.writeText(top3TweetX).catch(() => {});
-    setCopyToast(
-      `✅ Зареден е 🔥 TOP 3 +EV SIGNALS (${todaySofiaDateKey}) и е маркиран като ВЕЧЕ ПУСНАТ! Сега избери социална мрежа от СТЪПКА 2 по-долу!`
-    );
-    setTimeout(() => setCopyToast(null), 5500);
-  };
-
-  const selectAndMarkDailyRecap = () => {
-    loadRecapLedger();
-    setContentMode('daily_recap');
-    markMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
-    navigator.clipboard?.writeText(recapTweetX).catch(() => {});
-    setCopyToast(
-      `✅ Зареден е 📊 24H DAILY RECAP (${rData.dateLabel}) и е маркиран като ВЕЧЕ ПУСНАТ! Сега избери социална мрежа от СТЪПКА 2 по-долу!`
-    );
-    setTimeout(() => setCopyToast(null), 5500);
-  };
-
-  const handleOneClickFacebook = () => {
-    markCurrentActiveModeAsPosted();
-    navigator.clipboard?.writeText(activeCaption).catch(() => {});
-    handleDownloadCards();
-    setCopyToast(
-      '📘 ГОТОВО ЗА FACEBOOK! Дългият текст вече е копиран в клипборда ти И двете HD карти (Карта 1 + Карта 2) се свалиха! Във Facebook само качи двете снимки и натисни Ctrl + V за текста!'
-    );
-    setTimeout(() => setCopyToast(null), 8000);
-  };
-
-  const handleDownloadCombinedDualCard = () => {
-    if (!card1CanvasRef.current) return;
-    markCurrentActiveModeAsPosted();
-    navigator.clipboard?.writeText(activeCaption).catch(() => {});
-    const c1 = card1CanvasRef.current;
-    const c2 = card2CanvasRef.current;
-    const gap = 24;
-    const combo = document.createElement('canvas');
-    combo.width = c2 ? c1.width + gap + c2.width : c1.width;
-    combo.height = Math.max(c1.height, c2 ? c2.height : 900);
-    const ctx = combo.getContext('2d');
-    if (!ctx) return;
-    ctx.fillStyle = '#040914';
-    ctx.fillRect(0, 0, combo.width, combo.height);
-    ctx.drawImage(c1, 0, 0);
-    if (c2) ctx.drawImage(c2, c1.width + gap, 0);
-
-    const prefix =
-      contentMode === 'daily_recap'
-        ? `oddspira-24h-recap-${rData.dateLabel}`
-        : contentMode === 'top3_daily'
-        ? `oddspira-top3-daily-${todaySofiaDateKey}`
-        : `oddspira-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
-
-    const a = document.createElement('a');
-    a.download = `${prefix}-dual-banner.png`;
-    a.href = combo.toDataURL('image/png', 1.0);
-    a.click();
-    setCopyToast(
-      '🖼️ Свалена е ОБЩАТА ДВОЙНА СНИМКА (Карта 1 + Карта 2 в 1 файл) и дългият текст за Facebook е копиран!'
-    );
-    setTimeout(() => setCopyToast(null), 6000);
-  };
-
-  const handleOneClickTikTokAndReels = async () => {
-    const safeText =
-      contentMode === 'daily_recap'
-        ? recapCaptionTikTokSafe
-        : contentMode === 'top3_daily'
-        ? top3CaptionTikTokSafe
-        : matchCaptionTikTokSafe;
-    navigator.clipboard?.writeText(safeText).catch(() => {});
-    await handleDownloadTikTokSafeVideo();
-  };
-
-  const activeSignalTitle =
-    contentMode === 'daily_recap'
-      ? `📊 24H DAILY RECAP (${rData.dateLabel})`
-      : contentMode === 'top3_daily'
-      ? `🔥 TOP 3 +EV SIGNALS OF THE DAY (${todaySofiaDateKey})`
-      : `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} (${currentMatch.marketLabelEn} @${currentMatch.marketLine.toFixed(2)} • +${currentMatch.edgePercent.toFixed(1)}% EV)`;
+  const activeSlotObj =
+    dailyScheduleSlots.find((s) => s.slotId === activeSlotId) || dailyScheduleSlots[0];
 
   return (
-    <div className="space-y-3.5 text-xs font-mono">
+    <div className="space-y-4 text-xs font-mono">
       {/* ===================================================================== */}
-      {/* СТЪПКА 1: ДНЕШНА ОПАШКА ЗА ПУБЛИКУВАНЕ + ШАБЛОН И ЕЗИК НА 1 МЯСТО     */}
+      {/* ГЛАВНА НАВИГАЦИЯ: 6-ТЕ ТАБА ПО СОЦИАЛНИ МРЕЖИ                         */}
       {/* ===================================================================== */}
-      <div className="p-3.5 rounded-xl bg-[#071320] border-2 border-[#43f08a]/50 space-y-3 shadow-lg">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1c2e4a]">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04120a] font-black text-[11px] uppercase">
-              СТЪПКА 1
-            </span>
-            <span className="text-xs font-black text-white uppercase">
-              ИЗБЕРИ КОЙ СИГНАЛ ДА ПУСНЕШ СЕГА (КЛИКНИ ВЪРХУ НЕГО — ВЕДНАГА СТАВА ✅ ВЕЧЕ ПУСНАТ):
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1.5">
-            {postedMatchKeys.length > 0 && (
+      <div className="p-2.5 rounded-xl bg-[#060c17] border-2 border-[#43f08a]/40">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {platformTabsConfig.map((t) => {
+            const isActive = platformTab === t.id;
+            return (
               <button
+                key={t.id}
                 type="button"
-                onClick={clearAllPostedMatches}
-                className="px-2 py-1 rounded bg-[#132236] hover:bg-rose-500/25 text-[10px] font-bold text-cyan-300 hover:text-rose-200 border border-cyan-500/30 cursor-pointer"
-              >
-                ↺ Нулирай пуснатите ({postedMatchKeys.length})
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Ред А: Двата главни сутрешни бюлетина от 09:00 ч. (24H RECAP + TOP 3 OF THE DAY) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-          {/* 1. 24H DAILY RECAP */}
-          <div
-            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all ${
-              contentMode === 'daily_recap'
-                ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.2)]'
-                : isDailyRecapPosted
-                ? 'bg-[#061812] border-[#43f08a]/40 opacity-75'
-                : 'bg-[#0b1626] border-cyan-500/40 hover:border-cyan-400'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={selectAndMarkDailyRecap}
-              className="flex-1 text-left cursor-pointer"
-            >
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
-                    isDailyRecapPosted
-                      ? 'bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50'
-                      : 'bg-rose-500/25 text-rose-300 border border-rose-500/50'
-                  }`}
-                >
-                  {isDailyRecapPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ (09:00)'}
-                </span>
-                <span className="text-xs font-black text-cyan-300">
-                  📊 1. 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА)
-                </span>
-              </div>
-              <div className="text-[10px] text-[#94a3b8] mt-1 font-bold">
-                Последни 24ч: <strong className="text-white">{rData.won24h}W-{rData.lost24h}L</strong> • Общо:{' '}
-                <strong className="text-[#43f08a]">
-                  {rData.wonAllTime}W-{rData.lostAllTime}L ({rData.winRateAllTime}%) • +{rData.netUnitsAllTime}u
-                </strong>
-              </div>
-            </button>
-            {isDailyRecapPosted && (
-              <button
-                type="button"
-                title="Върни като НЕПУСНАТ"
-                onClick={() => unmarkMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey)}
-                className="px-2 py-1 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
-              >
-                ↺
-              </button>
-            )}
-          </div>
-
-          {/* 2. TOP 3 +EV SIGNALS OF THE DAY */}
-          <div
-            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all ${
-              contentMode === 'top3_daily'
-                ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.2)]'
-                : isTop3DailyPosted
-                ? 'bg-[#061812] border-[#43f08a]/40 opacity-75'
-                : 'bg-[#12160c] border-amber-400/50 hover:border-amber-300'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={selectAndMarkTop3Daily}
-              className="flex-1 text-left cursor-pointer"
-            >
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span
-                  className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
-                    isTop3DailyPosted
-                      ? 'bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50'
-                      : 'bg-rose-500/25 text-rose-300 border border-rose-500/50'
-                  }`}
-                >
-                  {isTop3DailyPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ (09:00)'}
-                </span>
-                <span className="text-xs font-black text-amber-300">
-                  🔥 2. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY
-                </span>
-              </div>
-              <div className="text-[10px] text-[#94a3b8] mt-1 font-bold truncate">
-                Топ 3 Бюлетин: <strong className="text-white">{top3ByEv.map((m) => `${m.homeTeam} vs ${m.awayTeam}`).join(' • ')}</strong>
-              </div>
-            </button>
-            {isTop3DailyPosted && (
-              <button
-                type="button"
-                title="Върни като НЕПУСНАТ"
-                onClick={() => unmarkMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey)}
-                className="px-2 py-1 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
-              >
-                ↺
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Ред Б: Днешни активни мачове от Telegram бота + Топ 5 Незапочнали Мача */}
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-[10px] font-black text-[#43f08a] uppercase">
-              ⚽ 3. ЕДИНИЧНИ НЕЗАПОЧНАЛИ МАЧОВЕ ЗА ДНЕС (ОТ TELEGRAM БОТА &amp; ТОП 5 +EV):
-            </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setSortMode('highest_ev')}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                  sortMode === 'highest_ev'
-                    ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
-                    : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+                onClick={() => setPlatformTab(t.id)}
+                className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                  isActive
+                    ? t.activeClass
+                    : 'bg-[#0b1424] text-[#cbd5e1] border-[#1e2f4a] hover:border-[#43f08a]/50'
                 }`}
               >
-                🔥 По +EV %
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortMode('top_leagues')}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                  sortMode === 'top_leagues'
-                    ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
-                    : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-                }`}
-              >
-                🏆 Топ Лиги
-              </button>
-              <button
-                type="button"
-                onClick={() => setSortMode('kickoff')}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
-                  sortMode === 'kickoff'
-                    ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
-                    : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-                }`}
-              >
-                ⏰ По Час
-              </button>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-            {top5ByEv.map((m, idx) => {
-              const isSel = contentMode === 'match_signal' && currentMatch.id === m.id;
-              const alreadyPosted = isMatchPosted(m.homeTeam, m.awayTeam);
-              const isFromTelegramBot = recentTelegramSignals.some((sig) =>
-                sig.fixture.toLowerCase().includes(m.homeTeam.toLowerCase())
-              );
-
-              return (
+                <div className="font-black text-xs truncate">{t.label}</div>
                 <div
-                  key={m.id}
-                  onClick={() => {
-                    setContentMode('match_signal');
-                    setSelectedId(m.id);
-                    markMatchAsPosted(m.homeTeam, m.awayTeam);
-                    const quickTweet = [
-                      `🚨 ODDSPIRA QUANT (+${m.edgePercent.toFixed(1)}% EV)`,
-                      `⚽ ${m.homeTeam} vs ${m.awayTeam}`,
-                      `🎯 Pick: ${m.marketLabelEn} @${m.marketLine.toFixed(2)} (Fair @${m.fairLine.toFixed(2)})`,
-                      `📈 xG: ${m.xgHome} vs ${m.xgAway} • Prob: ${m.modelProbPercent}%`,
-                      `🌐 oddspira.com | ✈️ t.me/oddspira`,
-                      `#Oddspira #xG #FootballAnalytics`,
-                    ].join('\n');
-                    navigator.clipboard?.writeText(quickTweet).catch(() => {});
-                    setCopyToast(
-                      `✅ Избран е ${m.homeTeam} vs ${m.awayTeam} (отбелязан като ВЕЧЕ ПУСНАТ)! Сега натисни бутона за X или Facebook в СТЪПКА 2!`
-                    );
-                    setTimeout(() => setCopyToast(null), 5000);
-                  }}
-                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                    isSel
-                      ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_15px_rgba(67,240,138,0.25)]'
-                      : alreadyPosted
-                      ? 'bg-[#06150f] border-[#43f08a]/40 opacity-75'
-                      : 'bg-[#070b14] border-[#1d2b42] hover:border-[#43f08a]/50'
+                  className={`text-[10px] truncate mt-0.5 ${
+                    isActive ? 'opacity-90 font-bold' : 'text-[#8f9cae]'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-1">
-                    {alreadyPosted ? (
-                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 font-black text-[9px] uppercase">
-                        ✅ ВЕЧЕ ПУСНАТ
-                      </span>
-                    ) : (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-[9px] uppercase">
-                        🔴 ЗА ПУСКАНЕ #{idx + 1}
-                      </span>
-                    )}
-                    <div className="flex items-center gap-1">
-                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] font-black text-[10px]">
-                        +{m.edgePercent.toFixed(1)}% EV
-                      </span>
-                      {alreadyPosted && (
-                        <button
-                          type="button"
-                          title="Върни като НЕПУСНАТ"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            unmarkMatchAsPosted(m.homeTeam, m.awayTeam);
-                          }}
-                          className="px-1 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
-                        >
-                          ↺
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                  <div className="font-bold text-white text-[11px] truncate mt-1">
-                    {isFromTelegramBot ? '✈️ ' : '⚽ '}
-                    {m.homeTeam} vs {m.awayTeam}
-                  </div>
-                  <div className="text-[10px] text-[#94a3b8] truncate mt-0.5">
-                    {m.marketLabelEn} @{m.marketLine.toFixed(2)} • {m.startTime}
-                  </div>
+                  {t.shortSub}
                 </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* Ред В: Компактен избор от всички мачове + Търсачка + Шаблон + Език на 1 ред */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 pt-1.5 border-t border-[#18263d]">
-          <div className="lg:col-span-5">
-            <select
-              value={currentMatch.id}
-              onChange={(e) => {
-                const nextId = e.target.value;
-                setContentMode('match_signal');
-                setSelectedId(nextId);
-                const found = sortedMatches.find((x) => x.id === nextId);
-                if (found) {
-                  markMatchAsPosted(found.homeTeam, found.awayTeam);
-                }
-              }}
-              className="w-full px-2.5 py-2 rounded-lg bg-[#080d17] border border-[#273854] text-white font-bold text-[11px] focus:outline-none focus:border-[#43f08a]"
-            >
-              {sortedMatches.map((m) => {
-                const posted = isMatchPosted(m.homeTeam, m.awayTeam);
-                return (
-                  <option key={m.id} value={m.id}>
-                    {posted ? '✅ ПУСНАТ' : '🔴 НЕ Е ПУСНАТ'} | +{m.edgePercent.toFixed(1)}% EV |{' '}
-                    {m.homeTeam} vs {m.awayTeam} ({m.marketLabelEn} @{m.marketLine.toFixed(2)}) [{m.startTime}]
-                  </option>
-                );
-              })}
-            </select>
-          </div>
-
-          <div className="lg:col-span-2">
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="🔍 Търси отбор..."
-              className="w-full px-2.5 py-2 rounded-lg bg-[#080d17] border border-[#273854] text-white text-[11px] focus:outline-none focus:border-[#43f08a]"
-            />
-          </div>
-
-          <div className="lg:col-span-3 flex items-center gap-1">
-            {(Object.values(STUDIO_THEMES) as ThemePalette[]).map((th) => {
-              const active = themeId === th.id;
-              const shortLabel =
-                th.id === 'cyber_arena'
-                  ? '⚡ Neon'
-                  : th.id === 'champions_gold'
-                  ? '👑 Gold'
-                  : '🌌 Opta';
-              return (
-                <button
-                  key={th.id}
-                  type="button"
-                  onClick={() => setThemeId(th.id)}
-                  className={`flex-1 py-2 px-2 rounded-lg font-black text-[10px] border cursor-pointer ${
-                    active
-                      ? 'bg-[#0b241c] text-[#43f08a] border-[#43f08a]'
-                      : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-                  }`}
-                >
-                  {shortLabel}
-                </button>
-              );
-            })}
-          </div>
-
-          <div className="lg:col-span-2 flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setCaptionMode('en')}
-              className={`flex-1 py-2 px-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
-                captionMode === 'en'
-                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
-                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-              }`}
-            >
-              🌍 EN
-            </button>
-            <button
-              type="button"
-              onClick={() => setCaptionMode('bg')}
-              className={`flex-1 py-2 px-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
-                captionMode === 'bg'
-                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
-                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-              }`}
-            >
-              🇧🇬 БГ
-            </button>
-            <button
-              type="button"
-              onClick={() => setCaptionMode('tiktok_safe')}
-              className={`flex-1 py-2 px-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
-                captionMode === 'tiktok_safe'
-                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
-                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-              }`}
-            >
-              🛡️ Safe
-            </button>
-          </div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
-      {/* ===================================================================== */}
-      {/* СТЪПКА 2: 1-КЛИК ПУБЛИКУВАНЕ ПО СОЦИАЛНИ МРЕЖИ (БЕЗ СКРОЛВАНЕ!)       */}
-      {/* ===================================================================== */}
-      <div className="p-3.5 rounded-xl bg-[#091525] border-2 border-cyan-400/50 space-y-3 shadow-xl">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2 py-0.5 rounded bg-cyan-400 text-[#04101c] font-black text-[11px] uppercase">
-              СТЪПКА 2
-            </span>
-            <span className="text-xs font-black text-white uppercase">
-              ПУБЛИКУВАЙ С 1 КЛИК В СОЦИАЛНИТЕ МРЕЖИ:
-            </span>
-          </div>
-          <span className="px-2.5 py-1 rounded-lg bg-[#051c14] border border-[#43f08a]/50 text-[#43f08a] font-black text-[11px]">
-            ИЗБРАН СЕГА: {activeSignalTitle}
-          </span>
+      {copyToast && (
+        <div className="px-4 py-3 rounded-xl bg-[#072619] border-2 border-[#43f08a] text-[#43f08a] text-xs font-black shadow-lg">
+          {copyToast}
         </div>
+      )}
 
-        {copyToast && (
-          <div className="px-3.5 py-2.5 rounded-lg bg-[#072619] border border-[#43f08a] text-[#43f08a] text-xs font-bold shadow-lg">
-            {copyToast}
-          </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {/* 1. X / TWITTER */}
-          <div className="p-3 rounded-xl bg-[#060b14] border border-white/25 flex flex-col justify-between space-y-2">
+      {/* ===================================================================== */}
+      {/* ТАБ 1: ТЕЛЕГРАМ АВТОПИЛОТ (РАБОТИ САМОСТОЯТЕЛНО 24/7)                 */}
+      {/* ===================================================================== */}
+      {platformTab === 'telegram' && (
+        <div className="space-y-4">
+          <div className="p-3.5 rounded-xl bg-[#071824] border-2 border-cyan-400/50 flex flex-wrap items-center justify-between gap-2">
             <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-white">𝕏 1. X (TWITTER)</span>
-                <span className="text-[10px] text-[#43f08a] font-bold">
-                  {activeXTweet.length}/280 знака
+              <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04130a] font-black text-[10px] uppercase">
+                ТАБ 1 • САМОСТОЯТЕЛЕН АВТОПИЛОТ 24/7
+              </span>
+              <h3 className="text-sm font-black text-white mt-1">
+                ✈️ Telegram Ботът (@oddspira) работи напълно автоматично (09:00 Отчет + 09:00 Топ 3 + Сигнал на всеки 2 часа)
+              </h3>
+            </div>
+            <span className="px-3 py-1.5 rounded-lg bg-[#092618] border border-[#43f08a] text-[#43f08a] font-black text-xs">
+              {tgLedger?.autopilotEnabled !== false ? '🟢 АВТОПИЛОТЪТ Е АКТИВЕН (ON)' : '⏸ НА ПАУЗА (OFF)'}
+            </span>
+          </div>
+
+          {/* 5 KPI Кутии */}
+          <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+            <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-3.5">
+              <div className="text-[10px] text-[#8f9cae] uppercase">ОБЩО СИГНАЛИ</div>
+              <div className="text-2xl font-black text-white mt-1">
+                {tgLedger?.stats?.totalSignals ?? 0}
+              </div>
+              <div className="text-[10px] text-cyan-300 mt-0.5">
+                ⏳ Чакащи: {tgLedger?.stats?.pendingCount ?? 0}
+              </div>
+            </div>
+
+            <div className="bg-[#092216] border border-[#43f08a]/40 rounded-xl p-3.5">
+              <div className="text-[10px] text-[#43f08a] uppercase font-bold">✅ СПЕЧЕЛЕНИ (WON)</div>
+              <div className="text-2xl font-black text-[#43f08a] mt-1">
+                {tgLedger?.stats?.wonCount ?? 0}
+              </div>
+              <div className="text-[10px] text-[#86efac] mt-0.5">Автоматично отчетени</div>
+            </div>
+
+            <div className="bg-[#241016] border border-rose-500/40 rounded-xl p-3.5">
+              <div className="text-[10px] text-rose-300 uppercase font-bold">❌ ЗАГУБЕНИ (LOST)</div>
+              <div className="text-2xl font-black text-rose-400 mt-1">
+                {tgLedger?.stats?.lostCount ?? 0}
+              </div>
+              <div className="text-[10px] text-rose-300/80 mt-0.5">По краен резултат (FT)</div>
+            </div>
+
+            <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-3.5">
+              <div className="text-[10px] text-[#8f9cae] uppercase">🎯 УСПЕВАЕМОСТ</div>
+              <div className="text-2xl font-black text-cyan-300 mt-1">
+                {tgLedger?.stats?.winRatePercent ?? 0}%
+              </div>
+              <div className="text-[10px] text-[#8f9cae] mt-0.5">
+                От {tgLedger?.stats?.settledSignals ?? 0} приключили
+              </div>
+            </div>
+
+            <div className="bg-[#0e1422] border border-[#43f08a]/30 rounded-xl p-3.5 col-span-2 sm:col-span-1">
+              <div className="text-[10px] text-[#8f9cae] uppercase">💶 НЕТНА ПЕЧАЛБА</div>
+              <div className="text-2xl font-black text-[#43f08a] mt-1">
+                {(tgLedger?.stats?.netUnitsPnl ?? 0) >= 0 ? '+' : ''}
+                {tgLedger?.stats?.netUnitsPnl ?? 0}u
+              </div>
+              <div className="text-[10px] text-[#43f08a] mt-0.5">
+                ROI: {(tgLedger?.stats?.roiPercent ?? 0) >= 0 ? '+' : ''}
+                {tgLedger?.stats?.roiPercent ?? 0}% (0.25x Kelly)
+              </div>
+            </div>
+          </div>
+
+          {/* 2 Master Switches */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className="text-[10px] text-cyan-300 font-bold uppercase">
+                    1. АВТОМАТИЧЕН TELEGRAM БОТ (AUTOPILOT 24/7)
+                  </span>
+                  <h4 className="text-sm font-bold text-white mt-0.5">
+                    {tgLedger?.autopilotEnabled !== false
+                      ? '🟢 АВТОПИЛОТЪТ Е ВКЛЮЧЕН (ON)'
+                      : '⏸ АВТОПИЛОТЪТ Е НА ПАУЗА (OFF)'}
+                  </h4>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ autopilotEnabled: true }),
+                      });
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setTgLedger(data);
+                        setCopyToast('✓ Telegram Автопилотът е ВКЛЮЧЕН (24/7 автоматичен режим)');
+                        setTimeout(() => setCopyToast(null), 3500);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-lg font-bold border cursor-pointer ${
+                      tgLedger?.autopilotEnabled !== false
+                        ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                        : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                    }`}
+                  >
+                    ON
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ autopilotEnabled: false }),
+                      });
+                      const data = await res.json();
+                      if (data?.ok) {
+                        setTgLedger(data);
+                        setCopyToast('⏸ Telegram Автопилотът е поставен на ПАУЗА');
+                        setTimeout(() => setCopyToast(null), 3500);
+                      }
+                    }}
+                    className={`px-3 py-1.5 rounded-lg font-bold border cursor-pointer ${
+                      tgLedger?.autopilotEnabled === false
+                        ? 'bg-rose-500 text-white border-rose-500'
+                        : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                    }`}
+                  >
+                    OFF
+                  </button>
+                </div>
+              </div>
+              <p className="text-[11px] text-[#8f9cae] leading-relaxed">
+                Когато е <strong>ON</strong>, ботът публикува сам на английски (EN) по БГ време: <strong>09:00 ч.</strong> 24ч Отчет + Топ 3 +EV Сигнала за деня • <strong>На всеки 2 часа</strong> (11:00, 13:00, 15:00... до 05:00) по 1 сигнал за незапочнал мач.
+              </p>
+            </div>
+
+            <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+              <div>
+                <span className="text-[10px] text-[#43f08a] font-bold uppercase">
+                  2. КОЙ ВИЖДА „ОБЩО СИГНАЛИ — СПЕЧЕЛЕНИ / ЗАГУБЕНИ“?
                 </span>
+                <h4 className="text-sm font-bold text-white mt-0.5">
+                  {tgLedger?.statsPublic
+                    ? '🌍 ПУБЛИЧНО НА САЙТА + ЗА МЕН В АДМИН'
+                    : '🔒 САМО ЗА МЕН (СКРИТО ОТ ПОСЕТИТЕЛИТЕ НА САЙТА)'}
+                </h4>
               </div>
-              <p className="text-[10px] text-[#94a3b8] mt-1">
-                Отваря X с готовия туит и копира двойната снимка. В X само натисни{' '}
-                <strong className="text-white">Ctrl + V</strong> и <strong className="text-white">Post</strong>!
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                onClick={handlePublishCardToX}
-                disabled={isSendingX}
-                className="w-full py-2.5 px-3 rounded-lg bg-white hover:bg-neutral-200 text-[#040812] font-black text-xs cursor-pointer shadow-md disabled:opacity-60"
-              >
-                {isSendingX ? '𝕏 Подготовка за X...' : '𝕏 ПУСНИ В X (1-КЛИК + Ctrl+V)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  markCurrentActiveModeAsPosted();
-                  navigator.clipboard.writeText(activeXTweet);
-                  setCopyToast(`✓ Копиран е краткият туит за X (${activeXTweet.length}/280 знака)!`);
-                  setTimeout(() => setCopyToast(null), 4000);
-                }}
-                className="w-full py-1.5 px-2 rounded bg-[#141f33] hover:bg-[#1c2c47] text-cyan-300 text-[10px] font-bold cursor-pointer"
-              >
-                📋 Копирай само краткия туит за X
-              </button>
-            </div>
-          </div>
-
-          {/* 2. FACEBOOK & INSTAGRAM */}
-          <div className="p-3 rounded-xl bg-[#071326] border border-blue-400/40 flex flex-col justify-between space-y-2">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-blue-300">📘 2. FACEBOOK / IG</span>
-                <span className="text-[10px] text-blue-200 font-bold">Текст + 2 Карти</span>
-              </div>
-              <p className="text-[10px] text-[#94a3b8] mt-1">
-                С 1 клик <strong className="text-white">копира дългия текст</strong> И{' '}
-                <strong className="text-white">сваля двете HD карти</strong>, готови за качване във Facebook!
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                onClick={handleOneClickFacebook}
-                className="w-full py-2.5 px-3 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white font-black text-xs cursor-pointer shadow-md"
-              >
-                📘 ПОДГОТВИ ЗА FACEBOOK (1-КЛИК)
-              </button>
-              <div className="grid grid-cols-2 gap-1">
+              <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleDownloadCombinedDualCard}
-                  className="py-1.5 px-1.5 rounded bg-[#141f33] hover:bg-[#1c2c47] text-[#43f08a] text-[10px] font-bold cursor-pointer truncate"
-                >
-                  🖼️ Свали като 1 Обща
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    markCurrentActiveModeAsPosted();
-                    navigator.clipboard.writeText(activeCaption);
-                    setCopyToast('✓ Дългият текст за Facebook е копиран!');
-                    setTimeout(() => setCopyToast(null), 4000);
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ statsPublic: false }),
+                    });
+                    const data = await res.json();
+                    if (data?.ok) {
+                      setTgLedger(data);
+                      window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                      setCopyToast('🔒 Статистиката вече е видима САМО ЗА ТЕБ в Админ Панела!');
+                      setTimeout(() => setCopyToast(null), 4000);
+                    }
                   }}
-                  className="py-1.5 px-1.5 rounded bg-[#141f33] hover:bg-[#1c2c47] text-white text-[10px] font-bold cursor-pointer truncate"
+                  className={`flex-1 py-2 px-3 rounded-lg font-bold border cursor-pointer text-center ${
+                    !tgLedger?.statsPublic
+                      ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                      : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                  }`}
                 >
-                  📋 Само FB Текста
+                  🔒 Само за мен (Админ)
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/admin/telegram-autopilot/settings', {
+                      method: 'POST',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ statsPublic: true }),
+                    });
+                    const data = await res.json();
+                    if (data?.ok) {
+                      setTgLedger(data);
+                      window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
+                      setCopyToast('🌍 Статистиката вече е ПУБЛИЧНА и на сайта!');
+                      setTimeout(() => setCopyToast(null), 4000);
+                    }
+                  }}
+                  className={`flex-1 py-2 px-3 rounded-lg font-bold border cursor-pointer text-center ${
+                    tgLedger?.statsPublic
+                      ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                      : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                  }`}
+                >
+                  🌍 Публикувай и на Сайта
                 </button>
               </div>
             </div>
           </div>
 
-          {/* 3. TELEGRAM (@ODDSPIRA) */}
-          <div className="p-3 rounded-xl bg-[#061824] border border-cyan-400/40 flex flex-col justify-between space-y-2">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-cyan-300">✈️ 3. TELEGRAM БОТ</span>
-                <span className="text-[10px] text-[#43f08a] font-bold">@oddspira</span>
-              </div>
-              <p className="text-[10px] text-[#94a3b8] mt-1">
-                Изпраща автоматично Карта 1 + Карта 2 + Английския анализ директно в Telegram канала!
-              </p>
-            </div>
-            <div className="space-y-1.5">
+          {/* 3-те бутона за ръчен тест на автопилота */}
+          <div className="bg-[#0e1422] border border-cyan-500/30 rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-[10px] text-cyan-300 font-bold uppercase">
+                ⚡ РЪЧЕН ТЕСТ И МОМЕНТАЛНО ПУСКАНЕ В TELEGRAM КАНАЛА ({tgLedger?.chatId || '@oddspira'})
+              </span>
               <button
                 type="button"
                 onClick={handlePublishCardToTelegram}
                 disabled={isSendingTelegram}
-                className="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-[#031018] font-black text-xs cursor-pointer shadow-md disabled:opacity-60"
+                className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-cyan-400 to-emerald-400 text-[#031018] font-black text-xs cursor-pointer"
               >
                 {isSendingTelegram
-                  ? '✈️ Изпращане към @oddspira...'
-                  : '✈️ ПУБЛИКУВАЙ В TELEGRAM (1-КЛИК)'}
-              </button>
-              <button
-                type="button"
-                onClick={handleDownloadCards}
-                className="w-full py-1.5 px-2 rounded bg-[#141f33] hover:bg-[#1c2c47] text-neutral-200 text-[10px] font-bold cursor-pointer"
-              >
-                📸 Свали само Карта 1 + Карта 2 (PNG)
+                  ? '✈️ Изпращане...'
+                  : '📸 Изпрати текущите 2 HD Карти от Студиото в Telegram'}
               </button>
             </div>
-          </div>
-
-          {/* 4. TIKTOK / REELS / SHORTS (9:16 ВИДЕО) */}
-          <div className="p-3 rounded-xl bg-[#091c18] border border-[#43f08a]/40 flex flex-col justify-between space-y-2">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-[#43f08a]">🎬 4. TIKTOK &amp; REELS</span>
-                <span className="text-[10px] text-[#43f08a] font-bold">9:16 HD Видео</span>
-              </div>
-              <p className="text-[10px] text-[#94a3b8] mt-1">
-                Сваля 12-сек вертикално 9:16 видео И копира TikTok-безопасния текст за TikTok / FB Reels / Shorts!
-              </p>
-            </div>
-            <div className="space-y-1.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <button
                 type="button"
-                onClick={handleOneClickTikTokAndReels}
-                disabled={isRecordingVideo}
-                className="w-full py-2.5 px-3 rounded-lg bg-[#43f08a] hover:bg-[#35d475] text-[#04120b] font-black text-xs cursor-pointer shadow-md disabled:opacity-60"
-              >
-                {isRecordingVideo
-                  ? `🎬 Записване... (${recordProgress}%)`
-                  : '🎬 СВАЛИ 9:16 ВИДЕО + ТЕКСТ (1-КЛИК)'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const safeText =
-                    contentMode === 'daily_recap'
-                      ? recapCaptionTikTokSafe
-                      : contentMode === 'top3_daily'
-                      ? top3CaptionTikTokSafe
-                      : matchCaptionTikTokSafe;
-                  navigator.clipboard.writeText(safeText);
-                  setCopyToast('✓ Копиран е TikTok-безопасният текст (без забранени думи)!');
-                  setTimeout(() => setCopyToast(null), 4000);
+                onClick={async () => {
+                  const res = await fetch('/api/admin/telegram-autopilot/trigger', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'MORNING_DIGEST' }),
+                  });
+                  const data = await res.json();
+                  if (data?.ok) {
+                    setTgLedger(data.ledger);
+                    setLastTriggeredPreview(data.result?.messageText || null);
+                    setCopyToast('✓ Top 3 +EV Signals of the Day (EN) е изпратен в Telegram!');
+                    setTimeout(() => setCopyToast(null), 4500);
+                  }
                 }}
-                className="w-full py-1.5 px-2 rounded bg-[#141f33] hover:bg-[#1c2c47] text-[#43f08a] text-[10px] font-bold cursor-pointer"
+                className="py-2.5 px-3 rounded-lg bg-[#092618] hover:bg-[#0d3521] border border-[#43f08a]/50 text-[#43f08a] font-bold cursor-pointer text-left"
               >
-                🛡️ Копирай само TikTok-Safe текста
+                <div>🌅 1. Пусни Топ 3 Сигнала за Деня (EN)</div>
+                <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
+                  Автоматично в 09:00 ч. сутринта
+                </div>
               </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await fetch('/api/admin/telegram-autopilot/trigger', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'HIGH_EDGE_SINGLE' }),
+                  });
+                  const data = await res.json();
+                  if (data?.ok) {
+                    setTgLedger(data.ledger);
+                    setLastTriggeredPreview(data.result?.messageText || null);
+                    setCopyToast('✓ Единичният +EV Сигнал за незапочнал мач е изпратен в Telegram!');
+                    setTimeout(() => setCopyToast(null), 4500);
+                  }
+                }}
+                className="py-2.5 px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 font-bold cursor-pointer text-left"
+              >
+                <div>🚨 2. Пусни #1 Единичен Сигнал (EN)</div>
+                <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
+                  Автоматично на всеки 2 часа (11:00–05:00)
+                </div>
+              </button>
+
+              <button
+                type="button"
+                onClick={async () => {
+                  const res = await fetch('/api/admin/telegram-autopilot/trigger', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kind: 'EVENING_RECAP' }),
+                  });
+                  const data = await res.json();
+                  if (data?.ok) {
+                    setTgLedger(data.ledger);
+                    setLastTriggeredPreview(data.result?.messageText || null);
+                    setCopyToast('✓ 24-часовият Отчет (09:00–09:00 EN) е изпратен в Telegram!');
+                    setTimeout(() => setCopyToast(null), 4500);
+                  }
+                }}
+                className="py-2.5 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 font-bold cursor-pointer text-left"
+              >
+                <div>📊 3. Пусни 24ч Отчет (09:00–09:00 EN)</div>
+                <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
+                  Автоматично всяка сутрин в 09:00 ч.
+                </div>
+              </button>
+            </div>
+
+            {lastTriggeredPreview && (
+              <div className="bg-[#070a11] border border-[#1d293d] rounded-lg p-3 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] text-[#43f08a]">
+                  <span>ПРЕГЛЕД НА ПОСЛЕДНОТО ИЗПРАТЕНО TELEGRAM СЪОБЩЕНИЕ:</span>
+                  <button
+                    type="button"
+                    onClick={() => setLastTriggeredPreview(null)}
+                    className="text-[#8f9cae] hover:text-white cursor-pointer"
+                  >
+                    ✕ Скрий
+                  </button>
+                </div>
+                <pre className="text-[11px] text-[#e2e8f0] whitespace-pre-wrap leading-relaxed font-mono">
+                  {lastTriggeredPreview.replace(/<\/?b>/g, '').replace(/&amp;/g, '&')}
+                </pre>
+              </div>
+            )}
+          </div>
+
+          {/* Дневник на сигналите */}
+          <div className="bg-[#0e1422] border border-[#1d293d] rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-sm font-bold text-white uppercase">
+                📋 Дневник на Всички Реални Telegram Сигнали (Автоматично + Ръчно Отчитане)
+              </h4>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await fetch('/api/telegram/signals-ledger');
+                    const data = await res.json();
+                    if (data?.ok) {
+                      setTgLedger(data);
+                      loadRecapLedger();
+                      setCopyToast(
+                        data.newlySettledCount > 0
+                          ? `✓ Автоматично уредени ${data.newlySettledCount} чакащи мача от API-Football!`
+                          : '✓ Проверено с API-Football: Всички завършили мачове са уредени!'
+                      );
+                      setTimeout(() => setCopyToast(null), 4000);
+                    }
+                  }}
+                  className="px-3 py-1.5 rounded-lg bg-[#092618] hover:bg-[#0e3a25] border border-[#43f08a]/50 text-[#43f08a] text-[11px] font-bold cursor-pointer"
+                >
+                  🔄 Провери и Уреди Чакащите (API-Football)
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {[
+                { id: 'ALL' as const, label: `Всички (${tgLedger?.stats?.totalSignals ?? 0})` },
+                { id: 'PENDING' as const, label: `⏳ Чакащи (${tgLedger?.stats?.pendingCount ?? 0})` },
+                { id: 'WON' as const, label: `✅ Спечелени (${tgLedger?.stats?.wonCount ?? 0})` },
+                { id: 'LOST' as const, label: `❌ Загубени (${tgLedger?.stats?.lostCount ?? 0})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setSignalStatusFilter(f.id)}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer ${
+                    signalStatusFilter === f.id
+                      ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                      : 'bg-[#080c14] text-[#8f9cae] border-[#1f2c42]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="overflow-x-auto max-h-80 overflow-y-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-[#1d293d] text-[10px] text-[#8f9cae] uppercase">
+                    <th className="py-2 pr-2">Мач / Лига</th>
+                    <th className="py-2 px-2">Прогноза &amp; Коеф.</th>
+                    <th className="py-2 px-2">+EV / Kelly</th>
+                    <th className="py-2 px-2">Статус</th>
+                    <th className="py-2 pl-2 text-right">Управление</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#162032]">
+                  {(tgLedger?.signals || [])
+                    .filter((sig) =>
+                      signalStatusFilter === 'ALL' ? true : sig.status === signalStatusFilter
+                    )
+                    .map((sig) => (
+                      <tr key={sig.id} className="hover:bg-[#11192b]/60">
+                        <td className="py-2 pr-2">
+                          <div className="font-bold text-white">{sig.fixture}</div>
+                          <div className="text-[10px] text-[#8f9cae]">
+                            {sig.competition} • {sig.sentDate} ({sig.kickoffTime})
+                          </div>
+                        </td>
+                        <td className="py-2 px-2">
+                          <div className="text-cyan-300 font-bold">{sig.selectionLabel}</div>
+                          <div className="text-[10px] text-[#8f9cae]">
+                            @{sig.bookmakerOdds.toFixed(2)} (Fair @{sig.fairOdds.toFixed(2)})
+                          </div>
+                        </td>
+                        <td className="py-2 px-2">
+                          <div className="text-[#43f08a] font-bold">+{sig.evPercent.toFixed(1)}% EV</div>
+                          <div className="text-[10px] text-[#cbd5e1]">{sig.kellyPercent.toFixed(1)}u</div>
+                        </td>
+                        <td className="py-2 px-2">
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold ${
+                              sig.status === 'WON'
+                                ? 'bg-[#092618] text-[#43f08a] border border-[#43f08a]/40'
+                                : sig.status === 'LOST'
+                                ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                                : 'bg-amber-500/15 text-amber-300 border border-amber-500/30'
+                            }`}
+                          >
+                            {sig.status === 'WON'
+                              ? `✅ СПЕЧЕЛЕН (+${sig.unitsPnl}u)`
+                              : sig.status === 'LOST'
+                              ? `❌ ЗАГУБЕН (${sig.unitsPnl}u)`
+                              : '⏳ ЧАКАЩ'}
+                            {sig.finalScore ? ` [${sig.finalScore}]` : ''}
+                          </span>
+                        </td>
+                        <td className="py-2 pl-2 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: sig.id, status: 'WON' }),
+                                });
+                                const data = await res.json();
+                                if (data?.ok) {
+                                  setTgLedger(data.ledger);
+                                  loadRecapLedger();
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-[#092618] text-[#43f08a] border border-[#43f08a]/30 text-[10px] font-bold cursor-pointer"
+                            >
+                              ✅ W
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: sig.id, status: 'LOST' }),
+                                });
+                                const data = await res.json();
+                                if (data?.ok) {
+                                  setTgLedger(data.ledger);
+                                  loadRecapLedger();
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30 text-[10px] font-bold cursor-pointer"
+                            >
+                              ❌ L
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch('/api/admin/telegram-autopilot/grade', {
+                                  method: 'POST',
+                                  headers: { 'Content-Type': 'application/json' },
+                                  body: JSON.stringify({ id: sig.id, status: 'DELETE' }),
+                                });
+                                const data = await res.json();
+                                if (data?.ok) {
+                                  setTgLedger(data.ledger);
+                                  loadRecapLedger();
+                                }
+                              }}
+                              className="px-2 py-1 rounded bg-[#141e30] text-[#94a3b8] hover:text-rose-200 text-[10px] cursor-pointer"
+                            >
+                              🗑
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
-      </div>
+      )}
 
       {/* ===================================================================== */}
-      {/* СТЪПКА 3: ПРЕГЛЕД НА КАРТА 1 + КАРТА 2 И ГОТОВИТЕ ТЕКСТОВЕ            */}
+      {/* ТАБОВЕ 2, 3, 4, 5 И 6: СОЦИАЛНИТЕ МРЕЖИ С ДНЕВЕН ГРАФИК ПО ЧАСОВЕ      */}
       {/* ===================================================================== */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-7 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#43f08a]">
-              {contentMode === 'daily_recap'
-                ? 'КАРТА 1: ODDSPIRA 24H DAILY RECAP & VERIFIED LEDGER (1200×900 HD)'
-                : contentMode === 'top3_daily'
-                ? 'КАРТА 1: ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY (1200×900 HD)'
-                : 'КАРТА 1: ODDSPIRA PRO ARENA RADAR (1200×900 HD)'}
-            </span>
-            <button
-              type="button"
-              onClick={() => copySingleCardToClipboard(1)}
-              className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
-            >
-              📋 Копирай Карта 1 за Ctrl+V
-            </button>
-          </div>
-          <canvas
-            ref={card1CanvasRef}
-            width={1200}
-            height={900}
-            className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
-          />
-        </div>
+      {platformTab !== 'telegram' && (
+        <div className="space-y-4">
+          {/* 1. ДНЕВЕН ГРАФИК НА СИГНАЛИТЕ ПО ЧАСОВЕ ЗА ТЕКУЩАТА МРЕЖА (ЧЕРВЕНО / ЗЕЛЕНО) */}
+          <div className="p-3.5 rounded-xl bg-[#071320] border-2 border-[#43f08a]/50 space-y-2.5 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1c2e4a]">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded bg-[#43f08a] text-[#04120a] font-black text-[11px] uppercase">
+                  1. ДНЕВЕН ГРАФИК ПО ЧАСОВЕ ({todayStr})
+                </span>
+                <span className="text-xs font-black text-white uppercase">
+                  {platformTab === 'x_twitter' && '𝕏 СИГНАЛИ ЗА ПУСКАНЕ ДНЕС В X (TWITTER):'}
+                  {platformTab === 'facebook' && '📘 СИГНАЛИ ЗА ПУСКАНЕ ДНЕС ВЪВ FACEBOOK (ПОСТ + REELS):'}
+                  {platformTab === 'tiktok' && '🎵 СИГНАЛИ ЗА ПУСКАНЕ ДНЕС В TIKTOK (100% ZERO-BAN РЕЖИМ):'}
+                  {platformTab === 'instagram' && '📸 СИГНАЛИ ЗА ПУСКАНЕ ДНЕС В INSTAGRAM (ПОСТ + REELS):'}
+                  {platformTab === 'youtube_shorts' && '▶️ СИГНАЛИ ЗА ПУСКАНЕ ДНЕС В YOUTUBE SHORTS:'}
+                </span>
+              </div>
 
-        <div className="lg:col-span-5 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#43f08a]">
-              {contentMode === 'daily_recap'
-                ? 'КАРТА 2: КРИВА НА ПЕЧАЛБАТА & ОТЧЕТЕНИ МАЧОВЕ (900×900 HD)'
-                : contentMode === 'top3_daily'
-                ? 'КАРТА 2: TOP 3 PORTFOLIO MATRIX & POISSON xG RADAR (900×900 HD)'
-                : 'КАРТА 2: ГОЛОВА ВЪЛНА & ПОАСОН HEATMAP (900×900 HD)'}
-            </span>
-            <button
-              type="button"
-              onClick={() => copySingleCardToClipboard(2)}
-              className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
-            >
-              📋 Копирай Карта 2 за Ctrl+V
-            </button>
-          </div>
-          <canvas
-            ref={card2CanvasRef}
-            width={900}
-            height={900}
-            className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
-          />
-        </div>
-      </div>
+              <div className="flex items-center gap-2">
+                <span className="px-2.5 py-1 rounded bg-[#092618] border border-[#43f08a]/50 text-[#43f08a] font-black text-[11px]">
+                  🟢 ПУСНАТИ ДНЕС: {countPostedForNet(platformTab)} / {dailyScheduleSlots.length}
+                </span>
+                {countPostedForNet(platformTab) > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => clearNetworkPostedToday(platformTab)}
+                    className="px-2.5 py-1 rounded bg-[#132236] hover:bg-rose-500/25 text-[10px] font-bold text-rose-300 border border-rose-500/30 cursor-pointer"
+                  >
+                    ↺ Нулирай за тази мрежа
+                  </button>
+                )}
+              </div>
+            </div>
 
-      {/* Готови текстове: 1) Кратък туит за X, 2) Пълен текст за Facebook/Telegram, 3) 100% Безопасен текст за TikTok */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
-        <div className="lg:col-span-4 p-3 rounded-xl bg-[#090e18] border border-cyan-500/40 space-y-2">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] font-black text-cyan-300 uppercase">
-              𝕏 1. КРАТЪК ТУИТ ЗА X (ДО 280 ЗНАКА):
-            </span>
-            <span className="px-2 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] text-[10px] font-black">
-              ✅ {activeXTweet.length}/280
-            </span>
-          </div>
-          <textarea
-            readOnly
-            rows={7}
-            value={activeXTweet}
-            className="w-full p-2.5 rounded-lg bg-[#05080f] border border-cyan-500/30 text-white text-xs font-mono focus:outline-none"
-          />
-        </div>
+            {/* Списък на всички сигнали за деня по часове (започва с 09:00 Recap + 09:00 Top 3) */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+              {dailyScheduleSlots.map((slot) => {
+                const isPosted = isSlotPostedForNetwork(platformTab, slot.slotId);
+                const isSelected = activeSlotId === slot.slotId;
 
-        <div className="lg:col-span-4 p-3 rounded-xl bg-[#090e18] border border-blue-400/40 space-y-2">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-black text-blue-300 uppercase">
-              📘 / ✈️ 2. ЗА FACEBOOK & TELEGRAM:
-            </span>
-            <span className="text-[10px] text-[#94a3b8]">
-              {captionMode === 'bg' ? '🇧🇬 Български' : '🌍 Английски'}
-            </span>
-          </div>
-          <textarea
-            readOnly
-            rows={7}
-            value={activeCaption}
-            className="w-full p-2.5 rounded-lg bg-[#05080f] border border-[#1b283d] text-[#e2e8f0] text-xs font-mono focus:outline-none"
-          />
-        </div>
+                return (
+                  <div
+                    key={slot.slotId}
+                    onClick={() => {
+                      if (slot.mode === 'daily_recap') {
+                        loadRecapLedger();
+                        setContentMode('daily_recap');
+                      } else if (slot.mode === 'top3_daily') {
+                        setContentMode('top3_daily');
+                      } else if (slot.matchId) {
+                        setContentMode('match_signal');
+                        setSelectedId(slot.matchId);
+                      }
+                    }}
+                    className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#0c2b1d] border-[#43f08a] shadow-[0_0_18px_rgba(67,240,138,0.28)]'
+                        : isPosted
+                        ? 'bg-[#061811] border-[#43f08a]/40 opacity-85 hover:opacity-100'
+                        : 'bg-[#1a0a10] border-rose-500/50 hover:border-rose-400'
+                    }`}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded bg-[#050b14] border border-white/20 text-white font-black text-[10px]">
+                          ⏰ {slot.timeLabel}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                            isPosted
+                              ? 'bg-[#43f08a] text-[#04130a]'
+                              : 'bg-rose-600 text-white'
+                          }`}
+                        >
+                          {isPosted ? '🟢 ПУСНАТО' : '🔴 ЗА ПУСКАНЕ'}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/15 text-[#43f08a] font-black text-[10px]">
+                          {slot.badgeText}
+                        </span>
+                      </div>
+                      <div className="font-black text-white text-xs truncate mt-1">
+                        {slot.title}
+                      </div>
+                      <div className="text-[10px] text-[#94a3b8] truncate mt-0.5">
+                        {slot.subtitle}
+                      </div>
+                    </div>
 
-        <div className="lg:col-span-4 p-3 rounded-xl bg-[#110921] border-2 border-purple-400/60 space-y-2">
-          <div className="flex items-center justify-between gap-1">
-            <span className="text-[11px] font-black text-purple-300 uppercase">
-              🛡️ 3. САМО ЗА TIKTOK (100% БЕЗ БАН):
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                const safeText =
-                  contentMode === 'daily_recap'
-                    ? recapCaptionTikTokSafe
-                    : contentMode === 'top3_daily'
-                    ? top3CaptionTikTokSafe
-                    : matchCaptionTikTokSafe;
-                navigator.clipboard.writeText(safeText);
-                setCopyToast(
-                  '🛡️ Безопасният TikTok текст (без коефициенти, без линкове и без #ValueBetting) е копиран за Ctrl + V в TikTok!'
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSlotPostedForNetwork(platformTab, slot.slotId);
+                      }}
+                      title="Смени статуса Червено / Зелено"
+                      className={`px-2.5 py-1.5 rounded-lg font-black text-[10px] border shrink-0 cursor-pointer ${
+                        isPosted
+                          ? 'bg-[#122b20] hover:bg-rose-600/30 text-[#43f08a] hover:text-rose-200 border-[#43f08a]/40'
+                          : 'bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] border-[#43f08a]'
+                      }`}
+                    >
+                      {isPosted ? '↺ Върни 🔴' : '✓ Маркирай 🟢'}
+                    </button>
+                  </div>
                 );
-                setTimeout(() => setCopyToast(null), 5000);
-              }}
-              className="px-2 py-0.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-black cursor-pointer"
-            >
-              📋 Копирай за TikTok
-            </button>
+              })}
+            </div>
+
+            {/* Падащо меню за всички останали мачове + 3-те стила на картите */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 pt-2 border-t border-[#18263d]">
+              <div className="lg:col-span-6">
+                <select
+                  value={currentMatch.id}
+                  onChange={(e) => {
+                    setContentMode('match_signal');
+                    setSelectedId(e.target.value);
+                  }}
+                  className="w-full px-2.5 py-2 rounded-lg bg-[#080d17] border border-[#273854] text-white font-bold text-[11px] focus:outline-none focus:border-[#43f08a]"
+                >
+                  {topMatchesByEv.map((m, idx) => {
+                    const slotKey = `MATCH_${m.homeTeam.toLowerCase()}_${m.awayTeam.toLowerCase()}`;
+                    const posted = isSlotPostedForNetwork(platformTab, slotKey);
+                    return (
+                      <option key={m.id} value={m.id}>
+                        {posted ? '🟢 ПУСНАТО' : '🔴 ЗА ПУСКАНЕ'} | #{idx + 1} (+{m.edgePercent.toFixed(1)}% EV) |{' '}
+                        {m.homeTeam} vs {m.awayTeam} ({m.marketLabelEn} @{m.marketLine.toFixed(2)}) [{m.startTime}]
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+
+              <div className="lg:col-span-4 flex items-center gap-1.5">
+                {(Object.values(STUDIO_THEMES) as ThemePalette[]).map((th) => {
+                  const active = themeId === th.id;
+                  const shortLabel =
+                    th.id === 'cyber_arena'
+                      ? '⚡ 1. Cyber Neon'
+                      : th.id === 'champions_gold'
+                      ? '👑 2. Royal Gold'
+                      : '🌌 3. Opta Ultra';
+                  return (
+                    <button
+                      key={th.id}
+                      type="button"
+                      onClick={() => setThemeId(th.id)}
+                      className={`flex-1 py-2 px-2 rounded-lg font-black text-[10px] border cursor-pointer ${
+                        active
+                          ? 'bg-[#0b241c] text-[#43f08a] border-[#43f08a]'
+                          : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+                      }`}
+                    >
+                      {shortLabel}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="lg:col-span-2 flex items-center gap-1">
+                {platformTab === 'tiktok' ? (
+                  <span className="w-full py-2 px-2 rounded-lg bg-purple-600/30 border border-purple-400 text-purple-200 font-black text-[10px] text-center">
+                    🛡️ TikTok Safe EN
+                  </span>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setCaptionLang('en')}
+                      className={`flex-1 py-2 px-2 rounded-lg font-black text-[10px] border cursor-pointer ${
+                        captionLang === 'en'
+                          ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                          : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+                      }`}
+                    >
+                      🌍 EN
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCaptionLang('bg')}
+                      className={`flex-1 py-2 px-2 rounded-lg font-black text-[10px] border cursor-pointer ${
+                        captionLang === 'bg'
+                          ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                          : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+                      }`}
+                    >
+                      🇧🇬 БГ
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
           </div>
-          <textarea
-            readOnly
-            rows={7}
-            value={
-              contentMode === 'daily_recap'
-                ? recapCaptionTikTokSafe
-                : contentMode === 'top3_daily'
-                ? top3CaptionTikTokSafe
-                : matchCaptionTikTokSafe
-            }
-            className="w-full p-2.5 rounded-lg bg-[#070410] border border-purple-500/40 text-purple-100 text-xs font-mono focus:outline-none"
-          />
+
+          {/* ===================================================================== */}
+          {/* 2. КОНТРОЛЕН ПАНЕЛ С БУТОНИ САМО ЗА ИЗБРАНАТА СОЦИАЛНА МРЕЖА          */}
+          {/* ===================================================================== */}
+
+          {/* ТАБ 2: СОЦ. МРЕЖА X (TWITTER) */}
+          {platformTab === 'x_twitter' && (
+            <div className="p-4 rounded-xl bg-[#070d18] border-2 border-white/50 space-y-3 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded bg-white text-[#040914] font-black text-[11px] uppercase">
+                    𝕏 ТАБ 2 • ПУБЛИКУВАНЕ В X (TWITTER)
+                  </span>
+                  <h4 className="text-sm font-black text-white mt-1">
+                    Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
+                  </h4>
+                </div>
+                <span className="text-xs font-black text-[#43f08a]">
+                  Дължина на туита: {activeXTweet.length} / 280 знака
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handlePublishCardToX}
+                  disabled={isSendingX}
+                  className="md:col-span-2 py-3.5 px-4 rounded-xl bg-white hover:bg-neutral-200 text-[#040812] font-black text-sm cursor-pointer shadow-lg disabled:opacity-60"
+                >
+                  {isSendingX
+                    ? '𝕏 Подготовка за X...'
+                    : '𝕏 1-КЛИК: ПУСНИ В X (КОПИРА КАРТИТЕ ЗА Ctrl+V + ОТВАРЯ X + МАРКИРА 🟢)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markSlotPostedForNetwork('x_twitter', activeSlotId);
+                    navigator.clipboard?.writeText(activeXTweet).catch(() => {});
+                    downloadBothCardsPng();
+                    setCopyToast('🟢 Свалени са Карта 1 + Карта 2 (PNG), туитът е копиран и сигналът е маркиран в ЗЕЛЕНО за X!');
+                    setTimeout(() => setCopyToast(null), 6000);
+                  }}
+                  className="py-3.5 px-4 rounded-xl bg-[#132238] hover:bg-[#1b304f] text-cyan-300 border border-cyan-500/40 font-black text-xs cursor-pointer"
+                >
+                  📸 Свали 2-те Карти (PNG) + Копирай Туита
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ТАБ 3: ФЕЙСБУК (ПОСТ В КАНАЛА/СТРАНИЦАТА + VIDEO REELS) */}
+          {platformTab === 'facebook' && (
+            <div className="p-4 rounded-xl bg-[#071326] border-2 border-blue-400/60 space-y-3 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded bg-[#3b82f6] text-white font-black text-[11px] uppercase">
+                    📘 ТАБ 3 • ФЕЙСБУК ПОСТ В КАНАЛА + VIDEO REELS
+                  </span>
+                  <h4 className="text-sm font-black text-white mt-1">
+                    Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
+                  </h4>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* 1. Фейсбук Пост с 2-те Карти */}
+                <button
+                  type="button"
+                  onClick={() => handlePreparePostForPlatform('facebook')}
+                  className="py-3.5 px-4 rounded-xl bg-[#3b82f6] hover:bg-[#2563eb] text-white font-black text-xs sm:text-sm cursor-pointer shadow-lg text-left flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div>📘 1. ФЕЙСБУК ПОСТ (СВАЛИ 2-ТЕ КАРТИ + КОПИРАЙ ТЕКСТА)</div>
+                    <div className="text-[10px] text-blue-100 font-normal mt-0.5">
+                      Сваля Карта 1 и Карта 2, копира текста за Ctrl+V и маркира 🟢 ПУСНАТО
+                    </div>
+                  </div>
+                  <span className="px-2 py-1 rounded bg-black/25 text-[10px]">1-КЛИК</span>
+                </button>
+
+                {/* 2. Фейсбук Video Reels (9:16) */}
+                <button
+                  type="button"
+                  onClick={() => handleDownload916VideoForPlatform('facebook')}
+                  disabled={isRecordingVideo}
+                  className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm cursor-pointer shadow-lg text-left flex items-center justify-between gap-2 disabled:opacity-60"
+                >
+                  <div>
+                    <div>
+                      {isRecordingVideo
+                        ? `🎬 Записване на Facebook Reel... (${recordProgress}%)`
+                        : '🎬 2. ФЕЙСБУК REELS (СВАЛИ 9:16 ВИДЕО + КОПИРАЙ ТЕКСТА)'}
+                    </div>
+                    <div className="text-[10px] text-[#062e18] font-bold mt-0.5">
+                      Сваля 12-сек 9:16 HD Видео с обложка, копира текста и маркира 🟢 ПУСНАТО
+                    </div>
+                  </div>
+                  <span className="px-2 py-1 rounded bg-black/15 text-[10px]">9:16 REEL</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ТАБ 4: ТИКТОК (100% ZERO-BAN ЗАЩИТЕНО ВИДЕО И ТЕКСТ) */}
+          {platformTab === 'tiktok' && (
+            <div className="p-4 rounded-xl bg-[#120824] border-2 border-purple-400/70 space-y-3 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded bg-purple-500 text-white font-black text-[11px] uppercase">
+                    🎵 ТАБ 4 • ТИКТОК (100% ЗАЩИТА ПРОТИВ БАН)
+                  </span>
+                  <h4 className="text-sm font-black text-white mt-1">
+                    Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
+                  </h4>
+                  <p className="text-[11px] text-purple-200 mt-0.5">
+                    🛡️ В този таб видеото и текстът са автоматично пречистени (без коефициенти @2.35, без Kelly, без #ValueBetting и без линкове)!
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleDownload916VideoForPlatform('tiktok')}
+                  disabled={isRecordingVideo}
+                  className="md:col-span-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-emerald-400 hover:from-purple-400 hover:to-emerald-300 text-[#050811] font-black text-sm cursor-pointer shadow-lg disabled:opacity-60"
+                >
+                  {isRecordingVideo
+                    ? `🎵 Записване на TikTok Safe 9:16 Видео... (${recordProgress}%)`
+                    : '🎵 1-КЛИК: СВАЛИ TIKTOK 9:16 ВИДЕО (БЕЗ БАН) + КОПИРАЙ ТЕКСТА (МАРКИРА 🟢)'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markSlotPostedForNetwork('tiktok', activeSlotId);
+                    navigator.clipboard?.writeText(activeTikTokSafeCaption).catch(() => {});
+                    setCopyToast('🛡️ Безопасният текст за TikTok е копиран в клипборда и сигналът е маркиран в ЗЕЛЕНО!');
+                    setTimeout(() => setCopyToast(null), 5000);
+                  }}
+                  className="py-3.5 px-4 rounded-xl bg-[#1d1036] hover:bg-[#2a174d] text-purple-200 border border-purple-400/50 font-black text-xs cursor-pointer"
+                >
+                  📋 Копирай само TikTok-Safe Текста
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ТАБ 5: ИНСТАГРАМ (ПОСТ С КАРТИ + VIDEO REELS) */}
+          {platformTab === 'instagram' && (
+            <div className="p-4 rounded-xl bg-[#1c0c1b] border-2 border-pink-400/60 space-y-3 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded bg-gradient-to-r from-pink-500 to-amber-500 text-white font-black text-[11px] uppercase">
+                    📸 ТАБ 5 • ИНСТАГРАМ ПОСТ (2 КАРТИ) + VIDEO REELS
+                  </span>
+                  <h4 className="text-sm font-black text-white mt-1">
+                    Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
+                  </h4>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {/* 1. Инстаграм Пост (2 Карти) */}
+                <button
+                  type="button"
+                  onClick={() => handlePreparePostForPlatform('instagram')}
+                  className="py-3.5 px-4 rounded-xl bg-gradient-to-r from-pink-500 to-amber-500 hover:from-pink-400 hover:to-amber-400 text-white font-black text-xs sm:text-sm cursor-pointer shadow-lg text-left flex items-center justify-between gap-2"
+                >
+                  <div>
+                    <div>📸 1. ИНСТАГРАМ ПОСТ (СВАЛИ 2-ТЕ КАРТИ + КОПИРАЙ ТЕКСТА)</div>
+                    <div className="text-[10px] text-pink-100 font-normal mt-0.5">
+                      Сваля Карта 1 и Карта 2 за карусел пост, копира текста и маркира 🟢 ПУСНАТО
+                    </div>
+                  </div>
+                  <span className="px-2 py-1 rounded bg-black/25 text-[10px]">ПОСТ</span>
+                </button>
+
+                {/* 2. Инстаграм Video Reels (9:16 с автоматична центрирана обложка Cover Hook) */}
+                <button
+                  type="button"
+                  onClick={() => handleDownload916VideoForPlatform('instagram')}
+                  disabled={isRecordingVideo}
+                  className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm cursor-pointer shadow-lg text-left flex items-center justify-between gap-2 disabled:opacity-60"
+                >
+                  <div>
+                    <div>
+                      {isRecordingVideo
+                        ? `🎬 Записване на Instagram Reel... (${recordProgress}%)`
+                        : '🎬 2. ИНСТАГРАМ REELS (СВАЛИ 9:16 ВИДЕО С ОБЛОЖКА + ТЕКСТ)'}
+                    </div>
+                    <div className="text-[10px] text-[#062e18] font-bold mt-0.5">
+                      Сваля 9:16 HD Видео с автоматичен Cover Hook (0.0s–1.3s), копира текста и маркира 🟢
+                    </div>
+                  </div>
+                  <span className="px-2 py-1 rounded bg-black/15 text-[10px]">9:16 REEL</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* ТАБ 6: ЮТУБ ШОРТС (9:16 ВИДЕО + ЗАГЛАВИЕ И ОПИСАНИЕ) */}
+          {platformTab === 'youtube_shorts' && (
+            <div className="p-4 rounded-xl bg-[#1f0a10] border-2 border-rose-500/60 space-y-3 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="px-2.5 py-0.5 rounded bg-rose-600 text-white font-black text-[11px] uppercase">
+                    ▶️ ТАБ 6 • YOUTUBE SHORTS (9:16 ВИДЕО + ЗАГЛАВИЕ)
+                  </span>
+                  <h4 className="text-sm font-black text-white mt-1">
+                    Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
+                  </h4>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => handleDownload916VideoForPlatform('youtube_shorts')}
+                  disabled={isRecordingVideo}
+                  className="md:col-span-2 py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer shadow-lg disabled:opacity-60"
+                >
+                  {isRecordingVideo
+                    ? `▶️ Записване на YouTube Shorts 9:16 Видео... (${recordProgress}%)`
+                    : '▶️ 1-КЛИК: СВАЛИ 9:16 ВИДЕО ЗА YOUTUBE SHORTS + КОПИРАЙ ЗАГЛАВИЕТО (МАРКИРА 🟢)'}
+                </button>
+                <div className="grid grid-cols-2 gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSlotPostedForNetwork('youtube_shorts', activeSlotId);
+                      navigator.clipboard?.writeText(activeYouTubeTitle).catch(() => {});
+                      setCopyToast('▶️ Заглавието за YouTube Shorts е копирано в клипборда!');
+                      setTimeout(() => setCopyToast(null), 4000);
+                    }}
+                    className="py-2 px-2 rounded-xl bg-[#2b1219] hover:bg-[#3d1822] text-rose-200 border border-rose-500/40 font-black text-[11px] cursor-pointer"
+                  >
+                    📋 Копирай Заглавие
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      markSlotPostedForNetwork('youtube_shorts', activeSlotId);
+                      navigator.clipboard?.writeText(activeFullCaption).catch(() => {});
+                      setCopyToast('▶️ Описанието за YouTube Shorts е копирано в клипборда!');
+                      setTimeout(() => setCopyToast(null), 4000);
+                    }}
+                    className="py-2 px-2 rounded-xl bg-[#2b1219] hover:bg-[#3d1822] text-white border border-rose-500/40 font-black text-[11px] cursor-pointer"
+                  >
+                    📋 Копирай Описание
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ===================================================================== */}
+          {/* 3. ПРЕГЛЕД НА КАРТА 1 + КАРТА 2 И ТЕКСТА ЗА ТЕКУЩАТА МРЕЖА            */}
+          {/* ===================================================================== */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+            <div className="lg:col-span-7 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-[#43f08a]">
+                  {contentMode === 'daily_recap'
+                    ? 'КАРТА 1: 24H DAILY RECAP & VERIFIED LEDGER (1200×900 HD)'
+                    : contentMode === 'top3_daily'
+                    ? 'КАРТА 1: TOP 3 +EV SIGNALS OF THE DAY (1200×900 HD)'
+                    : 'КАРТА 1: ODDSPIRA PRO ARENA RADAR (1200×900 HD)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copySingleCardToClipboard(1)}
+                  className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
+                >
+                  📋 Копирай Карта 1 (Ctrl+V)
+                </button>
+              </div>
+              <canvas
+                ref={card1CanvasRef}
+                width={1200}
+                height={900}
+                className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
+              />
+            </div>
+
+            <div className="lg:col-span-5 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-[#43f08a]">
+                  {contentMode === 'daily_recap'
+                    ? 'КАРТА 2: КРИВА НА ПЕЧАЛБАТА & ОТЧЕТЕНИ МАЧОВЕ (900×900 HD)'
+                    : contentMode === 'top3_daily'
+                    ? 'КАРТА 2: TOP 3 PORTFOLIO MATRIX & xG RADAR (900×900 HD)'
+                    : 'КАРТА 2: ГОЛОВА ВЪЛНА & ПОАСОН HEATMAP (900×900 HD)'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => copySingleCardToClipboard(2)}
+                  className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
+                >
+                  📋 Копирай Карта 2 (Ctrl+V)
+                </button>
+              </div>
+              <canvas
+                ref={card2CanvasRef}
+                width={900}
+                height={900}
+                className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
+              />
+            </div>
+          </div>
+
+          {/* Текстова кутия САМО за активния таб (без претрупване!) */}
+          <div className="p-3.5 rounded-xl bg-[#090e18] border border-[#1e2c44] space-y-2">
+            {platformTab === 'x_twitter' && (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-white uppercase">
+                    𝕏 ГОТОВ ТЕКСТ ЗА X / TWITTER ({activeXTweet.length}/280 знака):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(activeXTweet);
+                      setCopyToast('✓ Текстът за X е копиран!');
+                      setTimeout(() => setCopyToast(null), 3500);
+                    }}
+                    className="px-3 py-1 rounded bg-white text-[#040914] font-black text-[11px] cursor-pointer"
+                  >
+                    📋 Копирай Туита
+                  </button>
+                </div>
+                <textarea
+                  readOnly
+                  rows={6}
+                  value={activeXTweet}
+                  className="w-full p-2.5 rounded-lg bg-[#05080f] border border-white/20 text-white text-xs font-mono focus:outline-none"
+                />
+              </>
+            )}
+
+            {(platformTab === 'facebook' || platformTab === 'instagram') && (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-blue-300 uppercase">
+                    {platformTab === 'facebook'
+                      ? '📘 ГОТОВ ТЕКСТ ЗА ФЕЙСБУК (ПОСТ & REELS):'
+                      : '📸 ГОТОВ ТЕКСТ ЗА ИНСТАГРАМ (ПОСТ & REELS):'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(activeFullCaption);
+                      setCopyToast('✓ Текстът е копиран в клипборда!');
+                      setTimeout(() => setCopyToast(null), 3500);
+                    }}
+                    className="px-3 py-1 rounded bg-[#3b82f6] text-white font-black text-[11px] cursor-pointer"
+                  >
+                    📋 Копирай Текста
+                  </button>
+                </div>
+                <textarea
+                  readOnly
+                  rows={7}
+                  value={activeFullCaption}
+                  className="w-full p-2.5 rounded-lg bg-[#05080f] border border-blue-500/30 text-white text-xs font-mono focus:outline-none"
+                />
+              </>
+            )}
+
+            {platformTab === 'tiktok' && (
+              <>
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-purple-300 uppercase">
+                    🛡️ ГОТОВ БЕЗОПАСЕН ТЕКСТ ЗА TIKTOK (100% БЕЗ ЗАБРАНЕНИ ДУМИ, КОЕФИЦИЕНТИ И ЛИНКОВЕ):
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(activeTikTokSafeCaption);
+                      setCopyToast('🛡️ Безопасният TikTok текст е копиран!');
+                      setTimeout(() => setCopyToast(null), 3500);
+                    }}
+                    className="px-3 py-1 rounded bg-purple-600 text-white font-black text-[11px] cursor-pointer"
+                  >
+                    📋 Копирай TikTok Текста
+                  </button>
+                </div>
+                <textarea
+                  readOnly
+                  rows={7}
+                  value={activeTikTokSafeCaption}
+                  className="w-full p-2.5 rounded-lg bg-[#070410] border border-purple-500/40 text-purple-100 text-xs font-mono focus:outline-none"
+                />
+              </>
+            )}
+
+            {platformTab === 'youtube_shorts' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-rose-300 uppercase">
+                      ▶️ 1. ЗАГЛАВИЕ ЗА YOUTUBE SHORTS (TITLE):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(activeYouTubeTitle);
+                        setCopyToast('▶️ Заглавието за YouTube Shorts е копирано!');
+                        setTimeout(() => setCopyToast(null), 3500);
+                      }}
+                      className="px-2.5 py-1 rounded bg-rose-600 text-white font-black text-[10px] cursor-pointer"
+                    >
+                      📋 Копирай Заглавието
+                    </button>
+                  </div>
+                  <textarea
+                    readOnly
+                    rows={3}
+                    value={activeYouTubeTitle}
+                    className="w-full p-2.5 rounded-lg bg-[#05080f] border border-rose-500/30 text-white text-xs font-mono focus:outline-none"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-black text-rose-300 uppercase">
+                      ▶️ 2. ОПИСАНИЕ ЗА YOUTUBE SHORTS (DESCRIPTION):
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(activeFullCaption);
+                        setCopyToast('▶️ Описанието за YouTube Shorts е копирано!');
+                        setTimeout(() => setCopyToast(null), 3500);
+                      }}
+                      className="px-2.5 py-1 rounded bg-[#2b1219] text-rose-200 border border-rose-500/40 font-black text-[10px] cursor-pointer"
+                    >
+                      📋 Копирай Описанието
+                    </button>
+                  </div>
+                  <textarea
+                    readOnly
+                    rows={5}
+                    value={activeFullCaption}
+                    className="w-full p-2.5 rounded-lg bg-[#05080f] border border-rose-500/30 text-white text-xs font-mono focus:outline-none"
+                  />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
