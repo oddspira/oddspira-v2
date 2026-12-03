@@ -1,6 +1,72 @@
 import { useState, useEffect, useRef } from 'react';
 import { Match } from '../types';
 
+export type StudioThemeId = 'cyber_arena' | 'champions_gold' | 'opta_broadcast';
+
+interface ThemePalette {
+  id: StudioThemeId;
+  name: string;
+  subtitle: string;
+  bgStart: string;
+  bgMid: string;
+  bgEnd: string;
+  primary: string;
+  secondary: string;
+  accentGold: string;
+  cardBg: string;
+  cardBorder: string;
+  homeGlow: string;
+  awayGlow: string;
+}
+
+const STUDIO_THEMES: Record<StudioThemeId, ThemePalette> = {
+  cyber_arena: {
+    id: 'cyber_arena',
+    name: '⚡ 1. Cyber Arena Neon',
+    subtitle: 'Изумруден & Циан Неон • 3D Прожектори • H2H Дуел',
+    bgStart: '#030811',
+    bgMid: '#071824',
+    bgEnd: '#03070e',
+    primary: '#00FF87',
+    secondary: '#00E5FF',
+    accentGold: '#FACC15',
+    cardBg: 'rgba(8, 20, 33, 0.88)',
+    cardBorder: 'rgba(0, 255, 135, 0.32)',
+    homeGlow: '#00FF87',
+    awayGlow: '#00E5FF',
+  },
+  champions_gold: {
+    id: 'champions_gold',
+    name: '👑 2. Champions Royal Gold',
+    subtitle: 'VIP Обсидиан & Кралско Злато • Дерби Издание',
+    bgStart: '#080705',
+    bgMid: '#17130a',
+    bgEnd: '#060504',
+    primary: '#F59E0B',
+    secondary: '#00FF87',
+    accentGold: '#FDE047',
+    cardBg: 'rgba(20, 17, 11, 0.90)',
+    cardBorder: 'rgba(245, 158, 11, 0.42)',
+    homeGlow: '#F59E0B',
+    awayGlow: '#00FF87',
+  },
+  opta_broadcast: {
+    id: 'opta_broadcast',
+    name: '🌌 3. Opta Broadcast Ultra',
+    subtitle: 'Sky Sports TV Стил • Кобалт, Циан & Лилав Холограм',
+    bgStart: '#05081a',
+    bgMid: '#0d1636',
+    bgEnd: '#040613',
+    primary: '#00F0FF',
+    secondary: '#A855F7',
+    accentGold: '#00FF87',
+    cardBg: 'rgba(11, 19, 45, 0.88)',
+    cardBorder: 'rgba(0, 240, 255, 0.35)',
+    homeGlow: '#00F0FF',
+    awayGlow: '#A855F7',
+  },
+};
+
 interface SocialMatchOption {
   id: string;
   leagueId?: number;
@@ -12,6 +78,9 @@ interface SocialMatchOption {
   startTime: string;
   xgHome: number;
   xgAway: number;
+  homeProbPercent: number;
+  drawProbPercent: number;
+  awayProbPercent: number;
   marketKey: 'over25' | 'bttsYes' | 'home' | 'away';
   marketLabelBg: string;
   marketLabelEn: string;
@@ -22,7 +91,7 @@ interface SocialMatchOption {
   edgePercent: number;
   kellyPercent: number;
   last10Goals: number[];
-  topScores: { score: string; prob: string; isHot: boolean }[];
+  topScores: { score: string; prob: string; probNum: number; isHot: boolean }[];
 }
 
 function buildPoissonMatrix4x4(lambdaH: number, lambdaA: number) {
@@ -48,6 +117,7 @@ function buildPoissonMatrix4x4(lambdaH: number, lambdaA: number) {
   return cells.map((cell) => ({
     score: cell.score,
     prob: cell.prob,
+    probNum: cell.probNum,
     isHot: top2Scores.has(cell.score),
   }));
 }
@@ -73,15 +143,18 @@ function generateDeterministicLast10(home: string, away: string, totalXg: number
 }
 
 const TOP_LEAGUE_IDS = new Set([2, 3, 39, 140, 135, 78, 61, 848]);
+const MODERN_FONT = '"Segoe UI", "Inter", system-ui, -apple-system, sans-serif';
 
 export function AdminSocialStudioTab() {
   const [matches, setMatches] = useState<SocialMatchOption[]>([]);
   const [selectedId, setSelectedId] = useState<string>('');
+  const [themeId, setThemeId] = useState<StudioThemeId>('cyber_arena');
   const [sortMode, setSortMode] = useState<'highest_ev' | 'top_leagues' | 'kickoff'>('highest_ev');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [captionMode, setCaptionMode] = useState<'bg' | 'tiktok_safe' | 'en'>('bg');
+  const [captionMode, setCaptionMode] = useState<'bg' | 'tiktok_safe' | 'en'>('en');
   const [isRecordingVideo, setIsRecordingVideo] = useState<boolean>(false);
   const [recordProgress, setRecordProgress] = useState<number>(0);
+  const [isSendingTelegram, setIsSendingTelegram] = useState<boolean>(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
 
   const card1CanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -99,7 +172,6 @@ export function AdminSocialStudioTab() {
           timeZone: 'Europe/Sofia',
         });
 
-        // Keep ONLY upcoming matches that have NOT started yet
         const nowMs = Date.now();
         const upcomingOnly = allRaw.filter((m) => {
           if (m.status !== 'SCHEDULED') return false;
@@ -113,12 +185,17 @@ export function AdminSocialStudioTab() {
           }
           return true;
         });
-        const rawList: Match[] = upcomingOnly.length > 0 ? upcomingOnly : allRaw.filter((m) => m.status === 'SCHEDULED');
+        const rawList: Match[] =
+          upcomingOnly.length > 0 ? upcomingOnly : allRaw.filter((m) => m.status === 'SCHEDULED');
 
         const mapped: SocialMatchOption[] = rawList.map((m) => {
           const xgH = Number(m.fairOdds?.expectedGoalsHome || 1.65);
           const xgA = Number(m.fairOdds?.expectedGoalsAway || 1.25);
           const totalXg = xgH + xgA;
+
+          const hProb = Number(((m.fairOdds?.homeProb || 0.46) * 100).toFixed(0));
+          const dProb = Number(((m.fairOdds?.drawProb || 0.26) * 100).toFixed(0));
+          const aProb = Math.max(5, 100 - hProb - dProb);
 
           const sel = String(m.valueBetDetected?.selection || 'over25');
           let marketKey: 'over25' | 'bttsYes' | 'home' | 'away' = 'over25';
@@ -132,7 +209,7 @@ export function AdminSocialStudioTab() {
           if (sel === 'home') {
             marketKey = 'home';
             marketLabelBg = `Победа за ${m.homeTeam}`;
-            marketLabelEn = `${m.homeTeam} to Win`;
+            marketLabelEn = `${m.homeTeam} to Win (1)`;
             marketLabelSafe = `Предимство: ${m.homeTeam}`;
             marketLine = Number(m.bookmakerOdds?.home || 1.95);
             fairLine = Number(m.fairOdds?.fairHomeOdds || 1.85);
@@ -140,15 +217,15 @@ export function AdminSocialStudioTab() {
           } else if (sel === 'away') {
             marketKey = 'away';
             marketLabelBg = `Победа за ${m.awayTeam}`;
-            marketLabelEn = `${m.awayTeam} to Win`;
+            marketLabelEn = `${m.awayTeam} to Win (2)`;
             marketLabelSafe = `Предимство: ${m.awayTeam}`;
             marketLine = Number(m.bookmakerOdds?.away || 2.25);
             fairLine = Number(m.fairOdds?.fairAwayOdds || 2.1);
             modelProbPercent = Number(((m.fairOdds?.awayProb || 0.47) * 100).toFixed(1));
           } else if (sel === 'bttsYes') {
             marketKey = 'bttsYes';
-            marketLabelBg = 'Гол/Гол (Двата отбора да отбележат)';
-            marketLabelEn = 'Both Teams To Score (BTTS Yes)';
+            marketLabelBg = 'Гол/Гол (Двата отбора)';
+            marketLabelEn = 'Both Teams To Score (BTTS)';
             marketLabelSafe = 'Гол/Гол (xG Модел)';
             marketLine = Number(m.bookmakerOdds?.bttsYes || 1.78);
             fairLine = Number(m.fairOdds?.bttsProb ? 1 / m.fairOdds.bttsProb : 1.7);
@@ -158,19 +235,22 @@ export function AdminSocialStudioTab() {
           if (fairLine >= marketLine) {
             fairLine = Number((marketLine / 1.045).toFixed(2));
           }
-          const computedEdge = Number((((marketLine / fairLine - 1) * 100) || 2.5).toFixed(1));
+          const computedEdge = Number(((marketLine / fairLine - 1) * 100 || 2.5).toFixed(1));
           const edgePercent = Math.max(
             computedEdge,
             Number(m.valueBetDetected?.evPercent || computedEdge)
           );
           const kellyPercent = Number(
-            Math.max(0.5, Math.min(5, 0.25 * (edgePercent / Math.max(0.2, marketLine - 1)))).toFixed(1)
+            Math.max(
+              0.5,
+              Math.min(5, 0.25 * (edgePercent / Math.max(0.2, marketLine - 1)))
+            ).toFixed(1)
           );
 
           return {
             id: m.id,
             leagueId: m.leagueId,
-            league: m.league || 'Европейски Футбол',
+            league: m.league || 'First League',
             homeTeam: m.homeTeam,
             awayTeam: m.awayTeam,
             homeLogo: m.homeLogo,
@@ -178,6 +258,9 @@ export function AdminSocialStudioTab() {
             startTime: m.startTime || '20:00',
             xgHome: Number(xgH.toFixed(2)),
             xgAway: Number(xgA.toFixed(2)),
+            homeProbPercent: hProb,
+            drawProbPercent: dProb,
+            awayProbPercent: aProb,
             marketKey,
             marketLabelBg,
             marketLabelEn,
@@ -192,7 +275,6 @@ export function AdminSocialStudioTab() {
           };
         });
 
-        // Sort strictly by highest +EV % first by default!
         mapped.sort((a, b) => b.edgePercent - a.edgePercent);
 
         setMatches(mapped);
@@ -231,10 +313,10 @@ export function AdminSocialStudioTab() {
   const currentMatch =
     matches.find((m) => m.id === selectedId) || sortedMatches[0] || matches[0] || null;
 
-  // Draw Card 1 & Card 2 whenever currentMatch or captionMode changes
   useEffect(() => {
     if (!currentMatch) return;
     let isCancelled = false;
+    const theme = STUDIO_THEMES[themeId];
 
     const loadImg = (url?: string): Promise<HTMLImageElement | null> =>
       new Promise((resolve) => {
@@ -250,21 +332,25 @@ export function AdminSocialStudioTab() {
       ([homeImg, awayImg]) => {
         if (isCancelled) return;
         if (card1CanvasRef.current) {
-          drawCard1Radar(
+          drawCard1RadarPro(
             card1CanvasRef.current,
             currentMatch,
             homeImg,
             awayImg,
-            captionMode === 'tiktok_safe'
+            captionMode === 'tiktok_safe',
+            captionMode === 'en',
+            theme
           );
         }
         if (card2CanvasRef.current) {
-          drawCard2Analytics(
+          drawCard2AnalyticsPro(
             card2CanvasRef.current,
             currentMatch,
             homeImg,
             awayImg,
-            captionMode === 'tiktok_safe'
+            captionMode === 'tiktok_safe',
+            captionMode === 'en',
+            theme
           );
         }
       }
@@ -273,12 +359,12 @@ export function AdminSocialStudioTab() {
     return () => {
       isCancelled = true;
     };
-  }, [currentMatch, captionMode]);
+  }, [currentMatch, captionMode, themeId]);
 
   if (!currentMatch) {
     return (
       <div className="p-6 rounded-xl bg-[#0e1524] border border-[#223049] text-center text-xs font-mono text-[#94a3b8]">
-        Зареждане на реалните мачове за деня в Социалното Студио...
+        Зареждане на реалните предстоящи мачове в Социалното Студио...
       </div>
     );
   }
@@ -289,16 +375,14 @@ export function AdminSocialStudioTab() {
   const captionTextBg = [
     `🎯 ОТКРИТА МАТЕМАТИЧЕСКА СТОЙНОСТ (+EV)`,
     ``,
-    `⚽ ${currentMatch.homeTeam} срещу ${currentMatch.awayTeam} • ${todayStr} (${currentMatch.startTime})`,
+    `⚽ ${currentMatch.homeTeam} срещу ${currentMatch.awayTeam} • ${todayStr} (${currentMatch.startTime} EET)`,
     `🏆 ${currentMatch.league}`,
     `📊 Прогноза на модела: ${currentMatch.marketLabelBg}`,
     `📈 Очаквани голове (Поасон xG): ${currentMatch.xgHome} срещу ${currentMatch.xgAway} (Общо: ${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG)`,
     ``,
-    `💎 Линия: @${currentMatch.marketLine.toFixed(2)} (Реален Fair Коеф.: @${currentMatch.fairLine.toFixed(2)})`,
+    `💎 Коеф.: @${currentMatch.marketLine.toFixed(2)} (Реален Fair Коеф.: @${currentMatch.fairLine.toFixed(2)})`,
     `🔥 Математическо предимство: +${currentMatch.edgePercent.toFixed(1)}% EV • Вероятност: ${currentMatch.modelProbPercent}%`,
     `✅ Статистическа форма: ${hitsCount}/10 мача над линията (${hitsCount * 10}%)`,
-    ``,
-    `💬 Какъв е вашият точен резултат за мача? Пишете в коментарите! 👇`,
     ``,
     `🌐 Пълен Поасон Анализ: https://oddspira.com/analysis`,
     `⚡ Безплатни Сигнали в Телеграм: https://t.me/oddspira`,
@@ -315,26 +399,27 @@ export function AdminSocialStudioTab() {
     `📊 Статистически индекс: ${currentMatch.marketLine.toFixed(2)} срещу Реален индекс ${currentMatch.fairLine.toFixed(2)} (+${currentMatch.edgePercent.toFixed(1)}% отклонение)`,
     `✅ Форма в последните 10 мача: ${hitsCount}/10 над линията (${hitsCount * 10}%)`,
     ``,
-    `💬 Съгласни ли сте с компютърния модел за този мач? Напишете вашата прогноза за точен резултат в коментарите! 👇`,
+    `💬 Какъв е вашият точен резултат за мача? Напишете в коментарите! 👇`,
     ``,
     `#Oddspira #Футбол #ФутболнаСтатистика #xG #FootballAnalytics #FootballStats #SoccerData`,
   ].join('\n');
 
   const captionTextEn = [
-    `🎯 QUANT VALUE DETECTED`,
+    `🎯 QUANT VALUE DETECTED (+${currentMatch.edgePercent.toFixed(1)}% EV)`,
     ``,
-    `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} · ${todayStr} ${currentMatch.startTime}`,
+    `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} • ${todayStr} (${currentMatch.startTime} EET)`,
     `🏆 ${currentMatch.league}`,
-    `📊 Model Selection: ${currentMatch.marketLabelEn}`,
+    `📊 Model Pick: ${currentMatch.marketLabelEn}`,
     `📈 Projected xG: ${currentMatch.xgHome} vs ${currentMatch.xgAway} (Total: ${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG)`,
     ``,
-    `💎 Line ${currentMatch.marketLine.toFixed(2)} (Fair ${currentMatch.fairLine.toFixed(2)}) · 🔥 +${currentMatch.edgePercent.toFixed(1)}% Edge`,
-    `✅ Model Probability: ${currentMatch.modelProbPercent}% · Form: ${hitsCount}/10 (${hitsCount * 10}%)`,
+    `💎 Bookmaker Odds: @${currentMatch.marketLine.toFixed(2)} (Fair Value: @${currentMatch.fairLine.toFixed(2)})`,
+    `🔥 Mathematical Edge: +${currentMatch.edgePercent.toFixed(1)}% EV • 0.25x Kelly: ${currentMatch.kellyPercent}%`,
+    `✅ Model Probability: ${currentMatch.modelProbPercent}% • Trend Form: ${hitsCount}/10 (${hitsCount * 10}%)`,
     ``,
-    `🌐 Live Poisson Matrix: https://oddspira.com/analysis`,
-    `⚡ Free Signals: https://t.me/oddspira`,
+    `🌐 Live Poisson Matrix & xG Simulator: https://oddspira.com/analysis`,
+    `⚡ Free Automated Signals: https://t.me/oddspira`,
     ``,
-    `#Oddspira #FootballAnalytics #xG #Poisson #FootballStats`,
+    `#Oddspira #FootballAnalytics #xG #Poisson #ValueBetting #FootballStats`,
   ].join('\n');
 
   const activeCaption =
@@ -347,20 +432,49 @@ export function AdminSocialStudioTab() {
   const handleDownloadCards = () => {
     if (card1CanvasRef.current) {
       const a1 = document.createElement('a');
-      a1.download = `oddspira-card1-radar-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}.png`;
+      a1.download = `oddspira-card1-${themeId}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}.png`;
       a1.href = card1CanvasRef.current.toDataURL('image/png', 1.0);
       a1.click();
     }
     setTimeout(() => {
       if (card2CanvasRef.current) {
         const a2 = document.createElement('a');
-        a2.download = `oddspira-card2-matrix-${currentMatch.awayTeam.toLowerCase().replace(/\s+/g, '-')}.png`;
+        a2.download = `oddspira-card2-${themeId}-${currentMatch.awayTeam.toLowerCase().replace(/\s+/g, '-')}.png`;
         a2.href = card2CanvasRef.current.toDataURL('image/png', 1.0);
         a2.click();
       }
     }, 350);
-    setCopyToast('✓ Свалени са и двете HD графики (Карта 1 + Карта 2)!');
+    setCopyToast('✓ Свалени са и двете HD графики (Карта 1 + Карта 2) за X / Facebook / Instagram!');
     setTimeout(() => setCopyToast(null), 4000);
+  };
+
+  const handlePublishCardToTelegram = async () => {
+    if (!card1CanvasRef.current || isSendingTelegram) return;
+    setIsSendingTelegram(true);
+    try {
+      const imageDataUrl = card1CanvasRef.current.toDataURL('image/png', 0.95);
+      const res = await fetch('/api/admin/telegram-autopilot/send-studio-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageDataUrl,
+          caption: captionTextEn,
+          fixture: `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`,
+        }),
+      });
+      const data = await res.json();
+      setCopyToast(
+        data?.liveSent
+          ? '✈️ Успешно публикувано! HD Картата + Сигналът на английски са изпратени в Telegram канала (@oddspira)!'
+          : `ℹ️ Статус: ${data?.description || 'Готово'}`
+      );
+      setTimeout(() => setCopyToast(null), 5000);
+    } catch {
+      setCopyToast('⚠️ Възникна грешка при изпращане към Telegram.');
+      setTimeout(() => setCopyToast(null), 4000);
+    } finally {
+      setIsSendingTelegram(false);
+    }
   };
 
   const handleDownloadTikTokSafeVideo = async () => {
@@ -407,13 +521,14 @@ export function AdminSocialStudioTab() {
     rec.start();
     const durationMs = 12000;
     const start = performance.now();
+    const theme = STUDIO_THEMES[themeId];
 
     while (performance.now() - start < durationMs) {
       const elapsed = performance.now() - start;
       const t = elapsed / 1000;
       setRecordProgress(Math.min(99, Math.round((elapsed / durationMs) * 100)));
 
-      drawVerticalTikTokSafeFrame(ctx, currentMatch, t, hitsCount);
+      drawVerticalTikTokSafeFramePro(ctx, currentMatch, t, hitsCount, theme);
       await new Promise((r) => setTimeout(r, 33));
     }
 
@@ -422,21 +537,45 @@ export function AdminSocialStudioTab() {
 
   return (
     <div className="space-y-4 text-xs font-mono">
-      {/* Header Banner */}
-      <div className="p-4 rounded-xl bg-gradient-to-r from-[#092218] via-[#0d1829] to-[#092218] border border-[#43f08a]/40 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <div className="text-[11px] font-bold text-[#43f08a] uppercase tracking-wider">
-            📸 ODDSPIRA QUANT SOCIAL STUDIO • САМО ЗА АДМИНИСТРАТОР
+      {/* Designer Theme Picker (3 Ultra-Premium Visual Templates) */}
+      <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#081b15] via-[#0c1628] to-[#141024] border border-[#43f08a]/40 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <span className="text-[11px] font-black text-[#43f08a] uppercase tracking-wider">
+              🎨 ИЗБЕРИ ДИЗАЙНЕРСКИ ШАБЛОН ЗА ГРАФИКИТЕ (СМЯНА С 1 КЛИК НА ЖИВО):
+            </span>
           </div>
-          <p className="text-[#cbd5e1] text-xs mt-1">
-            Автоматично генерира нашия уникален двоен сет от графики (Карта 1: Мач Радар + Карта 2:
-            Графика на Головете &amp; Поасон Матрица) и 100% TikTok-безопасно 9:16 видео без думи за
-            хазарт.
-          </p>
+          <span className="text-[10px] text-[#94a3b8]">
+            3D Прожектори • Векторно Лого • H2H xG Барове • Поасон Heatmap
+          </span>
         </div>
-        <div className="px-3 py-2 rounded-lg bg-[#08121e] border border-[#22344f] text-[11px] text-[#94a3b8]">
-          ⏰ Фиксиран График: <span className="text-[#43f08a] font-bold">12:30 ч.</span> &amp;{' '}
-          <span className="text-[#43f08a] font-bold">17:30 ч.</span>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {(Object.values(STUDIO_THEMES) as ThemePalette[]).map((th) => {
+            const active = themeId === th.id;
+            return (
+              <button
+                key={th.id}
+                type="button"
+                onClick={() => setThemeId(th.id)}
+                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                  active
+                    ? 'bg-[#0b241c] border-[#43f08a] shadow-[0_0_20px_rgba(67,240,138,0.25)]'
+                    : 'bg-[#080d18] border-[#1e2c45] hover:border-[#43f08a]/50'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-black text-white text-xs">{th.name}</span>
+                  {active && (
+                    <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04120a] text-[10px] font-black">
+                      АКТИВЕН
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10px] text-[#94a3b8] mt-1">{th.subtitle}</div>
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -450,7 +589,7 @@ export function AdminSocialStudioTab() {
       <div className="p-3.5 rounded-xl bg-[#0b1322] border border-[#1e2e4a] space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-bold text-[#43f08a] uppercase">
-            🔥 ТОП 5 МАЧА С НАЙ-ВИСОК +EV ЗА ДЕНЯ (ИЗБОР С 1 КЛИК):
+            🔥 ТОП 5 НЕЗАПОЧНАЛИ МАЧА С НАЙ-ВИСОК +EV (ИЗБОР С 1 КЛИК):
           </span>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-[10px] text-[#94a3b8]">Подреди списъка:</span>
@@ -517,7 +656,7 @@ export function AdminSocialStudioTab() {
                   {m.homeTeam} vs {m.awayTeam}
                 </div>
                 <div className="text-[10px] text-[#94a3b8] truncate mt-0.5">
-                  {m.marketLabelBg} @{m.marketLine.toFixed(2)} • {m.startTime}
+                  {m.marketLabelEn} @{m.marketLine.toFixed(2)} • {m.startTime}
                 </div>
               </button>
             );
@@ -525,17 +664,11 @@ export function AdminSocialStudioTab() {
         </div>
       </div>
 
-      {/* Match Selector & Mode Controls */}
+      {/* Match Selector & Language/Safety Mode Controls */}
       <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42]">
         <div className="md:col-span-5">
           <label className="block text-[11px] text-[#94a3b8] uppercase font-bold mb-1.5">
-            1. Всички Мачове ({sortedMatches.length} мача — подредени по{' '}
-            {sortMode === 'highest_ev'
-              ? 'Най-Висок +EV %'
-              : sortMode === 'top_leagues'
-              ? 'Топ Първенства'
-              : 'Начален Час'}
-            ):
+            1. Предстоящи Незапочнали Мачове ({sortedMatches.length}):
           </label>
           <select
             value={currentMatch.id}
@@ -544,7 +677,7 @@ export function AdminSocialStudioTab() {
           >
             {sortedMatches.map((m) => (
               <option key={m.id} value={m.id}>
-                🔥 +{m.edgePercent.toFixed(1)}% EV | {m.homeTeam} vs {m.awayTeam} ({m.marketLabelBg}{' '}
+                🔥 +{m.edgePercent.toFixed(1)}% EV | {m.homeTeam} vs {m.awayTeam} ({m.marketLabelEn}{' '}
                 @{m.marketLine.toFixed(2)}) • [{m.league} {m.startTime}]
               </option>
             ))}
@@ -559,16 +692,27 @@ export function AdminSocialStudioTab() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Напр. Real, Arsenal, Cup..."
+            placeholder="Напр. Real, Arsenal, Levski..."
             className="w-full px-3 py-2.5 rounded-lg bg-[#080d17] border border-[#273854] text-white text-xs focus:outline-none focus:border-[#43f08a]"
           />
         </div>
 
         <div className="md:col-span-4">
           <label className="block text-[11px] text-[#94a3b8] uppercase font-bold mb-1.5">
-            2. Избери Режим на Текста и Защита:
+            2. Език на Картите &amp; Защита:
           </label>
           <div className="grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setCaptionMode('en')}
+              className={`px-2 py-2 rounded-lg font-bold text-[10px] border cursor-pointer ${
+                captionMode === 'en'
+                  ? 'bg-[#092618] text-[#43f08a] border-[#43f08a]'
+                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+              }`}
+            >
+              🌍 EN (World/X/TG)
+            </button>
             <button
               type="button"
               onClick={() => setCaptionMode('bg')}
@@ -578,7 +722,7 @@ export function AdminSocialStudioTab() {
                   : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
               }`}
             >
-              🇧🇬 БГ (X/FB/IG)
+              🇧🇬 БГ (FB/IG)
             </button>
             <button
               type="button"
@@ -591,55 +735,48 @@ export function AdminSocialStudioTab() {
             >
               🛡️ TikTok-Safe
             </button>
-            <button
-              type="button"
-              onClick={() => setCaptionMode('en')}
-              className={`px-2 py-2 rounded-lg font-bold text-[10px] border cursor-pointer ${
-                captionMode === 'en'
-                  ? 'bg-[#092618] text-[#43f08a] border-[#43f08a]'
-                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-              }`}
-            >
-              🌍 EN (World)
-            </button>
           </div>
         </div>
       </div>
 
-      {/* Live Dual Preview (Card 1 + Card 2 side by side like a pro analytics suite) */}
+      {/* Live Dual Preview (Card 1 + Card 2 side by side) */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-[#43f08a]">
-              КАРТА 1: ODDSPIRA QUANT VALUE RADAR (1200×900 HD)
+              КАРТА 1: ODDSPIRA PRO ARENA RADAR (1200×900 HD)
             </span>
-            <span className="text-[10px] text-[#94a3b8]">Емблеми • 4 KPI Блока • 10-Мача Серия</span>
+            <span className="text-[10px] text-[#94a3b8]">
+              3D Прожектори • H2H xG Бар • 4 Glass KPI • 10-Мача Тренд
+            </span>
           </div>
           <canvas
             ref={card1CanvasRef}
             width={1200}
             height={900}
-            className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-lg"
+            className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
           />
         </div>
 
         <div className="lg:col-span-5 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-[#43f08a]">
-              КАРТА 2: ГОЛОВ ТРЕНД &amp; ПОАСОН (900×900 HD)
+              КАРТА 2: ГОЛОВА ВЪЛНА &amp; ПОАСОН HEATMAP (900×900 HD)
             </span>
-            <span className="text-[10px] text-[#94a3b8]">Стълбовидна Графика • Точен Резултат</span>
+            <span className="text-[10px] text-[#94a3b8]">
+              3D Стълбове + Сплайн • 1X2 Баланс • Точен Резултат
+            </span>
           </div>
           <canvas
             ref={card2CanvasRef}
             width={900}
             height={900}
-            className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-lg"
+            className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
           />
         </div>
       </div>
 
-      {/* Action Buttons: Download Both PNG Cards & Download 12-sec TikTok-Safe Video */}
+      {/* Action Buttons: Download Both PNG Cards, Send Directly to Telegram Channel, Download TikTok Video */}
       <div className="flex flex-wrap items-center gap-3 p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42]">
         <button
           type="button"
@@ -651,13 +788,24 @@ export function AdminSocialStudioTab() {
 
         <button
           type="button"
+          onClick={handlePublishCardToTelegram}
+          disabled={isSendingTelegram}
+          className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-[#041019] font-black text-xs cursor-pointer shadow-lg disabled:opacity-60"
+        >
+          {isSendingTelegram
+            ? '✈️ Изпращане към @oddspira...'
+            : '✈️ 2. Публикувай HD Картата + Сигнала Директно в Telegram (@oddspira)'}
+        </button>
+
+        <button
+          type="button"
           onClick={handleDownloadTikTokSafeVideo}
           disabled={isRecordingVideo}
           className="px-4 py-3 rounded-xl bg-[#112838] hover:bg-[#17374d] text-[#43f08a] border border-[#43f08a]/50 font-black text-xs cursor-pointer disabled:opacity-60"
         >
           {isRecordingVideo
-            ? `🎬 Записване на TikTok-Безопасно Видео... (${recordProgress}%)`
-            : '🎬 2. Свали 12-сек 9:16 Видео (100% TikTok-Безопасно без блокиране)'}
+            ? `🎬 Записване на TikTok Видео... (${recordProgress}%)`
+            : '🎬 3. Свали 12-сек 9:16 Видео (100% TikTok-Безопасно)'}
         </button>
 
         <button
@@ -669,7 +817,7 @@ export function AdminSocialStudioTab() {
           }}
           className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-white border border-[#2c3e5e] font-bold text-xs cursor-pointer"
         >
-          📋 3. Копирай Готовия Текст за Поста
+          📋 4. Копирай Текста
         </button>
       </div>
 
@@ -677,12 +825,18 @@ export function AdminSocialStudioTab() {
       <div className="p-4 rounded-xl bg-[#090e18] border border-[#1e2c44] space-y-2">
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold text-[#43f08a] uppercase">
-            Готов Текст за Копиране ({captionMode === 'tiktok_safe' ? '🛡️ 100% TikTok-Безопасен без думи за хазарт' : captionMode === 'bg' ? '🇧🇬 Български' : '🌍 Международен'}):
+            Готов Текст за Поста (
+            {captionMode === 'tiktok_safe'
+              ? '🛡️ 100% TikTok-Безопасен'
+              : captionMode === 'bg'
+              ? '🇧🇬 Български'
+              : '🌍 Международен Английски'}
+            ):
           </span>
         </div>
         <textarea
           readOnly
-          rows={11}
+          rows={10}
           value={activeCaption}
           className="w-full p-3 rounded-lg bg-[#05080f] border border-[#1b283d] text-[#e2e8f0] text-xs font-mono focus:outline-none"
         />
@@ -691,29 +845,111 @@ export function AdminSocialStudioTab() {
   );
 }
 
-function drawTeamCrestOrShield(
+// Helper: Draw Official Oddspira 3D Neon Radar Emblem (matches the brand avatar)
+function drawOddspiraRadarEmblem(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  r: number,
+  primaryColor: string
+) {
+  ctx.save();
+  // Outer glow ring
+  const radGrad = ctx.createRadialGradient(cx, cy, r * 0.2, cx, cy, r * 1.25);
+  radGrad.addColorStop(0, 'rgba(0, 255, 135, 0.28)');
+  radGrad.addColorStop(1, 'rgba(0, 255, 135, 0)');
+  ctx.fillStyle = radGrad;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 1.25, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Dark medallion base
+  ctx.fillStyle = '#06151f';
+  ctx.strokeStyle = primaryColor;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Inner radar ring
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Rising Quant Arrow inside emblem
+  ctx.strokeStyle = primaryColor;
+  ctx.lineWidth = 4;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.beginPath();
+  ctx.moveTo(cx - r * 0.45, cy + r * 0.32);
+  ctx.lineTo(cx - r * 0.08, cy - r * 0.02);
+  ctx.lineTo(cx + r * 0.12, cy + r * 0.14);
+  ctx.lineTo(cx + r * 0.44, cy - r * 0.34);
+  ctx.stroke();
+
+  // Arrow head
+  ctx.beginPath();
+  ctx.moveTo(cx + r * 0.18, cy - r * 0.34);
+  ctx.lineTo(cx + r * 0.44, cy - r * 0.34);
+  ctx.lineTo(cx + r * 0.44, cy - r * 0.08);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// Helper: Draw 3D Glowing Team Crest Medallion
+function drawGlowingTeamMedallion(
   ctx: CanvasRenderingContext2D,
   img: HTMLImageElement | null,
   teamName: string,
   cx: number,
   cy: number,
-  radius: number
+  radius: number,
+  glowColor: string
 ) {
   ctx.save();
-  ctx.fillStyle = '#0d1e28';
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.45)';
-  ctx.lineWidth = 3;
+
+  // Big stadium spotlight behind crest
+  const spot = ctx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 2.1);
+  spot.addColorStop(0, `${glowColor}44`);
+  spot.addColorStop(0.55, `${glowColor}16`);
+  spot.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = spot;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius * 2.1, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Outer dashed tech ring
+  ctx.save();
+  ctx.setLineDash([8, 6]);
+  ctx.strokeStyle = `${glowColor}88`;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.arc(cx, cy, radius + 9, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+
+  // Main glass circle
+  const glass = ctx.createLinearGradient(cx - radius, cy - radius, cx + radius, cy + radius);
+  glass.addColorStop(0, '#102336');
+  glass.addColorStop(1, '#06111c');
+  ctx.fillStyle = glass;
+  ctx.strokeStyle = glowColor;
+  ctx.lineWidth = 3.5;
   ctx.beginPath();
   ctx.arc(cx, cy, radius, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
 
   if (img && img.complete && img.naturalWidth > 0) {
-    const s = radius * 1.35;
+    const s = radius * 1.38;
     ctx.drawImage(img, cx - s / 2, cy - s / 2, s, s);
   } else {
-    ctx.fillStyle = '#00F59B';
-    ctx.font = `900 ${Math.round(radius * 0.75)}px Inter, sans-serif`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `900 ${Math.round(radius * 0.72)}px ${MODERN_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(teamName.slice(0, 2).toUpperCase(), cx, cy);
@@ -721,380 +957,708 @@ function drawTeamCrestOrShield(
   ctx.restore();
 }
 
-function drawCard1Radar(
+function drawCard1RadarPro(
   canvas: HTMLCanvasElement,
   m: SocialMatchOption,
   homeImg: HTMLImageElement | null,
   awayImg: HTMLImageElement | null,
-  isTikTokSafe: boolean
+  isTikTokSafe: boolean,
+  isEn: boolean,
+  theme: ThemePalette
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width;
   const h = canvas.height;
 
-  // Deep emerald quant background
+  // 1. Rich Multi-Stop Stadium Arena Background
   const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#040a10');
-  bg.addColorStop(0.5, '#071720');
-  bg.addColorStop(1, '#04090e');
+  bg.addColorStop(0, theme.bgStart);
+  bg.addColorStop(0.5, theme.bgMid);
+  bg.addColorStop(1, theme.bgEnd);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  // Subtle grid
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.05)';
+  // Corner ambient radial glows
+  const topSpot = ctx.createRadialGradient(220, 120, 10, 220, 120, 480);
+  topSpot.addColorStop(0, `${theme.homeGlow}26`);
+  topSpot.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = topSpot;
+  ctx.fillRect(0, 0, w, h);
+
+  const rightSpot = ctx.createRadialGradient(w - 220, 220, 10, w - 220, 220, 480);
+  rightSpot.addColorStop(0, `${theme.awayGlow}24`);
+  rightSpot.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rightSpot;
+  ctx.fillRect(0, 0, w, h);
+
+  // Subtle tactical pitch lines & radar circles
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
   ctx.lineWidth = 1;
-  for (let x = 0; x < w; x += 48) {
+  for (let x = 40; x < w; x += 60) {
     ctx.beginPath();
     ctx.moveTo(x, 0);
     ctx.lineTo(x, h);
     ctx.stroke();
   }
-  for (let y = 0; y < h; y += 48) {
+  for (let y = 40; y < h; y += 60) {
     ctx.beginPath();
     ctx.moveTo(0, y);
     ctx.lineTo(w, y);
     ctx.stroke();
   }
 
-  // Outer neon frame
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.35)';
+  // Outer Glowing Frame
+  ctx.strokeStyle = theme.cardBorder;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(24, 24, w - 48, h - 48, 28);
+  ctx.roundRect(22, 22, w - 44, h - 44, 30);
   ctx.stroke();
 
-  // Top Header: ODDSPIRA' + Status Pill
+  // Top Header Bar with Official Oddspira Radar Emblem
+  drawOddspiraRadarEmblem(ctx, 84, 76, 28, theme.primary);
+
   ctx.textAlign = 'left';
-  ctx.font = '900 44px Inter, system-ui, sans-serif';
+  ctx.font = `900 40px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText('ODD', 64, 92);
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText('SPIRA′', 165, 92);
+  ctx.fillText('ODD', 126, 89);
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('SPIRA', 216, 89);
 
-  ctx.font = '700 18px monospace';
+  ctx.font = `700 15px ${MODERN_FONT}`;
   ctx.fillStyle = '#94A3B8';
-  ctx.fillText('QUANTITATIVE FOOTBALL ANALYTICS • POISSON xG', 330, 86);
+  ctx.fillText(
+    isEn
+      ? 'QUANTITATIVE FOOTBALL INTELLIGENCE  •  BIVARIATE POISSON xG ENGINE'
+      : 'МАТЕМАТИЧЕСКИ ФУТБОЛЕН РАДАР  •  ПОАСОН xG & DIXON-COLES МОДЕЛ',
+    356,
+    83
+  );
 
-  // Right status badge
-  ctx.fillStyle = 'rgba(0, 245, 155, 0.16)';
-  ctx.strokeStyle = '#00F59B';
-  ctx.lineWidth = 2;
+  // Top-Right 3D Pill Badge
+  const badgeGrad = ctx.createLinearGradient(w - 335, 48, w - 50, 98);
+  badgeGrad.addColorStop(0, `${theme.primary}33`);
+  badgeGrad.addColorStop(1, `${theme.secondary}22`);
+  ctx.fillStyle = badgeGrad;
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(w - 370, 52, 310, 50, 25);
+  ctx.roundRect(w - 335, 50, 285, 48, 24);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = '900 20px monospace';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText(isTikTokSafe ? '✓ xG МОДЕЛ АКТИВЕН' : '✓ VALUE DETECTED', w - 215, 84);
+  ctx.font = `900 18px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText(
+    isTikTokSafe
+      ? '⚡ xG MODEL ACTIVE'
+      : isEn
+      ? '🔥 +EV VALUE DETECTED'
+      : '🔥 ОТКРИТА +EV СТОЙНОСТ',
+    w - 192,
+    80
+  );
 
-  // Main Match Hero Box
-  ctx.fillStyle = 'rgba(9, 22, 32, 0.92)';
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.28)';
-  ctx.lineWidth = 2;
+  // =========================================================================
+  // MAIN MATCH ARENA HERO CARD (Y: 118 to 372)
+  // =========================================================================
+  const heroGrad = ctx.createLinearGradient(50, 118, w - 50, 372);
+  heroGrad.addColorStop(0, 'rgba(10, 24, 40, 0.92)');
+  heroGrad.addColorStop(0.5, 'rgba(6, 15, 26, 0.96)');
+  heroGrad.addColorStop(1, 'rgba(10, 24, 40, 0.92)');
+  ctx.fillStyle = heroGrad;
+  ctx.strokeStyle = theme.cardBorder;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(56, 125, w - 112, 235, 24);
+  ctx.roundRect(50, 118, w - 100, 254, 26);
   ctx.fill();
   ctx.stroke();
 
-  drawTeamCrestOrShield(ctx, homeImg, m.homeTeam, 155, 225, 58);
-  drawTeamCrestOrShield(ctx, awayImg, m.awayTeam, w - 155, 225, 58);
+  // League & Kickoff Ribbon at top of Hero Box
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+  ctx.beginPath();
+  ctx.roundRect(w / 2 - 230, 132, 460, 32, 16);
+  ctx.fill();
 
   ctx.textAlign = 'center';
-  ctx.font = '700 20px monospace';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText(`${m.league.toUpperCase()}  •  НАЧАЛО ${m.startTime}`, w / 2, 165);
+  ctx.font = `800 15px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    `🏆 ${m.league.toUpperCase()}   •   ⏰ ${isEn ? `KICKOFF ${m.startTime} EET` : `НАЧАЛО ${m.startTime} Ч.`}`,
+    w / 2,
+    153
+  );
 
-  ctx.font = '900 42px Inter, system-ui, sans-serif';
+  // Team Medallions Left & Right with Stadium Spotlights
+  drawGlowingTeamMedallion(ctx, homeImg, m.homeTeam, 156, 232, 62, theme.homeGlow);
+  drawGlowingTeamMedallion(ctx, awayImg, m.awayTeam, w - 156, 232, 62, theme.awayGlow);
+
+  // Match Teams Title
+  ctx.textAlign = 'center';
+  ctx.font = `900 38px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
-  const titleStr = `${m.homeTeam}  vs  ${m.awayTeam}`;
-  ctx.fillText(titleStr.length > 34 ? titleStr.slice(0, 34) : titleStr, w / 2, 218);
+  const fullFixture = `${m.homeTeam}   vs   ${m.awayTeam}`;
+  ctx.fillText(fullFixture.length > 36 ? fullFixture.slice(0, 36) : fullFixture, w / 2, 210);
 
-  // Selection Pill
-  ctx.fillStyle = '#06291b';
-  ctx.strokeStyle = '#00F59B';
-  ctx.lineWidth = 2;
+  // Glowing Main Prediction Pill
+  const pickGrad = ctx.createLinearGradient(w / 2 - 260, 228, w / 2 + 260, 280);
+  pickGrad.addColorStop(0, `${theme.primary}28`);
+  pickGrad.addColorStop(0.5, `${theme.primary}42`);
+  pickGrad.addColorStop(1, `${theme.secondary}28`);
+  ctx.fillStyle = pickGrad;
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(w / 2 - 250, 240, 500, 48, 14);
+  ctx.roundRect(w / 2 - 260, 228, 520, 50, 16);
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '900 24px Inter, sans-serif';
-  ctx.fillStyle = '#00F59B';
+  ctx.font = `900 24px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  const pickText = isTikTokSafe
+    ? `🎯 ПРОЕКЦИЯ: ${m.marketLabelSafe}`
+    : isEn
+    ? `🎯 MODEL PICK: ${m.marketLabelEn.toUpperCase()}`
+    : `🎯 ПРОГНОЗА: ${m.marketLabelBg.toUpperCase()}`;
+  ctx.fillText(pickText, w / 2, 261);
+
+  // H2H Dual xG Battle Dominance Bar inside Hero Card (Y: 300 to 352)
+  const totalXgNum = Math.max(0.5, m.xgHome + m.xgAway);
+  const homeShare = Math.min(0.82, Math.max(0.18, m.xgHome / totalXgNum));
+  const barX = 250;
+  const barY = 326;
+  const barW = w - 500;
+  const barH = 16;
+
+  ctx.textAlign = 'left';
+  ctx.font = `800 16px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.homeGlow;
+  ctx.fillText(`${m.homeTeam.slice(0, 14)}: ${m.xgHome.toFixed(2)} xG`, barX, barY - 10);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = theme.awayGlow;
+  ctx.fillText(`${m.awayTeam.slice(0, 14)}: ${m.xgAway.toFixed(2)} xG`, barX + barW, barY - 10);
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 16px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
   ctx.fillText(
-    isTikTokSafe ? `ПРОЕКЦИЯ: ${m.marketLabelSafe}` : `ПРОГНОЗА: ${m.marketLabelBg}`,
+    isEn ? `TOTAL PROJECTED: ${totalXgNum.toFixed(2)} xG` : `ОБЩО ОЧАКВАНИ: ${totalXgNum.toFixed(2)} xG`,
     w / 2,
-    272
+    barY - 10
   );
 
-  // xG Comparison Bar inside Hero Box
-  const totalXg = (m.xgHome + m.xgAway).toFixed(2);
-  ctx.font = '700 20px monospace';
-  ctx.fillStyle = '#CBD5E1';
-  ctx.fillText(
-    `Очаквани Голове (xG): Домакин ${m.xgHome}  |  Гост ${m.xgAway}  |  Общо: ${totalXg} xG`,
-    w / 2,
-    332
-  );
+  // Left (Home) xG bar
+  ctx.fillStyle = theme.homeGlow;
+  ctx.beginPath();
+  ctx.roundRect(barX, barY, barW * homeShare - 4, barH, 8);
+  ctx.fill();
 
-  // 4 Big KPI Boxes (Row Y: 390 to 595)
+  // Right (Away) xG bar
+  ctx.fillStyle = theme.awayGlow;
+  ctx.beginPath();
+  ctx.roundRect(barX + barW * homeShare + 4, barY, barW * (1 - homeShare) - 4, barH, 8);
+  ctx.fill();
+
+  // =========================================================================
+  // 4 GLASSMORPHISM KPI CARDS WITH TOP NEON ACCENT BARS (Y: 392 to 596)
+  // =========================================================================
   const cards = [
     {
-      label: isTikTokSafe ? 'ПАЗАРЕН ИНДЕКС' : 'КОЕФ. ПАЗАР',
-      val: m.marketLine.toFixed(2),
-      sub: `Мин. реална: ${m.fairLine.toFixed(2)}`,
+      label: isTikTokSafe ? 'ПАЗАРЕН ИНДЕКС' : isEn ? 'BOOKMAKER ODDS' : 'КОЕФ. БУКМЕЙКЪР',
+      val: `@${m.marketLine.toFixed(2)}`,
+      sub: isEn ? `Min Playable: @${m.fairLine.toFixed(2)}` : `Мин. реална: @${m.fairLine.toFixed(2)}`,
+      accent: '#38BDF8',
       highlight: false,
     },
     {
-      label: 'РЕАЛЕН FAIR МОДЕЛ',
-      val: m.fairLine.toFixed(2),
-      sub: '0% Марж (No-Vig)',
+      label: isEn ? 'FAIR MODEL ODDS' : 'РЕАЛЕН FAIR КОЕФ.',
+      val: `@${m.fairLine.toFixed(2)}`,
+      sub: isEn ? 'True No-Vig Line (0%)' : '0% Марж (True Line)',
+      accent: theme.secondary,
       highlight: false,
     },
     {
-      label: 'МОДЕЛ ВЕРОЯТНОСТ',
+      label: isEn ? 'MODEL PROBABILITY' : 'ВЕРОЯТНОСТ МОДЕЛ',
       val: `${m.modelProbPercent}%`,
-      sub: `Пазарна: ${(100 / m.marketLine).toFixed(1)}%`,
+      sub: isEn
+        ? `Implied Market: ${(100 / m.marketLine).toFixed(1)}%`
+        : `Пазарна вер.: ${(100 / m.marketLine).toFixed(1)}%`,
+      accent: theme.accentGold,
       highlight: false,
     },
     {
-      label: isTikTokSafe ? 'МОДЕЛ ПРЕДИМСТВО' : 'МАТ. ЕДЖ (+EV)',
+      label: isTikTokSafe ? 'МОДЕЛ ПРЕДИМСТВО' : isEn ? 'QUANT EDGE (+EV)' : 'МАТ. ПРЕДИМСТВО (+EV)',
       val: `+${m.edgePercent.toFixed(1)}%`,
-      sub: isTikTokSafe ? 'Висока стойност' : `0.25x Kelly: ${m.kellyPercent}%`,
+      sub: isTikTokSafe
+        ? 'Висок Рейтинг'
+        : isEn
+        ? `0.25x Kelly Stake: ${m.kellyPercent}%`
+        : `0.25x Kelly Залог: ${m.kellyPercent}%`,
+      accent: theme.primary,
       highlight: true,
     },
   ];
 
-  const boxW = 252;
-  const gap = 24;
-  const startX = 56;
+  const boxW = 256;
+  const gap = 25;
+  const startX = 50;
   cards.forEach((c, idx) => {
     const bx = startX + idx * (boxW + gap);
-    const by = 390;
-    ctx.fillStyle = c.highlight ? 'rgba(0, 245, 155, 0.16)' : 'rgba(10, 24, 36, 0.95)';
-    ctx.strokeStyle = c.highlight ? '#00F59B' : 'rgba(0, 245, 155, 0.28)';
+    const by = 392;
+    const bh = 202;
+
+    const cardGrad = ctx.createLinearGradient(bx, by, bx, by + bh);
+    if (c.highlight) {
+      cardGrad.addColorStop(0, `${theme.primary}38`);
+      cardGrad.addColorStop(1, 'rgba(6, 28, 20, 0.96)');
+    } else {
+      cardGrad.addColorStop(0, 'rgba(15, 31, 52, 0.95)');
+      cardGrad.addColorStop(1, 'rgba(7, 16, 29, 0.96)');
+    }
+
+    ctx.fillStyle = cardGrad;
+    ctx.strokeStyle = c.highlight ? theme.primary : 'rgba(255, 255, 255, 0.14)';
     ctx.lineWidth = c.highlight ? 3 : 2;
     ctx.beginPath();
-    ctx.roundRect(bx, by, boxW, 200, 22);
+    ctx.roundRect(bx, by, boxW, bh, 22);
     ctx.fill();
     ctx.stroke();
 
+    // Top glowing accent bar on each KPI card
+    ctx.fillStyle = c.accent;
+    ctx.beginPath();
+    ctx.roundRect(bx + 36, by + 2, boxW - 72, 6, 3);
+    ctx.fill();
+
     ctx.textAlign = 'center';
-    ctx.font = '800 18px monospace';
-    ctx.fillStyle = c.highlight ? '#00F59B' : '#94A3B8';
-    ctx.fillText(c.label, bx + boxW / 2, by + 44);
+    ctx.font = `800 15px ${MODERN_FONT}`;
+    ctx.fillStyle = c.highlight ? theme.primary : '#94A3B8';
+    ctx.fillText(c.label, bx + boxW / 2, by + 42);
 
-    ctx.font = '900 56px Inter, sans-serif';
-    ctx.fillStyle = c.highlight ? '#00F59B' : '#FFFFFF';
-    ctx.fillText(c.val, bx + boxW / 2, by + 118);
+    ctx.font = `900 54px ${MODERN_FONT}`;
+    ctx.fillStyle = c.highlight ? theme.primary : '#FFFFFF';
+    ctx.fillText(c.val, bx + boxW / 2, by + 116);
 
-    ctx.font = '700 17px monospace';
-    ctx.fillStyle = '#CBD5E1';
-    ctx.fillText(c.sub, bx + boxW / 2, by + 168);
+    // Subtle pill around subtext
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.beginPath();
+    ctx.roundRect(bx + 20, by + 148, boxW - 40, 34, 10);
+    ctx.fill();
+
+    ctx.font = `700 15px ${MODERN_FONT}`;
+    ctx.fillStyle = c.highlight ? '#FFFFFF' : '#CBD5E1';
+    ctx.fillText(c.sub, bx + boxW / 2, by + 170);
   });
 
-  // Last 10 Matches Form Strip (Row Y: 620 to 785)
-  ctx.fillStyle = 'rgba(9, 22, 32, 0.92)';
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.25)';
+  // =========================================================================
+  // LAST 10 MATCHES CAPSULE STRIP WITH MINI CRESTS & TREND LINE (Y: 614 to 800)
+  // =========================================================================
+  ctx.fillStyle = 'rgba(8, 19, 32, 0.94)';
+  ctx.strokeStyle = theme.cardBorder;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(56, 620, w - 112, 165, 22);
+  ctx.roundRect(50, 614, w - 100, 186, 24);
   ctx.fill();
   ctx.stroke();
 
   const hits = m.last10Goals.filter((g) => g >= 3).length;
   ctx.textAlign = 'left';
-  ctx.font = '800 20px monospace';
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText('ПОСЛЕДНИ 10 МАЧА (ОБЩО ГОЛОВЕ В МАЧА):', 88, 660);
+  ctx.font = `800 17px ${MODERN_FONT}`;
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillText(
+    isEn
+      ? 'LAST 10 MATCHES GOAL TREND (TOTAL GOALS SCORED):'
+      : 'ПОСЛЕДНИ 10 МАЧА (ОБЩО ГОЛОВЕ В МАЧА & ТРЕНД СЕРИЯ):',
+    82,
+    650
+  );
 
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText(`ФОРМА: ${hits}/10 НАД ЛИНИЯТА (${hits * 10}%)`, w - 88, 660);
+  // Right Form Badge
+  ctx.fillStyle = `${theme.primary}26`;
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.roundRect(w - 370, 628, 290, 32, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 15px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText(
+    isEn
+      ? `✅ FORM: ${hits}/10 OVER LINE (${hits * 10}%)`
+      : `✅ ФОРМА: ${hits}/10 НАД ЛИНИЯТА (${hits * 10}%)`,
+    w - 225,
+    649
+  );
+
+  // Connecting Line behind the 10 capsules
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(124, 712);
+  ctx.lineTo(124 + 9 * 105, 712);
+  ctx.stroke();
 
   m.last10Goals.forEach((goals, i) => {
-    const cx = 128 + i * 104;
-    const cy = 724;
+    const cx = 124 + i * 105;
+    const cy = 712;
     const isHit = goals >= 3;
 
-    ctx.fillStyle = isHit ? 'rgba(0, 245, 155, 0.22)' : 'rgba(239, 68, 68, 0.22)';
-    ctx.strokeStyle = isHit ? '#00F59B' : '#EF4444';
+    // Outer glow for hit capsules
+    const capGrad = ctx.createRadialGradient(cx, cy, 6, cx, cy, 36);
+    if (isHit) {
+      capGrad.addColorStop(0, `${theme.primary}55`);
+      capGrad.addColorStop(1, 'rgba(6, 40, 26, 0.95)');
+    } else {
+      capGrad.addColorStop(0, 'rgba(239, 68, 68, 0.38)');
+      capGrad.addColorStop(1, 'rgba(40, 12, 18, 0.95)');
+    }
+
+    ctx.fillStyle = capGrad;
+    ctx.strokeStyle = isHit ? theme.primary : '#EF4444';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(cx, cy, 32, 0, Math.PI * 2);
+    ctx.arc(cx, cy, 31, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     ctx.textAlign = 'center';
-    ctx.font = '900 26px Inter, sans-serif';
-    ctx.fillStyle = isHit ? '#00F59B' : '#FCA5A5';
+    ctx.font = `900 26px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
     ctx.fillText(String(goals), cx, cy + 9);
+
+    // Mini label below each circle (OVER / UNDER + mini crest)
+    const miniImg = i % 2 === 0 ? homeImg : awayImg;
+    if (miniImg && miniImg.complete && miniImg.naturalWidth > 0) {
+      ctx.drawImage(miniImg, cx - 24, cy + 40, 18, 18);
+      ctx.font = `800 12px ${MODERN_FONT}`;
+      ctx.fillStyle = isHit ? theme.primary : '#F87171';
+      ctx.fillText(isHit ? '✓ 2.5+' : '✕ <2.5', cx + 10, cy + 54);
+    } else {
+      ctx.font = `800 12px ${MODERN_FONT}`;
+      ctx.fillStyle = isHit ? theme.primary : '#F87171';
+      ctx.fillText(isHit ? '✓ OVER' : '✕ UNDER', cx, cy + 53);
+    }
   });
 
   // Bottom Brand Bar
   ctx.textAlign = 'center';
-  ctx.font = '800 22px monospace';
-  ctx.fillStyle = '#00F59B';
+  ctx.font = `800 19px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    '🌐 oddspira.com   •   ⚡ t.me/oddspira   •   X / Instagram / TikTok / YouTube: @oddspira',
+    '🌐 oddspira.com     •     ⚡ t.me/oddspira     •     🔥 X / Instagram / TikTok / YouTube: @oddspira',
     w / 2,
-    838
+    846
   );
 }
 
-function drawCard2Analytics(
+function drawCard2AnalyticsPro(
   canvas: HTMLCanvasElement,
   m: SocialMatchOption,
-  _homeImg: HTMLImageElement | null,
-  _awayImg: HTMLImageElement | null,
-  isTikTokSafe: boolean
+  homeImg: HTMLImageElement | null,
+  awayImg: HTMLImageElement | null,
+  isTikTokSafe: boolean,
+  isEn: boolean,
+  theme: ThemePalette
 ) {
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   const w = canvas.width;
   const h = canvas.height;
 
+  // 1. Deep Arena Background
   const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#040a10');
-  bg.addColorStop(0.5, '#071720');
-  bg.addColorStop(1, '#04090e');
+  bg.addColorStop(0, theme.bgStart);
+  bg.addColorStop(0.5, theme.bgMid);
+  bg.addColorStop(1, theme.bgEnd);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.35)';
+  ctx.strokeStyle = theme.cardBorder;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(20, 20, w - 40, h - 40, 26);
+  ctx.roundRect(20, 20, w - 40, h - 40, 28);
   ctx.stroke();
 
-  // Header
-  ctx.textAlign = 'left';
-  ctx.font = '900 32px Inter, sans-serif';
+  // Top Header with mini team crests + Oddspira badge
+  drawGlowingTeamMedallion(ctx, homeImg, m.homeTeam, 74, 72, 26, theme.homeGlow);
+  drawGlowingTeamMedallion(ctx, awayImg, m.awayTeam, w - 74, 72, 26, theme.awayGlow);
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 28px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(`${m.homeTeam} vs ${m.awayTeam}`, 52, 74);
+  const shortTitle = `${m.homeTeam}  vs  ${m.awayTeam}`;
+  ctx.fillText(shortTitle.length > 32 ? shortTitle.slice(0, 32) : shortTitle, w / 2, 66);
 
-  ctx.font = '700 18px monospace';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText('СТЪЛБОВИДНА ДИАГРАМА (10 МАЧА) & МАТРИЦА НА ПОАСОН', 52, 106);
+  ctx.font = `800 15px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText(
+    isEn
+      ? '10-MATCH GOAL WAVE  •  1X2 PROBABILITY RADAR  •  POISSON EXACT SCORE MATRIX'
+      : '10-МАЧОВА ГОЛОВА ВЪЛНА  •  1X2 ВЕРОЯТНОСТЕН БАЛАНС  •  МАТРИЦА НА ПОАСОН',
+    w / 2,
+    94
+  );
 
-  // Top Box: 10-Match Bar Chart
-  ctx.fillStyle = 'rgba(9, 22, 32, 0.92)';
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.25)';
+  // =========================================================================
+  // BOX 1: 3D GRADIENT BAR CHART + GLOWING SPLINE CURVE (Y: 116 to 386)
+  // =========================================================================
+  ctx.fillStyle = 'rgba(8, 19, 32, 0.94)';
+  ctx.strokeStyle = theme.cardBorder;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(48, 128, w - 96, 315, 22);
+  ctx.roundRect(44, 116, w - 88, 270, 22);
   ctx.fill();
   ctx.stroke();
 
-  // Threshold dashed line at 2.5 goals
-  const chartBottom = 395;
-  const line25Y = chartBottom - 2.5 * 44;
+  const avgGoals = (
+    m.last10Goals.reduce((acc, v) => acc + v, 0) / Math.max(1, m.last10Goals.length)
+  ).toFixed(1);
+
+  ctx.textAlign = 'left';
+  ctx.font = `800 15px ${MODERN_FONT}`;
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillText(
+    isEn ? 'GOALS PER MATCH (LAST 10 FIXTURES)' : 'ГОЛОВЕ В ПОСЛЕДНИТЕ 10 МАЧА (ТЕНДЕНЦИЯ)',
+    70,
+    146
+  );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    isEn ? `AVG: ${avgGoals} GOALS / MATCH` : `СРЕДНО: ${avgGoals} ГОЛА / МАЧ`,
+    w - 70,
+    146
+  );
+
+  const chartBottom = 342;
+  const scaleY = 36;
+  const line25Y = chartBottom - 2.5 * scaleY;
+
+  // 2.5 Goals Threshold Laser Line
   ctx.save();
   ctx.setLineDash([8, 6]);
-  ctx.strokeStyle = '#00F59B';
+  ctx.strokeStyle = theme.accentGold;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.moveTo(74, line25Y);
-  ctx.lineTo(w - 74, line25Y);
+  ctx.moveTo(68, line25Y);
+  ctx.lineTo(w - 68, line25Y);
   ctx.stroke();
   ctx.restore();
 
   ctx.textAlign = 'right';
-  ctx.font = '700 15px monospace';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText('Линия 2.5 Гола', w - 80, line25Y - 8);
+  ctx.font = `800 13px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(isEn ? '2.5 GOALS LINE' : 'ЛИНИЯ 2.5 ГОЛА', w - 72, line25Y - 7);
+
+  const barCenters: { x: number; y: number }[] = [];
 
   m.last10Goals.forEach((g, idx) => {
-    const bx = 86 + idx * 74;
-    const barH = Math.max(24, g * 44);
+    const bx = 78 + idx * 76;
+    const barH = Math.max(22, g * scaleY);
     const by = chartBottom - barH;
     const isHit = g >= 3;
 
-    ctx.fillStyle = isHit ? '#00F59B' : '#EF4444';
+    const bGrad = ctx.createLinearGradient(bx, by, bx, chartBottom);
+    if (isHit) {
+      bGrad.addColorStop(0, theme.primary);
+      bGrad.addColorStop(1, 'rgba(0, 255, 135, 0.22)');
+    } else {
+      bGrad.addColorStop(0, '#F87171');
+      bGrad.addColorStop(1, 'rgba(239, 68, 68, 0.20)');
+    }
+
+    ctx.fillStyle = bGrad;
+    ctx.strokeStyle = isHit ? theme.primary : '#EF4444';
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(bx, by, 44, barH, 8);
+    ctx.roundRect(bx, by, 44, barH, 10);
     ctx.fill();
+    ctx.stroke();
+
+    barCenters.push({ x: bx + 22, y: by });
 
     ctx.textAlign = 'center';
-    ctx.font = '900 20px Inter, sans-serif';
+    ctx.font = `900 19px ${MODERN_FONT}`;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(String(g), bx + 22, by - 10);
 
-    ctx.font = '700 14px monospace';
+    ctx.font = `700 13px ${MODERN_FONT}`;
     ctx.fillStyle = '#94A3B8';
-    ctx.fillText(`M${idx + 1}`, bx + 22, chartBottom + 24);
+    ctx.fillText(`M${idx + 1}`, bx + 22, chartBottom + 22);
   });
 
-  // Bottom Box: 4x4 Poisson Exact Score Matrix
-  ctx.fillStyle = 'rgba(9, 22, 32, 0.92)';
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.25)';
+  // Glowing Wave Curve connecting the tops of the 10 bars
+  if (barCenters.length > 1) {
+    ctx.save();
+    ctx.strokeStyle = theme.secondary;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(barCenters[0].x, barCenters[0].y);
+    for (let i = 1; i < barCenters.length; i++) {
+      const prev = barCenters[i - 1];
+      const cur = barCenters[i];
+      const midX = (prev.x + cur.x) / 2;
+      ctx.quadraticCurveTo(prev.x, prev.y, midX, (prev.y + cur.y) / 2);
+    }
+    const last = barCenters[barCenters.length - 1];
+    ctx.lineTo(last.x, last.y);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // BOX 2: 1X2 PROBABILITY DISTRIBUTION BAR (Y: 400 to 476)
+  // =========================================================================
+  ctx.fillStyle = 'rgba(8, 19, 32, 0.94)';
+  ctx.strokeStyle = theme.cardBorder;
   ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(48, 465, w - 96, 355, 22);
+  ctx.roundRect(44, 400, w - 88, 76, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  const pBarX = 68;
+  const pBarY = 444;
+  const pBarW = w - 136;
+  const pBarH = 16;
+
+  ctx.textAlign = 'left';
+  ctx.font = `800 14px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.homeGlow;
+  ctx.fillText(
+    `1 (${m.homeTeam.slice(0, 12)}): ${m.homeProbPercent}%`,
+    pBarX,
+    428
+  );
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillText(
+    isEn ? `X (DRAW): ${m.drawProbPercent}%` : `X (РАВЕН): ${m.drawProbPercent}%`,
+    w / 2,
+    428
+  );
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = theme.awayGlow;
+  ctx.fillText(
+    `2 (${m.awayTeam.slice(0, 12)}): ${m.awayProbPercent}%`,
+    pBarX + pBarW,
+    428
+  );
+
+  const w1 = (m.homeProbPercent / 100) * pBarW;
+  const wX = (m.drawProbPercent / 100) * pBarW;
+  const w2 = pBarW - w1 - wX;
+
+  ctx.fillStyle = theme.homeGlow;
+  ctx.beginPath();
+  ctx.roundRect(pBarX, pBarY, Math.max(12, w1 - 4), pBarH, 8);
+  ctx.fill();
+
+  ctx.fillStyle = '#64748B';
+  ctx.beginPath();
+  ctx.roundRect(pBarX + w1, pBarY, Math.max(12, wX - 4), pBarH, 8);
+  ctx.fill();
+
+  ctx.fillStyle = theme.awayGlow;
+  ctx.beginPath();
+  ctx.roundRect(pBarX + w1 + wX, pBarY, Math.max(12, w2), pBarH, 8);
+  ctx.fill();
+
+  // =========================================================================
+  // BOX 3: 4x4 POISSON EXACT SCORE HEATMAP MATRIX (Y: 492 to 818)
+  // =========================================================================
+  ctx.fillStyle = 'rgba(8, 19, 32, 0.94)';
+  ctx.strokeStyle = theme.cardBorder;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(44, 492, w - 88, 326, 22);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = '800 20px monospace';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText('БИВАРИАТНА МАТРИЦА НА ПОАСОН (ВЕРОЯТНОСТ ЗА ТОЧЕН РЕЗУЛТАТ)', w / 2, 502);
+  ctx.font = `900 17px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText(
+    isEn
+      ? '🎯 BIVARIATE POISSON EXACT SCORE HEATMAP (MOST LIKELY FT SCORES)'
+      : '🎯 ТОПЛИННА МАТРИЦА НА ПОАСОН (ВЕРОЯТНОСТ ЗА ТОЧЕН РЕЗУЛТАТ)',
+    w / 2,
+    524
+  );
 
   m.topScores.forEach((cell, idx) => {
     const r = Math.floor(idx / 4);
     const col = idx % 4;
-    const cx = 74 + col * 192;
-    const cy = 522 + r * 68;
+    const cx = 68 + col * 194;
+    const cy = 542 + r * 64;
 
-    ctx.fillStyle = cell.isHot ? 'rgba(0, 245, 155, 0.28)' : 'rgba(15, 32, 44, 0.9)';
-    ctx.strokeStyle = cell.isHot ? '#00F59B' : 'rgba(0, 245, 155, 0.18)';
+    const heatAlpha = Math.min(0.45, Math.max(0.06, cell.probNum / 28));
+    ctx.fillStyle = cell.isHot
+      ? `${theme.primary}40`
+      : `rgba(18, 38, 58, ${0.65 + heatAlpha})`;
+    ctx.strokeStyle = cell.isHot ? theme.primary : 'rgba(255, 255, 255, 0.14)';
     ctx.lineWidth = cell.isHot ? 3 : 1.5;
     ctx.beginPath();
-    ctx.roundRect(cx, cy, 174, 56, 12);
+    ctx.roundRect(cx, cy, 178, 52, 12);
     ctx.fill();
     ctx.stroke();
 
-    ctx.textAlign = 'left';
-    ctx.font = '700 16px monospace';
-    ctx.fillStyle = '#94A3B8';
-    ctx.fillText(cell.score, cx + 16, cy + 34);
+    // Score Pill on the left
+    ctx.fillStyle = cell.isHot ? 'rgba(0, 0, 0, 0.35)' : 'rgba(255, 255, 255, 0.06)';
+    ctx.beginPath();
+    ctx.roundRect(cx + 10, cy + 10, 62, 32, 8);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 16px ${MODERN_FONT}`;
+    ctx.fillStyle = cell.isHot ? theme.accentGold : '#CBD5E1';
+    ctx.fillText(cell.score, cx + 41, cy + 32);
 
     ctx.textAlign = 'right';
-    ctx.font = '900 22px Inter, sans-serif';
-    ctx.fillStyle = cell.isHot ? '#00F59B' : '#FFFFFF';
-    ctx.fillText(cell.prob, cx + 158, cy + 36);
+    ctx.font = `900 22px ${MODERN_FONT}`;
+    ctx.fillStyle = cell.isHot ? '#FFFFFF' : '#E2E8F0';
+    ctx.fillText(cell.prob, cx + 166, cy + 34);
   });
 
+  // Footer Brand Line
   ctx.textAlign = 'center';
-  ctx.font = '800 19px monospace';
-  ctx.fillStyle = '#94A3B8';
+  ctx.font = `800 17px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
     isTikTokSafe
-      ? 'ODDSPIRA QUANT ENGINE  •  POISSON xG & DIXON-COLES  •  @oddspira'
-      : '🌐 oddspira.com  •  ⚡ t.me/oddspira  •  @oddspira',
+      ? 'ODDSPIRA QUANT ENGINE   •   POISSON xG & DIXON-COLES   •   @oddspira'
+      : '🌐 oddspira.com   •   ⚡ t.me/oddspira   •   🔥 @oddspira',
     w / 2,
-    852
+    854
   );
 }
 
-function drawVerticalTikTokSafeFrame(
+function drawVerticalTikTokSafeFramePro(
   ctx: CanvasRenderingContext2D,
   m: SocialMatchOption,
   t: number,
-  hits: number
+  hits: number,
+  theme: ThemePalette
 ) {
   const w = 1080;
   const h = 1920;
 
   const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, '#04090e');
-  bg.addColorStop(0.5, '#071720');
-  bg.addColorStop(1, '#03080c');
+  bg.addColorStop(0, theme.bgStart);
+  bg.addColorStop(0.5, theme.bgMid);
+  bg.addColorStop(1, theme.bgEnd);
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
 
-  ctx.strokeStyle = 'rgba(0, 245, 155, 0.06)';
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
   ctx.lineWidth = 1;
   const off = (t * 45) % 60;
   for (let x = 0; x < w; x += 60) {
@@ -1111,40 +1675,42 @@ function drawVerticalTikTokSafeFrame(
   }
 
   // Brand Top
-  ctx.textAlign = 'center';
-  ctx.font = '900 72px Inter, sans-serif';
+  drawOddspiraRadarEmblem(ctx, 315, 130, 38, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 68px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillText('ODD', 430, 150);
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText('SPIRA′', 650, 150);
+  ctx.fillText('ODD', 370, 152);
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('SPIRA', 525, 152);
 
-  ctx.font = '800 24px monospace';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText('КОМПЮТЪРЕН ФУТБОЛЕН МОДЕЛ • POISSON xG СТАТИСТИКА', 540, 200);
+  ctx.textAlign = 'center';
+  ctx.font = `800 22px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('КОМПЮТЪРЕН ФУТБОЛЕН МОДЕЛ • POISSON xG СТАТИСТИКА', 540, 204);
 
   // Match Title Box
-  ctx.fillStyle = 'rgba(10, 26, 36, 0.95)';
-  ctx.strokeStyle = '#00F59B';
+  ctx.fillStyle = 'rgba(10, 24, 38, 0.95)';
+  ctx.strokeStyle = theme.primary;
   ctx.lineWidth = 4;
   ctx.beginPath();
-  ctx.roundRect(64, 235, 952, 170, 26);
+  ctx.roundRect(64, 235, 952, 175, 26);
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '700 24px monospace';
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText(`${m.league.toUpperCase()}  •  НАЧАЛО: ${m.startTime}`, 540, 282);
+  ctx.font = `800 22px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(`🏆 ${m.league.toUpperCase()}   •   ⏰ НАЧАЛО: ${m.startTime}`, 540, 282);
 
-  ctx.font = '900 44px Inter, sans-serif';
+  ctx.font = `900 44px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(`${m.homeTeam}  vs  ${m.awayTeam}`, 540, 340);
 
-  ctx.font = '800 26px monospace';
-  ctx.fillStyle = '#00F59B';
+  ctx.font = `800 24px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
   ctx.fillText(
     `Очаквани Голове (xG): ${m.xgHome}  срещу  ${m.xgAway}  (Общо: ${(m.xgHome + m.xgAway).toFixed(2)} xG)`,
     540,
-    385
+    386
   );
 
   // 4 TikTok-Safe Statistical KPI Cards (2x2 Grid)
@@ -1159,37 +1725,37 @@ function drawVerticalTikTokSafeFrame(
     const col = i % 2;
     const r = Math.floor(i / 2);
     const bx = 64 + col * 490;
-    const by = 430 + r * 175;
+    const by = 435 + r * 175;
     const isEdge = i === 3;
 
-    ctx.fillStyle = isEdge ? 'rgba(0, 245, 155, 0.2)' : 'rgba(10, 24, 34, 0.92)';
-    ctx.strokeStyle = isEdge ? '#00F59B' : 'rgba(0, 245, 155, 0.3)';
+    ctx.fillStyle = isEdge ? `${theme.primary}33` : 'rgba(10, 24, 38, 0.94)';
+    ctx.strokeStyle = isEdge ? theme.primary : 'rgba(255, 255, 255, 0.2)';
     ctx.lineWidth = isEdge ? 4 : 2;
     ctx.beginPath();
     ctx.roundRect(bx, by, 462, 155, 22);
     ctx.fill();
     ctx.stroke();
 
-    ctx.font = '800 21px monospace';
-    ctx.fillStyle = isEdge ? '#00F59B' : '#94A3B8';
+    ctx.font = `800 20px ${MODERN_FONT}`;
+    ctx.fillStyle = isEdge ? theme.primary : '#94A3B8';
     ctx.fillText(k.title, bx + 231, by + 48);
 
-    ctx.font = '900 56px Inter, sans-serif';
-    ctx.fillStyle = isEdge ? '#00F59B' : '#FFFFFF';
+    ctx.font = `900 56px ${MODERN_FONT}`;
+    ctx.fillStyle = isEdge ? theme.primary : '#FFFFFF';
     ctx.fillText(k.val, bx + 231, by + 122);
   });
 
-  // Animated 10-Match Bar Chart (Y: 795 to 1170)
-  ctx.fillStyle = 'rgba(9, 22, 32, 0.94)';
-  ctx.strokeStyle = t >= 4 && t < 8 ? '#00F59B' : 'rgba(0, 245, 155, 0.3)';
+  // Animated 10-Match Bar Chart
+  ctx.fillStyle = 'rgba(9, 22, 34, 0.94)';
+  ctx.strokeStyle = t >= 4 && t < 8 ? theme.primary : 'rgba(255, 255, 255, 0.22)';
   ctx.lineWidth = t >= 4 && t < 8 ? 4 : 2;
   ctx.beginPath();
   ctx.roundRect(64, 795, 952, 375, 26);
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '800 24px monospace';
-  ctx.fillStyle = '#00F59B';
+  ctx.font = `800 24px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
   ctx.fillText(`ФОРМА ПОСЛЕДНИ 10 МАЧА: ${hits}/10 НАД ЛИНИЯТА (${hits * 10}%)`, 540, 842);
 
   const chartBase = 1125;
@@ -1200,26 +1766,26 @@ function drawVerticalTikTokSafeFrame(
     const by = chartBase - bh;
     const isHit = g >= 3;
 
-    ctx.fillStyle = isHit ? '#00F59B' : '#EF4444';
+    ctx.fillStyle = isHit ? theme.primary : '#EF4444';
     ctx.beginPath();
     ctx.roundRect(bx, by, 52, bh, 10);
     ctx.fill();
 
-    ctx.font = '900 24px Inter, sans-serif';
+    ctx.font = `900 24px ${MODERN_FONT}`;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(String(g), bx + 26, by - 10);
   });
 
-  // Animated 4x4 Poisson Matrix (Y: 1195 to 1650)
-  ctx.fillStyle = 'rgba(9, 22, 32, 0.94)';
-  ctx.strokeStyle = t >= 8 ? '#00F59B' : 'rgba(0, 245, 155, 0.3)';
+  // Animated 4x4 Poisson Matrix
+  ctx.fillStyle = 'rgba(9, 22, 34, 0.94)';
+  ctx.strokeStyle = t >= 8 ? theme.primary : 'rgba(255, 255, 255, 0.22)';
   ctx.lineWidth = t >= 8 ? 4 : 2;
   ctx.beginPath();
   ctx.roundRect(64, 1195, 952, 455, 26);
   ctx.fill();
   ctx.stroke();
 
-  ctx.font = '800 25px monospace';
+  ctx.font = `900 24px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText('МАТРИЦА НА ПОАСОН (НАЙ-ВЕРОЯТЕН ТОЧЕН РЕЗУЛТАТ)', 540, 1245);
 
@@ -1232,11 +1798,11 @@ function drawVerticalTikTokSafeFrame(
     const isScan = idx === activeScan;
 
     ctx.fillStyle = cell.isHot
-      ? 'rgba(0, 245, 155, 0.30)'
+      ? `${theme.primary}44`
       : isScan
-      ? 'rgba(0, 245, 155, 0.14)'
-      : 'rgba(15, 32, 44, 0.9)';
-    ctx.strokeStyle = cell.isHot ? '#00F59B' : 'rgba(0, 245, 155, 0.2)';
+      ? `${theme.primary}22`
+      : 'rgba(15, 32, 48, 0.9)';
+    ctx.strokeStyle = cell.isHot ? theme.primary : 'rgba(255, 255, 255, 0.18)';
     ctx.lineWidth = cell.isHot ? 3.5 : 1.5;
     ctx.beginPath();
     ctx.roundRect(cx, cy, 204, 72, 14);
@@ -1244,31 +1810,31 @@ function drawVerticalTikTokSafeFrame(
     ctx.stroke();
 
     ctx.textAlign = 'left';
-    ctx.font = '700 20px monospace';
-    ctx.fillStyle = '#94A3B8';
+    ctx.font = `800 20px ${MODERN_FONT}`;
+    ctx.fillStyle = '#CBD5E1';
     ctx.fillText(cell.score, cx + 18, cy + 44);
 
     ctx.textAlign = 'right';
-    ctx.font = '900 26px Inter, sans-serif';
-    ctx.fillStyle = cell.isHot ? '#00F59B' : '#FFFFFF';
+    ctx.font = `900 26px ${MODERN_FONT}`;
+    ctx.fillStyle = cell.isHot ? theme.primary : '#FFFFFF';
     ctx.fillText(cell.prob, cx + 186, cy + 46);
   });
 
-  // Footer Question Hook (No raw URLs on TikTok video canvas to prevent link-spam flag!)
-  ctx.fillStyle = 'rgba(0, 245, 155, 0.14)';
-  ctx.strokeStyle = '#00F59B';
+  // Bottom Safe CTA Banner
+  ctx.fillStyle = 'rgba(6, 38, 25, 0.95)';
+  ctx.strokeStyle = theme.primary;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.roundRect(64, 1675, 952, 165, 24);
+  ctx.roundRect(64, 1680, 952, 150, 24);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = '900 32px Inter, sans-serif';
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText('💬 КАКЪВ Е ВАШИЯТ ТОЧЕН РЕЗУЛТАТ? ПИШЕТЕ ДОЛУ! 👇', 540, 1740);
+  ctx.font = `900 30px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText(`МОДЕЛНА ПРОЕКЦИЯ: ${m.marketLabelSafe.toUpperCase()}`, 540, 1738);
 
-  ctx.font = '800 28px monospace';
-  ctx.fillStyle = '#00F59B';
-  ctx.fillText('ODDSPIRA QUANT ENGINE  •  @oddspira', 540, 1800);
+  ctx.font = `800 22px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('Напишете вашия точен резултат в коментарите! 👇 • @oddspira', 540, 1792);
 }

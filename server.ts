@@ -7949,6 +7949,60 @@ async function startServer() {
     }
   });
 
+  // Admin Endpoint: Send HD Graphic Card (PNG DataURL) + Caption directly to Telegram Channel (@oddspira)
+  app.post('/api/admin/telegram-autopilot/send-studio-card', async (req: Request, res: Response) => {
+    try {
+      const { imageDataUrl, caption, fixture } = req.body || {};
+      const botToken = String(process.env.TELEGRAM_BOT_TOKEN || '').trim();
+      const chatId = String(
+        process.env.TELEGRAM_CHAT_ID || process.env.TELEGRAM_VIP_CHAT_ID || '@oddspira'
+      ).trim();
+
+      if (!imageDataUrl || typeof imageDataUrl !== 'string') {
+        return res.status(400).json({ ok: false, error: 'Missing imageDataUrl' });
+      }
+      if (!botToken) {
+        return res.json({
+          ok: true,
+          liveSent: false,
+          description: 'Добави TELEGRAM_BOT_TOKEN в .env на сървъра за директно изпращане.',
+        });
+      }
+
+      const base64Part = imageDataUrl.replace(/^data:image\/\w+;base64,/, '');
+      const imgBuffer = Buffer.from(base64Part, 'base64');
+      const form = new FormData();
+      form.append('chat_id', chatId);
+      form.append('photo', new Blob([imgBuffer], { type: 'image/png' }), 'oddspira-quant-card.png');
+      if (caption) {
+        form.append('caption', String(caption).slice(0, 1020));
+      }
+
+      const tgRes = await fetch(`https://api.telegram.org/bot${botToken}/sendPhoto`, {
+        method: 'POST',
+        body: form,
+      });
+      const tgJson = (await tgRes.json()) as { ok?: boolean; description?: string };
+      db.prepare(
+        'INSERT INTO webhook_logs (channel, alert_type, fixture, delivery_status, created_at) VALUES (?, ?, ?, ?, ?)'
+      ).run(
+        'TELEGRAM',
+        'STUDIO_PHOTO_CARD',
+        String(fixture || 'Social Studio Match'),
+        tgRes.ok ? 'SENT_LIVE_PHOTO' : `HTTP_${tgRes.status}`,
+        new Date().toISOString()
+      );
+
+      res.json({
+        ok: tgRes.ok,
+        liveSent: tgRes.ok,
+        description: tgJson?.description || (tgRes.ok ? 'Изпратено успешно в Telegram!' : 'Грешка'),
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
   // Admin Endpoint: Toggle Autopilot ON/OFF and Toggle Public vs Admin-Only Signal Stats
   app.post('/api/admin/telegram-autopilot/settings', (req: Request, res: Response) => {
     try {
