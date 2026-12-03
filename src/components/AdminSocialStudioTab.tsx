@@ -1138,7 +1138,8 @@ export function AdminSocialStudioTab() {
           contentMode,
           t,
           theme,
-          rData.dateLabel
+          rData,
+          currentMatch
         );
       } else if (contentMode === 'daily_recap') {
         drawVerticalRecapFramePro(ctx, rData, t, theme);
@@ -4039,10 +4040,12 @@ function drawVerticalDualCardsVideoFramePro(
   contentMode: StudioContentMode,
   t: number,
   theme: ThemePalette,
-  dateLabel: string
+  rData: DailyRecapData,
+  currentMatch: SocialMatchOption
 ) {
   const w = 1080;
   const h = 1920;
+  const dateLabel = rData.dateLabel;
 
   // 1. Cyber Arena Background + Animated Grid
   const bg = ctx.createLinearGradient(0, 0, w, h);
@@ -4068,7 +4071,109 @@ function drawVerticalDualCardsVideoFramePro(
     ctx.stroke();
   }
 
-  const focusCard1 = t < 6;
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+
+  // =========================================================================
+  // AUTOMATIC 1.3-SECOND COVER HOOK (t < 1.3s) — 100% CENTERED FOR INSTAGRAM
+  // & TIKTOK THUMBNAIL (Fits inside the middle 1080x1080 square Y: 430..1490)
+  // =========================================================================
+  if (t < 1.3) {
+    // Subtle background preview of Card 1 & Card 2 dimmed behind the Cover Hook
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    ctx.drawImage(card1Canvas, 28, 126, 1024, 768);
+    ctx.drawImage(card2Canvas, 28, 910, 1024, 862);
+    ctx.restore();
+
+    // Radial Neon Spotlight in the exact center (Y = 960)
+    const centerGlow = ctx.createRadialGradient(540, 960, 40, 540, 960, 560);
+    centerGlow.addColorStop(0, `${theme.primary}38`);
+    centerGlow.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
+    ctx.fillStyle = centerGlow;
+    ctx.fillRect(0, 0, w, h);
+
+    // Top Hook Headline Box inside the 1:1 Center Square (Y: 434..584)
+    ctx.save();
+    const topHookGrad = ctx.createLinearGradient(32, 434, 1048, 584);
+    topHookGrad.addColorStop(0, 'rgba(6, 26, 22, 0.98)');
+    topHookGrad.addColorStop(0.5, 'rgba(9, 35, 30, 0.98)');
+    topHookGrad.addColorStop(1, 'rgba(6, 26, 22, 0.98)');
+    ctx.fillStyle = topHookGrad;
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(32, 434, 1016, 150, 26);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 22px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.accentGold;
+    const hookTopLabel =
+      contentMode === 'daily_recap'
+        ? `📊 ODDSPIRA QUANT // 24H VERIFIED RESULTS (${dateLabel})`
+        : contentMode === 'top3_daily'
+        ? `🔥 ODDSPIRA QUANT // DAILY HIGH-VALUE SLATE (${dateLabel})`
+        : `🚨 ODDSPIRA QUANT // +${currentMatch.edgePercent.toFixed(1)}% EV MATHEMATICAL EDGE`;
+    ctx.fillText(hookTopLabel, 540, 482);
+
+    ctx.font = `900 44px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    const hookMainTitle =
+      contentMode === 'daily_recap'
+        ? `${rData.won24h} WON ✅ / ${rData.lost24h} LOST ❌  •  +${rData.roiAllTime}% ROI`
+        : contentMode === 'top3_daily'
+        ? 'TOP 3 +EV SIGNALS OF THE DAY'
+        : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`.slice(0, 32);
+    ctx.fillText(hookMainTitle, 540, 548);
+    ctx.restore();
+
+    // Centered Full HD Card 1 inside the 1:1 Center Square (X: 32, Y: 598, W: 1016, H: 762)
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(32, 598, 1016, 762, 26);
+    ctx.clip();
+    ctx.drawImage(card1Canvas, 32, 598, 1016, 762);
+    ctx.restore();
+
+    ctx.save();
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(32, 598, 1016, 762, 26);
+    ctx.stroke();
+    ctx.restore();
+
+    // Bottom Hook CTA Box inside the 1:1 Center Square (Y: 1374..1482)
+    ctx.save();
+    ctx.fillStyle = 'rgba(7, 22, 34, 0.98)';
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(32, 1374, 1016, 108, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 28px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    const hookBottomLine =
+      contentMode === 'daily_recap'
+        ? `📈 ALL-TIME: ${rData.wonAllTime}W - ${rData.lostAllTime}L (${rData.winRateAllTime}% WIN RATE)  •  +${rData.netUnitsAllTime} UNITS`
+        : contentMode === 'top3_daily'
+        ? '⚡ 10,000 MONTE CARLO SIMULATIONS  •  ODDSPIRA.COM'
+        : `🎯 PICK: ${currentMatch.marketLabelEn.toUpperCase()} @${currentMatch.marketLine.toFixed(2)}  •  PROB: ${currentMatch.modelProbPercent}%`;
+    ctx.fillText(hookBottomLine, 540, 1424);
+
+    ctx.font = `800 20px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('🌐 oddspira.com   •   ✈️ t.me/oddspira   •   🔥 @oddspira', 540, 1460);
+    ctx.restore();
+    return;
+  }
+
+  const focusCard1 = t < 6.6;
   const pulse = 0.65 + 0.35 * Math.sin(t * 4.5);
 
   // 2. Top Compact Header Bar (Y: 22..112)
@@ -4129,9 +4234,6 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText('LIVE 9:16', 948, 72);
   ctx.restore();
-
-  ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
 
   // 3. TOP CARD: NEW HD CARD 1 (1200x900 -> 1024x768 at X: 28, Y: 126)
   const c1X = 28;
