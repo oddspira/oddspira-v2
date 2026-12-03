@@ -7104,6 +7104,19 @@ async function startServer() {
 
   // Clean up any initial demo seed records so telegram_signals tracks 100% real live matches only
   db.prepare("DELETE FROM telegram_signals WHERE fixture_id LIKE 'seed-%'").run();
+  // Normalize any older Bulgarian selection_label / market records from yesterday in telegram_signals to international English
+  db.prepare(
+    "UPDATE telegram_signals SET selection_label = 'Over 2.5 Goals', market = 'Over/Under 2.5 Goals' WHERE selection_label LIKE '%Над 2.5 Гола%'"
+  ).run();
+  db.prepare(
+    "UPDATE telegram_signals SET selection_label = REPLACE(selection_label, ' — Победа (1)', ' to Win (1)'), market = '1X2 Full Time' WHERE selection_label LIKE '%Победа (1)%'"
+  ).run();
+  db.prepare(
+    "UPDATE telegram_signals SET selection_label = REPLACE(selection_label, ' — Победа (2)', ' to Win (2)'), market = '1X2 Full Time' WHERE selection_label LIKE '%Победа (2)%'"
+  ).run();
+  db.prepare(
+    "UPDATE telegram_signals SET selection_label = 'Draw (X)', market = '1X2 Full Time' WHERE selection_label LIKE '%Равенство%'"
+  ).run();
 
   // Helper to fetch current normalized matches from memory/SQLite cache or warm it up
   async function getNormalizedMatchesForAutopilot(): Promise<any[]> {
