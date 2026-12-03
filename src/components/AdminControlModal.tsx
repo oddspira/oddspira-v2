@@ -919,7 +919,7 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                   </div>
                 </div>
                 <p className="text-[11px] text-[#8f9cae] leading-relaxed">
-                  Когато е <strong>ON</strong>, сървърът сам публикува: <strong>10:30 ч.</strong> Сутрешен Топ 3 +EV Бюлетин • <strong>През деня</strong> до 4 единични сигнала (&gt;4.8% EV без дублиране) • <strong>23:30 ч.</strong> Вечерен отчет и сам отчита крайните резултати.
+                  Когато е <strong>ON</strong>, ботът публикува на <strong>английски език (EN)</strong> по БГ време: <strong>09:00 ч. сутринта</strong> 24-часов Отчет за предишния ден (09:00–09:00) + Топ 3 +EV Сигнала за деня (мачове от 09:00 днес до 07:00 утре сутрин) • <strong>На всеки 2 часа</strong> (11:00, 13:00, 15:00... до 05:00) по 1 сигнал за още незапочнал мач (ако няма подходящ — пропуск!).
                 </p>
               </div>
 
@@ -1002,10 +1002,10 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="text-[10px] text-cyan-300 font-bold uppercase">
-                    ⚡ ТЕСТ И МОМЕНТАЛНО ПУСКАНЕ В КАНАЛА ({tgLedger?.chatId || '@oddspira'})
+                    ⚡ ТЕСТ И МОМЕНТАЛНО ПУСКАНЕ В КАНАЛА ({tgLedger?.chatId || '@oddspira'} • ENGLISH)
                   </span>
                   <p className="text-[11px] text-[#8f9cae] mt-0.5">
-                    Натисни който и да е от 3-те бутона, за да изпратиш автоматичния пост веднага в Telegram канала и да го запишеш в статистиката:
+                    Натисни който и да е от 3-те бутона, за да изпратиш автоматичния пост на английски веднага в Telegram канала:
                   </p>
                 </div>
                 <span className="text-[10px] px-2.5 py-1 rounded bg-[#080c14] border border-[#1d293d] text-[#94a3b8]">
@@ -1029,17 +1029,17 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                       window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
                       setStatusToast(
                         data.result?.delivery?.liveSent
-                          ? '✓ Сутрешният Топ 3 +EV Бюлетин е изпратен на живо в Telegram канала!'
-                          : `✓ Бюлетинът е генериран и записан (${data.result?.delivery?.description || 'Готов'})`
+                          ? '✓ Top 3 +EV Signals of the Day (EN) е изпратен на живо в Telegram канала!'
+                          : `✓ Статус: ${data.result?.action || 'Готов'}`
                       );
                       setTimeout(() => setStatusToast(null), 4500);
                     }
                   }}
                   className="py-2.5 px-3 rounded-lg bg-[#092618] hover:bg-[#0d3521] border border-[#43f08a]/50 text-[#43f08a] font-bold cursor-pointer transition-colors text-left"
                 >
-                  <div>🌅 1. Пусни Сутрешен Топ 3 Бюлетин</div>
+                  <div>🌅 1. Пусни Топ 3 Сигнала за Деня (EN)</div>
                   <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
-                    Автоматично всеки ден в 10:30 ч.
+                    Автоматично в 09:00 ч. БГ време (мачове 09:00 → 07:00)
                   </div>
                 </button>
 
@@ -1058,17 +1058,17 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                       window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
                       setStatusToast(
                         data.result?.delivery?.liveSent
-                          ? '✓ Единичният High-Edge Сигнал е изпратен на живо в Telegram канала!'
-                          : `✓ Сигналът е генериран и записан в таблото (${data.result?.delivery?.description || 'Готов'})`
+                          ? '✓ Единичният +EV Сигнал (EN) за незапочнал мач е изпратен в Telegram!'
+                          : `✓ Статус: ${data.result?.action || 'Пропуск (няма нов незапочнал мач)'}`
                       );
                       setTimeout(() => setStatusToast(null), 4500);
                     }
                   }}
                   className="py-2.5 px-3 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/50 text-cyan-200 font-bold cursor-pointer transition-colors text-left"
                 >
-                  <div>🚨 2. Пусни #1 High-Edge Сигнал Сега</div>
+                  <div>🚨 2. Пусни #1 Единичен Сигнал (EN)</div>
                   <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
-                    Автоматично при нов мач с &gt;4.8% EV
+                    На всеки 2 часа след 09:00 ч. (само незапочнал мач или Пропуск)
                   </div>
                 </button>
 
@@ -1087,17 +1087,17 @@ NODE_ENV=production pm2 start npm --name "oddspira" -- start`}
                       window.dispatchEvent(new CustomEvent('oddspira-tg-stats-updated'));
                       setStatusToast(
                         data.result?.delivery?.liveSent
-                          ? '✓ Вечерният Отчет (Спечелени/Загубени) е изпратен в Telegram канала!'
-                          : `✓ Вечерният Отчет е генериран (${data.result?.delivery?.description || 'Готов'})`
+                          ? '✓ 24-часовият Отчет (09:00–09:00 EN) е изпратен в Telegram канала!'
+                          : `✓ 24-часовият Отчет е генериран (${data.result?.delivery?.description || 'Готов'})`
                       );
                       setTimeout(() => setStatusToast(null), 4500);
                     }
                   }}
                   className="py-2.5 px-3 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/50 text-amber-200 font-bold cursor-pointer transition-colors text-left"
                 >
-                  <div>🌙 3. Пусни Вечерен Отчет (Баланс)</div>
+                  <div>📊 3. Пусни 24ч Отчет (09:00–09:00 EN)</div>
                   <div className="text-[10px] text-[#8f9cae] font-normal mt-0.5">
-                    Автоматично всяка вечер в 23:30 ч.
+                    Автоматично всяка сутрин в 09:00 ч. БГ време
                   </div>
                 </button>
               </div>
