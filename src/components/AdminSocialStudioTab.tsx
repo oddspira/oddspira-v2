@@ -948,6 +948,59 @@ export function AdminSocialStudioTab() {
     }
   };
 
+  const copySingleCardToClipboard = async (cardNumber: 1 | 2) => {
+    const targetCanvas = cardNumber === 1 ? card1CanvasRef.current : card2CanvasRef.current;
+    if (!targetCanvas) return;
+    markCurrentActiveModeAsPosted();
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        targetCanvas.toBlob(resolve, 'image/png', 1.0)
+      );
+      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        setCopyToast(
+          `✅ КАРТА ${cardNumber} е копирана като снимка в клипборда! Отиди в X и натисни Ctrl + V (можеш да пейстнеш Карта 1, после да копираш Карта 2 и пак Ctrl + V за 2 снимки в туита)!`
+        );
+        setTimeout(() => setCopyToast(null), 7000);
+      }
+    } catch {
+      setCopyToast('⚠️ Браузърът не позволи директно копиране на изображението.');
+      setTimeout(() => setCopyToast(null), 4000);
+    }
+  };
+
+  const copyCombinedDualCardsToClipboard = async (): Promise<boolean> => {
+    if (!card1CanvasRef.current) return false;
+    try {
+      const c1 = card1CanvasRef.current;
+      const c2 = card2CanvasRef.current;
+      const gap = 24;
+      const combo = document.createElement('canvas');
+      combo.width = c2 ? c1.width + gap + c2.width : c1.width;
+      combo.height = Math.max(c1.height, c2 ? c2.height : 900);
+      const ctx = combo.getContext('2d');
+      if (!ctx) return false;
+
+      ctx.fillStyle = '#040914';
+      ctx.fillRect(0, 0, combo.width, combo.height);
+      ctx.drawImage(c1, 0, 0);
+      if (c2) {
+        ctx.drawImage(c2, c1.width + gap, 0);
+      }
+
+      const blob = await new Promise<Blob | null>((resolve) =>
+        combo.toBlob(resolve, 'image/png', 1.0)
+      );
+      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        return true;
+      }
+    } catch {
+      // fallback ignored
+    }
+    return false;
+  };
+
   const handlePublishCardToX = async () => {
     if (!card1CanvasRef.current || isSendingX) return;
     markCurrentActiveModeAsPosted();
@@ -959,17 +1012,8 @@ export function AdminSocialStudioTab() {
         ? top3TweetX
         : matchTweetX;
 
-    // 1. Copy HD Card 1 directly as an image into the OS clipboard so Ctrl+V pastes the graphic straight into X / Facebook!
-    try {
-      const blob = await new Promise<Blob | null>((resolve) =>
-        card1CanvasRef.current ? card1CanvasRef.current.toBlob(resolve, 'image/png', 1.0) : resolve(null)
-      );
-      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
-        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
-      }
-    } catch {
-      // clipboard image write optional fallback
-    }
+    // 1. Копираме И ДВЕТЕ КАРТИ ЗАЕДНО (Карта 1 + Карта 2 една до друга) в клипборда, така че едно Ctrl+V в X да залепи и двете графики наведнъж!
+    await copyCombinedDualCardsToClipboard();
 
     setCopyToast('𝕏 Подготовка на Двете HD Карти + Туита за X (@Oddspira)...');
     try {
@@ -1006,7 +1050,7 @@ export function AdminSocialStudioTab() {
           '✅ УСПЕШНО ПУБЛИКУВАНО В X (@Oddspira)! Двете HD Карти + Туитът са качени!'
         );
       } else {
-        // 100% Free Instant X Web Intent + Image already in Clipboard (Ctrl+V)
+        // 100% Free Instant X Web Intent + Both HD Cards already in Clipboard (Ctrl+V)
         const intentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xTweetText)}`;
         const a = document.createElement('a');
         a.href = intentUrl;
@@ -1014,10 +1058,10 @@ export function AdminSocialStudioTab() {
         a.rel = 'noopener noreferrer';
         a.click();
         setCopyToast(
-          '✅ Сигналът е отбелязан като ВЕЧЕ ПУСНАТ, а HD Картата е копирана в клипборда ти! В прозореца на X само натисни Ctrl + V и Post!'
+          '✅ И ДВЕТЕ ГРАФИКИ (Карта 1 + Карта 2) са копирани в клипборда ти! В отворения прозорец на X само натисни Ctrl + V (за да се залепят графиките под текста) и натисни Post!'
         );
       }
-      setTimeout(() => setCopyToast(null), 9000);
+      setTimeout(() => setCopyToast(null), 10000);
     } catch (err) {
       setCopyToast(
         `⚠️ Грешка при изпращане към X: ${err instanceof Error ? err.message : 'Network error'}`
@@ -1760,6 +1804,31 @@ export function AdminSocialStudioTab() {
             height={900}
             className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
           />
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => copySingleCardToClipboard(1)}
+              className="px-3 py-1.5 rounded-lg bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] cursor-pointer"
+            >
+              📋 Копирай САМО Карта 1 в клипборда (за Ctrl + V в X / FB)
+            </button>
+            <button
+              type="button"
+              onClick={async () => {
+                markCurrentActiveModeAsPosted();
+                const ok = await copyCombinedDualCardsToClipboard();
+                if (ok) {
+                  setCopyToast(
+                    '✅ И ДВЕТЕ КАРТИ ЗАЕДНО (Карта 1 + Карта 2) са копирани като 1 двойна HD снимка! Отиди в X и натисни Ctrl + V!'
+                  );
+                  setTimeout(() => setCopyToast(null), 7000);
+                }
+              }}
+              className="px-3 py-1.5 rounded-lg bg-[#092b1c] hover:bg-[#0e3f29] text-[#43f08a] border border-[#43f08a]/50 font-black text-[11px] cursor-pointer"
+            >
+              🖼️ Копирай ДВЕТЕ КАРТИ ЗАЕДНО (Карта 1 + Карта 2) за Ctrl + V в X
+            </button>
+          </div>
         </div>
 
         <div className="lg:col-span-5 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
@@ -1785,6 +1854,15 @@ export function AdminSocialStudioTab() {
             height={900}
             className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
           />
+          <div className="flex items-center justify-end pt-1">
+            <button
+              type="button"
+              onClick={() => copySingleCardToClipboard(2)}
+              className="px-3 py-1.5 rounded-lg bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] cursor-pointer"
+            >
+              📋 Копирай САМО Карта 2 в клипборда (за Ctrl + V в X / FB)
+            </button>
+          </div>
         </div>
       </div>
 
