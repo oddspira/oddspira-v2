@@ -1153,7 +1153,7 @@ export function AdminSocialStudioTab() {
     markMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
     navigator.clipboard?.writeText(top3TweetX).catch(() => {});
     setCopyToast(
-      `✅ Зареден е TOP 3 +EV SIGNALS (${todaySofiaDateKey}), маркиран е като ВЕЧЕ ПУСНАТ и КРАТКИЯТ ТУИТ за X (${top3TweetX.length}/280 знака) е копиран!`
+      `✅ Зареден е 🔥 TOP 3 +EV SIGNALS (${todaySofiaDateKey}) и е маркиран като ВЕЧЕ ПУСНАТ! Сега избери социална мрежа от СТЪПКА 2 по-долу!`
     );
     setTimeout(() => setCopyToast(null), 5500);
   };
@@ -1164,64 +1164,168 @@ export function AdminSocialStudioTab() {
     markMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
     navigator.clipboard?.writeText(recapTweetX).catch(() => {});
     setCopyToast(
-      `✅ Зареден е 24H DAILY RECAP (${rData.dateLabel}), маркиран е като ВЕЧЕ ПУСНАТ и КРАТКИЯТ ТУИТ за X (${recapTweetX.length}/280 знака) е копиран!`
+      `✅ Зареден е 📊 24H DAILY RECAP (${rData.dateLabel}) и е маркиран като ВЕЧЕ ПУСНАТ! Сега избери социална мрежа от СТЪПКА 2 по-долу!`
     );
     setTimeout(() => setCopyToast(null), 5500);
   };
 
+  const handleOneClickFacebook = () => {
+    markCurrentActiveModeAsPosted();
+    navigator.clipboard?.writeText(activeCaption).catch(() => {});
+    handleDownloadCards();
+    setCopyToast(
+      '📘 ГОТОВО ЗА FACEBOOK! Дългият текст вече е копиран в клипборда ти И двете HD карти (Карта 1 + Карта 2) се свалиха! Във Facebook само качи двете снимки и натисни Ctrl + V за текста!'
+    );
+    setTimeout(() => setCopyToast(null), 8000);
+  };
+
+  const handleDownloadCombinedDualCard = () => {
+    if (!card1CanvasRef.current) return;
+    markCurrentActiveModeAsPosted();
+    navigator.clipboard?.writeText(activeCaption).catch(() => {});
+    const c1 = card1CanvasRef.current;
+    const c2 = card2CanvasRef.current;
+    const gap = 24;
+    const combo = document.createElement('canvas');
+    combo.width = c2 ? c1.width + gap + c2.width : c1.width;
+    combo.height = Math.max(c1.height, c2 ? c2.height : 900);
+    const ctx = combo.getContext('2d');
+    if (!ctx) return;
+    ctx.fillStyle = '#040914';
+    ctx.fillRect(0, 0, combo.width, combo.height);
+    ctx.drawImage(c1, 0, 0);
+    if (c2) ctx.drawImage(c2, c1.width + gap, 0);
+
+    const prefix =
+      contentMode === 'daily_recap'
+        ? `oddspira-24h-recap-${rData.dateLabel}`
+        : contentMode === 'top3_daily'
+        ? `oddspira-top3-daily-${todaySofiaDateKey}`
+        : `oddspira-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
+
+    const a = document.createElement('a');
+    a.download = `${prefix}-dual-banner.png`;
+    a.href = combo.toDataURL('image/png', 1.0);
+    a.click();
+    setCopyToast(
+      '🖼️ Свалена е ОБЩАТА ДВОЙНА СНИМКА (Карта 1 + Карта 2 в 1 файл) и дългият текст за Facebook е копиран!'
+    );
+    setTimeout(() => setCopyToast(null), 6000);
+  };
+
+  const handleOneClickTikTokAndReels = async () => {
+    const safeText =
+      contentMode === 'daily_recap'
+        ? recapCaptionTikTokSafe
+        : contentMode === 'top3_daily'
+        ? top3CaptionTikTokSafe
+        : matchCaptionTikTokSafe;
+    navigator.clipboard?.writeText(safeText).catch(() => {});
+    await handleDownloadTikTokSafeVideo();
+  };
+
+  const activeSignalTitle =
+    contentMode === 'daily_recap'
+      ? `📊 24H DAILY RECAP (${rData.dateLabel})`
+      : contentMode === 'top3_daily'
+      ? `🔥 TOP 3 +EV SIGNALS OF THE DAY (${todaySofiaDateKey})`
+      : `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} (${currentMatch.marketLabelEn} @${currentMatch.marketLine.toFixed(2)} • +${currentMatch.edgePercent.toFixed(1)}% EV)`;
+
   return (
-    <div className="space-y-4 text-xs font-mono">
-      {/* Top Mode Switcher: 1. Single Match +EV vs 2. TOP 3 +EV Signals of the Day vs 3. 24H Daily Recap */}
-      <div className="p-3.5 rounded-xl bg-[#080f1d] border border-[#43f08a]/50 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-[11px] font-black text-[#43f08a] uppercase tracking-wider">
-            🚀 ИЗБЕРИ КАКВО ДА ГЕНЕРИРА СТУДИОТО (СМЯНА С 1 КЛИК):
-          </span>
-          <span className="text-[10px] text-[#94a3b8]">
-            И трите режима генерират Карта 1 + Карта 2 + 9:16 TikTok Видео + Готов Текст за X / FB / Telegram
-          </span>
+    <div className="space-y-3.5 text-xs font-mono">
+      {/* ===================================================================== */}
+      {/* СТЪПКА 1: ДНЕШНА ОПАШКА ЗА ПУБЛИКУВАНЕ + ШАБЛОН И ЕЗИК НА 1 МЯСТО     */}
+      {/* ===================================================================== */}
+      <div className="p-3.5 rounded-xl bg-[#071320] border-2 border-[#43f08a]/50 space-y-3 shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1c2e4a]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04120a] font-black text-[11px] uppercase">
+              СТЪПКА 1
+            </span>
+            <span className="text-xs font-black text-white uppercase">
+              ИЗБЕРИ КОЙ СИГНАЛ ДА ПУСНЕШ СЕГА (КЛИКНИ ВЪРХУ НЕГО — ВЕДНАГА СТАВА ✅ ВЕЧЕ ПУСНАТ):
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            {postedMatchKeys.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAllPostedMatches}
+                className="px-2 py-1 rounded bg-[#132236] hover:bg-rose-500/25 text-[10px] font-bold text-cyan-300 hover:text-rose-200 border border-cyan-500/30 cursor-pointer"
+              >
+                ↺ Нулирай пуснатите ({postedMatchKeys.length})
+              </button>
+            )}
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <button
-            type="button"
-            onClick={() => setContentMode('match_signal')}
-            className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
-              contentMode === 'match_signal'
-                ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_25px_rgba(67,240,138,0.25)]'
-                : 'bg-[#0b1322] border-[#1f2e47] hover:border-[#43f08a]/50'
+        {/* Ред А: Двата главни сутрешни бюлетина от 09:00 ч. (24H RECAP + TOP 3 OF THE DAY) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+          {/* 1. 24H DAILY RECAP */}
+          <div
+            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all ${
+              contentMode === 'daily_recap'
+                ? 'bg-cyan-500/20 border-cyan-400 shadow-[0_0_15px_rgba(34,211,238,0.2)]'
+                : isDailyRecapPosted
+                ? 'bg-[#061812] border-[#43f08a]/40 opacity-75'
+                : 'bg-[#0b1626] border-cyan-500/40 hover:border-cyan-400'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-black text-white">
-                ⚽ 1. +EV СИГНАЛ ЗА ЕДИНИЧЕН МАЧ
-              </span>
-              {contentMode === 'match_signal' && (
-                <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04130a] text-[10px] font-black">
-                  АКТИВЕН
+            <button
+              type="button"
+              onClick={selectAndMarkDailyRecap}
+              className="flex-1 text-left cursor-pointer"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                    isDailyRecapPosted
+                      ? 'bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50'
+                      : 'bg-rose-500/25 text-rose-300 border border-rose-500/50'
+                  }`}
+                >
+                  {isDailyRecapPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ (09:00)'}
                 </span>
-              )}
-            </div>
-            <p className="text-[11px] text-[#94a3b8] mt-1">
-              Генерира Карта 1 (Мач Радар с Емблеми, xG Бар &amp; 4 KPI) + Карта 2 (10-Мачова Вълна
-              &amp; Поасон Heatmap) за избрания мач.
-            </p>
-          </button>
+                <span className="text-xs font-black text-cyan-300">
+                  📊 1. 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА)
+                </span>
+              </div>
+              <div className="text-[10px] text-[#94a3b8] mt-1 font-bold">
+                Последни 24ч: <strong className="text-white">{rData.won24h}W-{rData.lost24h}L</strong> • Общо:{' '}
+                <strong className="text-[#43f08a]">
+                  {rData.wonAllTime}W-{rData.lostAllTime}L ({rData.winRateAllTime}%) • +{rData.netUnitsAllTime}u
+                </strong>
+              </div>
+            </button>
+            {isDailyRecapPosted && (
+              <button
+                type="button"
+                title="Върни като НЕПУСНАТ"
+                onClick={() => unmarkMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey)}
+                className="px-2 py-1 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+              >
+                ↺
+              </button>
+            )}
+          </div>
 
-          <button
-            type="button"
-            onClick={selectAndMarkTop3Daily}
-            className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+          {/* 2. TOP 3 +EV SIGNALS OF THE DAY */}
+          <div
+            className={`flex items-center justify-between gap-2 p-2.5 rounded-xl border transition-all ${
               contentMode === 'top3_daily'
-                ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_25px_rgba(67,240,138,0.25)]'
-                : 'bg-[#0b1322] border-[#1f2e47] hover:border-[#43f08a]/50'
+                ? 'bg-amber-500/20 border-amber-400 shadow-[0_0_15px_rgba(251,191,36,0.2)]'
+                : isTop3DailyPosted
+                ? 'bg-[#061812] border-[#43f08a]/40 opacity-75'
+                : 'bg-[#12160c] border-amber-400/50 hover:border-amber-300'
             }`}
           >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-xs sm:text-sm font-black text-white">
-                🔥 2. TOP 3 +EV SIGNALS OF THE DAY
-              </span>
-              <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={selectAndMarkTop3Daily}
+              className="flex-1 text-left cursor-pointer"
+            >
+              <div className="flex flex-wrap items-center gap-1.5">
                 <span
                   className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
                     isTop3DailyPosted
@@ -1229,557 +1333,439 @@ export function AdminSocialStudioTab() {
                       : 'bg-rose-500/25 text-rose-300 border border-rose-500/50'
                   }`}
                 >
-                  {isTop3DailyPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ'}
+                  {isTop3DailyPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ (09:00)'}
+                </span>
+                <span className="text-xs font-black text-amber-300">
+                  🔥 2. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY
                 </span>
               </div>
-            </div>
-            <p className="text-[11px] text-[#94a3b8] mt-1">
-              Сутрешният бюлетин от 09:00 ч. с 3-те най-силни +EV мача за деня (Карта 1: Топ 3 Мача
-              Радар + Карта 2: Портфолио xG &amp; Kelly Матрица).
-            </p>
-          </button>
-
-          <button
-            type="button"
-            onClick={selectAndMarkDailyRecap}
-            className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
-              contentMode === 'daily_recap'
-                ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_25px_rgba(67,240,138,0.25)]'
-                : 'bg-[#0b1322] border-[#1f2e47] hover:border-[#43f08a]/50'
-            }`}
-          >
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-xs sm:text-sm font-black text-white">
-                📊 3. 24H DAILY RECAP (09:00 – 09:00)
-              </span>
-              <span
-                className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
-                  isDailyRecapPosted
-                    ? 'bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50'
-                    : 'bg-rose-500/25 text-rose-300 border border-rose-500/50'
-                }`}
-              >
-                {isDailyRecapPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ'}
-              </span>
-            </div>
-            <p className="text-[11px] text-[#94a3b8] mt-1">
-              Генерира Карта 1 (24H Отчет: {rData.won24h}W-{rData.lost24h}L • Общо{' '}
-              {rData.wonAllTime}W-{rData.lostAllTime}L • +{rData.netUnitsAllTime}u • +
-              {rData.roiAllTime}% ROI) + Карта 2 (Крива на Печалбата).
-            </p>
-          </button>
-        </div>
-      </div>
-
-      {/* Designer Theme Picker (3 Ultra-Premium Visual Templates) */}
-      <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#081b15] via-[#0c1628] to-[#141024] border border-[#43f08a]/40 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <span className="text-[11px] font-black text-[#43f08a] uppercase tracking-wider">
-              🎨 ИЗБЕРИ ДИЗАЙНЕРСКИ ШАБЛОН ЗА ГРАФИКИТЕ (СМЯНА С 1 КЛИК НА ЖИВО):
-            </span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="text-[10px] text-[#94a3b8]">Език на Картите:</span>
-            <button
-              type="button"
-              onClick={() => setCaptionMode('en')}
-              className={`px-2.5 py-1 rounded-md font-bold text-[10px] border cursor-pointer ${
-                captionMode === 'en'
-                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
-                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-              }`}
-            >
-              🌍 EN (World/X/TG)
-            </button>
-            <button
-              type="button"
-              onClick={() => setCaptionMode('bg')}
-              className={`px-2.5 py-1 rounded-md font-bold text-[10px] border cursor-pointer ${
-                captionMode === 'bg'
-                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
-                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-              }`}
-            >
-              🇧🇬 БГ (FB/IG)
-            </button>
-            <button
-              type="button"
-              onClick={() => setCaptionMode('tiktok_safe')}
-              className={`px-2.5 py-1 rounded-md font-bold text-[10px] border cursor-pointer ${
-                captionMode === 'tiktok_safe'
-                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
-                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-              }`}
-            >
-              🛡️ TikTok-Safe
-            </button>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {(Object.values(STUDIO_THEMES) as ThemePalette[]).map((th) => {
-            const active = themeId === th.id;
-            return (
-              <button
-                key={th.id}
-                type="button"
-                onClick={() => setThemeId(th.id)}
-                className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#0b241c] border-[#43f08a] shadow-[0_0_20px_rgba(67,240,138,0.25)]'
-                    : 'bg-[#080d18] border-[#1e2c45] hover:border-[#43f08a]/50'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-black text-white text-xs">{th.name}</span>
-                  {active && (
-                    <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04120a] text-[10px] font-black">
-                      АКТИВЕН
-                    </span>
-                  )}
-                </div>
-                <div className="text-[10px] text-[#94a3b8] mt-1">{th.subtitle}</div>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {copyToast && (
-        <div className="p-3 rounded-xl bg-[#092618] border border-[#43f08a] text-[#43f08a] font-bold text-xs">
-          {copyToast}
-        </div>
-      )}
-
-      {/* Always-visible Telegram Bot Queue Bar (TOP 3 OF THE DAY + 24H RECAP + ACTIVE PENDING SIGNALS ONLY) */}
-      <div className="p-3.5 rounded-xl bg-[#071824] border border-cyan-500/40 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-[11px] font-black text-cyan-300 uppercase">
-              ✈️ ПУСНАТИ ОТ TELEGRAM БОТА (@oddspira) — КЛИКНИ ЗА ЗАРЕЖДАНЕ, КОПИРАНЕ &amp; ОТБЕЛЯЗВАНЕ КАТО ПУСНАТ:
-            </span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-[10px] text-[#94a3b8]">
-              Само днешните активни сигнали (миналите от вчера са скрити) • Клик = <strong className="text-[#43f08a]">✅ ВЕЧЕ ПУСНАТ</strong>
-            </span>
-            {postedMatchKeys.length > 0 && (
-              <button
-                type="button"
-                onClick={clearAllPostedMatches}
-                className="px-2 py-0.5 rounded bg-[#132236] hover:bg-[#1c324f] text-[10px] font-bold text-cyan-300 border border-cyan-500/30 cursor-pointer"
-              >
-                ↺ Нулирай всички пуснати ({postedMatchKeys.length})
-              </button>
-            )}
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {/* 1. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY */}
-          <div
-            className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
-              contentMode === 'top3_daily'
-                ? 'bg-amber-500/20 border-amber-400 text-white shadow-md'
-                : isTop3DailyPosted
-                ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
-                : 'bg-[#12160c] border-amber-400/60 text-white hover:border-amber-300'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={selectAndMarkTop3Daily}
-              className="text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5 mb-0.5">
-                {isTop3DailyPosted ? (
-                  <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
-                    ✅ ВЕЧЕ ПУСНАТ
-                  </span>
-                ) : (
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
-                    🔴 ОЩЕ НЕ Е ПУСНАТ
-                  </span>
-                )}
-                <span className="text-[11px] font-black text-amber-300">
-                  🔥 ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY
-                </span>
-              </div>
-              <div className="text-[10px] text-cyan-200 font-bold">
-                Сутрешен Топ 3 Бюлетин (09:00 EET):{' '}
-                {top3ByEv.map((m) => `${m.homeTeam} vs ${m.awayTeam}`).join(' • ')}
+              <div className="text-[10px] text-[#94a3b8] mt-1 font-bold truncate">
+                Топ 3 Бюлетин: <strong className="text-white">{top3ByEv.map((m) => `${m.homeTeam} vs ${m.awayTeam}`).join(' • ')}</strong>
               </div>
             </button>
             {isTop3DailyPosted && (
               <button
                 type="button"
-                title="Върни обратно като НЕПУСНАТ"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  unmarkMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
-                }}
-                className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+                title="Върни като НЕПУСНАТ"
+                onClick={() => unmarkMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey)}
+                className="px-2 py-1 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
               >
                 ↺
               </button>
             )}
           </div>
+        </div>
 
-          {/* 2. ODDSPIRA QUANT // 24H DAILY RECAP */}
-          <div
-            className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
-              contentMode === 'daily_recap'
-                ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
-                : isDailyRecapPosted
-                ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
-                : 'bg-[#08101c] border-cyan-400/50 text-white hover:border-cyan-300'
-            }`}
-          >
-            <button
-              type="button"
-              onClick={selectAndMarkDailyRecap}
-              className="text-left cursor-pointer"
-            >
-              <div className="flex items-center gap-1.5 mb-0.5">
-                {isDailyRecapPosted ? (
-                  <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
-                    ✅ ВЕЧЕ ПУСНАТ
-                  </span>
-                ) : (
-                  <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
-                    🔴 ОЩЕ НЕ Е ПУСНАТ
-                  </span>
-                )}
-                <span className="text-[11px] font-black text-cyan-300">
-                  📊 ODDSPIRA QUANT // 24H DAILY RECAP (09:00 – 09:00)
-                </span>
-              </div>
-              <div className="text-[10px] text-[#43f08a] font-bold">
-                24H: {rData.won24h}W-{rData.lost24h}L • Общо: {rData.wonAllTime}W-{rData.lostAllTime}L ({rData.winRateAllTime}%) • +{rData.netUnitsAllTime}u
-              </div>
-            </button>
-            {isDailyRecapPosted && (
+        {/* Ред Б: Днешни активни мачове от Telegram бота + Топ 5 Незапочнали Мача */}
+        <div className="space-y-1.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[10px] font-black text-[#43f08a] uppercase">
+              ⚽ 3. ЕДИНИЧНИ НЕЗАПОЧНАЛИ МАЧОВЕ ЗА ДНЕС (ОТ TELEGRAM БОТА &amp; ТОП 5 +EV):
+            </span>
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                title="Върни обратно като НЕПУСНАТ"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  unmarkMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
-                }}
-                className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
-              >
-                ↺
-              </button>
-            )}
-          </div>
-
-          {/* 3. Active Unstarted Individual Telegram Match Signals from Today ONLY */}
-          {recentTelegramSignals.slice(0, 8).map((sig) => {
-            const parts = sig.fixture.split(' vs ');
-            const hTeam = (parts[0] || sig.fixture).trim();
-            const aTeam = (parts[1] || 'Opponent').trim();
-            const isSelected =
-              contentMode === 'match_signal' &&
-              currentMatch.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
-              currentMatch.awayTeam.toLowerCase() === aTeam.toLowerCase();
-            const alreadyPosted = isMatchPosted(hTeam, aTeam);
-
-            return (
-              <div
-                key={sig.id}
-                className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
-                  isSelected
-                    ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
-                    : alreadyPosted
-                    ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
-                    : 'bg-[#08101c] border-[#1c2f4a] text-neutral-200 hover:border-cyan-400/60'
+                onClick={() => setSortMode('highest_ev')}
+                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                  sortMode === 'highest_ev'
+                    ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
+                    : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
                 }`}
               >
-                <button
-                  type="button"
+                🔥 По +EV %
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortMode('top_leagues')}
+                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                  sortMode === 'top_leagues'
+                    ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
+                    : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+                }`}
+              >
+                🏆 Топ Лиги
+              </button>
+              <button
+                type="button"
+                onClick={() => setSortMode('kickoff')}
+                className={`px-2 py-0.5 rounded text-[10px] font-bold border cursor-pointer ${
+                  sortMode === 'kickoff'
+                    ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
+                    : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+                }`}
+              >
+                ⏰ По Час
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+            {top5ByEv.map((m, idx) => {
+              const isSel = contentMode === 'match_signal' && currentMatch.id === m.id;
+              const alreadyPosted = isMatchPosted(m.homeTeam, m.awayTeam);
+              const isFromTelegramBot = recentTelegramSignals.some((sig) =>
+                sig.fixture.toLowerCase().includes(m.homeTeam.toLowerCase())
+              );
+
+              return (
+                <div
+                  key={m.id}
                   onClick={() => {
                     setContentMode('match_signal');
-                    const existing = matches.find(
-                      (m) =>
-                        m.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
-                        m.awayTeam.toLowerCase() === aTeam.toLowerCase()
-                    );
-                    let targetOpt: SocialMatchOption;
-                    if (existing) {
-                      targetOpt = existing;
-                      setSelectedId(existing.id);
-                    } else {
-                      const synthId = `tg-sig-${sig.id}`;
-                      const fairLine = Number(
-                        (sig.bookmakerOdds / (1 + sig.evPercent / 100)).toFixed(2)
-                      );
-                      const modelProb = Math.min(
-                        82,
-                        Math.max(25, Math.round(100 / Math.max(1.15, fairLine)))
-                      );
-                      targetOpt = {
-                        id: synthId,
-                        homeTeam: hTeam,
-                        awayTeam: aTeam,
-                        league: sig.competition || 'Football League',
-                        startTime: '19:00',
-                        xgHome: 1.58,
-                        xgAway: 1.18,
-                        homeProbPercent: 46,
-                        drawProbPercent: 27,
-                        awayProbPercent: 27,
-                        marketKey: 'over25',
-                        marketLabelBg:
-                          sig.selectionLabel === 'Over 2.5 Goals'
-                            ? 'Над 2.5 Гола'
-                            : sig.selectionLabel,
-                        marketLabelEn: sig.selectionLabel || 'Over 2.5 Goals',
-                        marketLabelSafe: `${sig.selectionLabel} (xG Проекция)`,
-                        marketLine: sig.bookmakerOdds,
-                        fairLine,
-                        modelProbPercent: modelProb,
-                        edgePercent: sig.evPercent,
-                        kellyPercent: Number(
-                          Math.min(3.5, Math.max(0.6, sig.evPercent * 0.22)).toFixed(1)
-                        ),
-                        last10Goals: [3, 2, 4, 3, 3, 1, 3, 4, 2, 3],
-                        topScores: buildPoissonMatrix4x4(1.58, 1.18),
-                      };
-                      setMatches((prev) => [
-                        targetOpt,
-                        ...prev.filter((x) => x.id !== synthId),
-                      ]);
-                      setSelectedId(synthId);
-                    }
-
-                    markMatchAsPosted(hTeam, aTeam);
+                    setSelectedId(m.id);
+                    markMatchAsPosted(m.homeTeam, m.awayTeam);
                     const quickTweet = [
-                      `🎯 ODDSPIRA QUANT SIGNAL (+${targetOpt.edgePercent.toFixed(1)}% EV)`,
-                      `⚽ ${targetOpt.homeTeam} vs ${targetOpt.awayTeam}`,
-                      `🏆 ${targetOpt.league}`,
-                      `📈 Pick: ${targetOpt.marketLabelEn} @ ${targetOpt.marketLine.toFixed(2)} (Fair ${targetOpt.fairLine.toFixed(2)} | ${targetOpt.modelProbPercent}% Prob)`,
-                      `📊 xG: ${targetOpt.xgHome.toFixed(2)} - ${targetOpt.xgAway.toFixed(2)}`,
-                      `🌐 https://oddspira.com | ✈️ t.me/oddspira`,
+                      `🚨 ODDSPIRA QUANT (+${m.edgePercent.toFixed(1)}% EV)`,
+                      `⚽ ${m.homeTeam} vs ${m.awayTeam}`,
+                      `🎯 Pick: ${m.marketLabelEn} @${m.marketLine.toFixed(2)} (Fair @${m.fairLine.toFixed(2)})`,
+                      `📈 xG: ${m.xgHome} vs ${m.xgAway} • Prob: ${m.modelProbPercent}%`,
+                      `🌐 oddspira.com | ✈️ t.me/oddspira`,
+                      `#Oddspira #xG #ValueBetting`,
                     ].join('\n');
                     navigator.clipboard?.writeText(quickTweet).catch(() => {});
-
                     setCopyToast(
-                      `✅ ${sig.fixture} вече е маркиран като ПУСНАТ и текстът му е копиран! Сега можеш с 1 клик да натиснеш бутона за X или Свали Картите!`
+                      `✅ Избран е ${m.homeTeam} vs ${m.awayTeam} (отбелязан като ВЕЧЕ ПУСНАТ)! Сега натисни бутона за X или Facebook в СТЪПКА 2!`
                     );
-                    setTimeout(() => setCopyToast(null), 5500);
+                    setTimeout(() => setCopyToast(null), 5000);
                   }}
-                  className="text-left cursor-pointer"
+                  className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                    isSel
+                      ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_15px_rgba(67,240,138,0.25)]'
+                      : alreadyPosted
+                      ? 'bg-[#06150f] border-[#43f08a]/40 opacity-75'
+                      : 'bg-[#070b14] border-[#1d2b42] hover:border-[#43f08a]/50'
+                  }`}
                 >
-                  <div className="flex items-center gap-1.5 mb-0.5">
+                  <div className="flex items-center justify-between gap-1">
                     {alreadyPosted ? (
-                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
+                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 font-black text-[9px] uppercase">
                         ✅ ВЕЧЕ ПУСНАТ
                       </span>
                     ) : (
-                      <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
-                        🔴 ОЩЕ НЕ Е ПУСНАТ
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-[9px] uppercase">
+                        🔴 ЗА ПУСКАНЕ #{idx + 1}
                       </span>
                     )}
-                    <span className="text-[11px] font-black text-white">
-                      ⚽ {sig.fixture}
-                    </span>
+                    <div className="flex items-center gap-1">
+                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] font-black text-[10px]">
+                        +{m.edgePercent.toFixed(1)}% EV
+                      </span>
+                      {alreadyPosted && (
+                        <button
+                          type="button"
+                          title="Върни като НЕПУСНАТ"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            unmarkMatchAsPosted(m.homeTeam, m.awayTeam);
+                          }}
+                          className="px-1 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+                        >
+                          ↺
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="text-[10px] text-cyan-300 font-bold">
-                    {sig.selectionLabel} @{sig.bookmakerOdds.toFixed(2)} • 🔥 +
-                    {sig.evPercent.toFixed(1)}% EV [ACTIVE]
+                  <div className="font-bold text-white text-[11px] truncate mt-1">
+                    {isFromTelegramBot ? '✈️ ' : '⚽ '}
+                    {m.homeTeam} vs {m.awayTeam}
                   </div>
-                </button>
+                  <div className="text-[10px] text-[#94a3b8] truncate mt-0.5">
+                    {m.marketLabelEn} @{m.marketLine.toFixed(2)} • {m.startTime}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
 
-                {alreadyPosted && (
-                  <button
-                    type="button"
-                    title="Върни обратно като НЕПУСНАТ"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      unmarkMatchAsPosted(hTeam, aTeam);
-                    }}
-                    className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
-                  >
-                    ↺
-                  </button>
-                )}
-              </div>
-            );
-          })}
+        {/* Ред В: Компактен избор от всички мачове + Търсачка + Шаблон + Език на 1 ред */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 pt-1.5 border-t border-[#18263d]">
+          <div className="lg:col-span-5">
+            <select
+              value={currentMatch.id}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setContentMode('match_signal');
+                setSelectedId(nextId);
+                const found = sortedMatches.find((x) => x.id === nextId);
+                if (found) {
+                  markMatchAsPosted(found.homeTeam, found.awayTeam);
+                }
+              }}
+              className="w-full px-2.5 py-2 rounded-lg bg-[#080d17] border border-[#273854] text-white font-bold text-[11px] focus:outline-none focus:border-[#43f08a]"
+            >
+              {sortedMatches.map((m) => {
+                const posted = isMatchPosted(m.homeTeam, m.awayTeam);
+                return (
+                  <option key={m.id} value={m.id}>
+                    {posted ? '✅ ПУСНАТ' : '🔴 НЕ Е ПУСНАТ'} | +{m.edgePercent.toFixed(1)}% EV |{' '}
+                    {m.homeTeam} vs {m.awayTeam} ({m.marketLabelEn} @{m.marketLine.toFixed(2)}) [{m.startTime}]
+                  </option>
+                );
+              })}
+            </select>
+          </div>
+
+          <div className="lg:col-span-2">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="🔍 Търси отбор..."
+              className="w-full px-2.5 py-2 rounded-lg bg-[#080d17] border border-[#273854] text-white text-[11px] focus:outline-none focus:border-[#43f08a]"
+            />
+          </div>
+
+          <div className="lg:col-span-3 flex items-center gap-1">
+            {(Object.values(STUDIO_THEMES) as ThemePalette[]).map((th) => {
+              const active = themeId === th.id;
+              const shortLabel =
+                th.id === 'cyber_arena'
+                  ? '⚡ Neon'
+                  : th.id === 'champions_gold'
+                  ? '👑 Gold'
+                  : '🌌 Opta';
+              return (
+                <button
+                  key={th.id}
+                  type="button"
+                  onClick={() => setThemeId(th.id)}
+                  className={`flex-1 py-2 px-2 rounded-lg font-black text-[10px] border cursor-pointer ${
+                    active
+                      ? 'bg-[#0b241c] text-[#43f08a] border-[#43f08a]'
+                      : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+                  }`}
+                >
+                  {shortLabel}
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="lg:col-span-2 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setCaptionMode('en')}
+              className={`flex-1 py-2 px-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
+                captionMode === 'en'
+                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+              }`}
+            >
+              🌍 EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setCaptionMode('bg')}
+              className={`flex-1 py-2 px-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
+                captionMode === 'bg'
+                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+              }`}
+            >
+              🇧🇬 БГ
+            </button>
+            <button
+              type="button"
+              onClick={() => setCaptionMode('tiktok_safe')}
+              className={`flex-1 py-2 px-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
+                captionMode === 'tiktok_safe'
+                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                  : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
+              }`}
+            >
+              🛡️ Safe
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Match Selector Controls (Only shown when in Single Match Signal mode) */}
-      {contentMode === 'match_signal' && (
-        <>
+      {/* ===================================================================== */}
+      {/* СТЪПКА 2: 1-КЛИК ПУБЛИКУВАНЕ ПО СОЦИАЛНИ МРЕЖИ (БЕЗ СКРОЛВАНЕ!)       */}
+      {/* ===================================================================== */}
+      <div className="p-3.5 rounded-xl bg-[#091525] border-2 border-cyan-400/50 space-y-3 shadow-xl">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2 py-0.5 rounded bg-cyan-400 text-[#04101c] font-black text-[11px] uppercase">
+              СТЪПКА 2
+            </span>
+            <span className="text-xs font-black text-white uppercase">
+              ПУБЛИКУВАЙ С 1 КЛИК В СОЦИАЛНИТЕ МРЕЖИ:
+            </span>
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-[#051c14] border border-[#43f08a]/50 text-[#43f08a] font-black text-[11px]">
+            ИЗБРАН СЕГА: {activeSignalTitle}
+          </span>
+        </div>
 
-          <div className="p-3.5 rounded-xl bg-[#0b1322] border border-[#1e2e4a] space-y-2">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-[11px] font-bold text-[#43f08a] uppercase">
-                🔥 ТОП 5 НЕЗАПОЧНАЛИ МАЧА С НАЙ-ВИСОК +EV (КЛИКНИ ЗА КОПИРАНЕ &amp; ОТБЕЛЯЗВАНЕ КАТО ПУСНАТ):
-              </span>
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10px] text-[#94a3b8]">Подреди списъка:</span>
+        {copyToast && (
+          <div className="px-3.5 py-2.5 rounded-lg bg-[#072619] border border-[#43f08a] text-[#43f08a] text-xs font-bold shadow-lg">
+            {copyToast}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* 1. X / TWITTER */}
+          <div className="p-3 rounded-xl bg-[#060b14] border border-white/25 flex flex-col justify-between space-y-2">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-white">𝕏 1. X (TWITTER)</span>
+                <span className="text-[10px] text-[#43f08a] font-bold">
+                  {activeXTweet.length}/280 знака
+                </span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] mt-1">
+                Отваря X с готовия туит и копира двойната снимка. В X само натисни{' '}
+                <strong className="text-white">Ctrl + V</strong> и <strong className="text-white">Post</strong>!
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={handlePublishCardToX}
+                disabled={isSendingX}
+                className="w-full py-2.5 px-3 rounded-lg bg-white hover:bg-neutral-200 text-[#040812] font-black text-xs cursor-pointer shadow-md disabled:opacity-60"
+              >
+                {isSendingX ? '𝕏 Подготовка за X...' : '𝕏 ПУСНИ В X (1-КЛИК + Ctrl+V)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  markCurrentActiveModeAsPosted();
+                  navigator.clipboard.writeText(activeXTweet);
+                  setCopyToast(`✓ Копиран е краткият туит за X (${activeXTweet.length}/280 знака)!`);
+                  setTimeout(() => setCopyToast(null), 4000);
+                }}
+                className="w-full py-1.5 px-2 rounded bg-[#141f33] hover:bg-[#1c2c47] text-cyan-300 text-[10px] font-bold cursor-pointer"
+              >
+                📋 Копирай само краткия туит за X
+              </button>
+            </div>
+          </div>
+
+          {/* 2. FACEBOOK & INSTAGRAM */}
+          <div className="p-3 rounded-xl bg-[#071326] border border-blue-400/40 flex flex-col justify-between space-y-2">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-blue-300">📘 2. FACEBOOK / IG</span>
+                <span className="text-[10px] text-blue-200 font-bold">Текст + 2 Карти</span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] mt-1">
+                С 1 клик <strong className="text-white">копира дългия текст</strong> И{' '}
+                <strong className="text-white">сваля двете HD карти</strong>, готови за качване във Facebook!
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={handleOneClickFacebook}
+                className="w-full py-2.5 px-3 rounded-lg bg-[#3b82f6] hover:bg-[#2563eb] text-white font-black text-xs cursor-pointer shadow-md"
+              >
+                📘 ПОДГОТВИ ЗА FACEBOOK (1-КЛИК)
+              </button>
+              <div className="grid grid-cols-2 gap-1">
+                <button
+                  type="button"
+                  onClick={handleDownloadCombinedDualCard}
+                  className="py-1.5 px-1.5 rounded bg-[#141f33] hover:bg-[#1c2c47] text-[#43f08a] text-[10px] font-bold cursor-pointer truncate"
+                >
+                  🖼️ Свали като 1 Обща
+                </button>
                 <button
                   type="button"
                   onClick={() => {
-                    setSortMode('highest_ev');
-                    if (top5ByEv[0]) setSelectedId(top5ByEv[0].id);
+                    markCurrentActiveModeAsPosted();
+                    navigator.clipboard.writeText(activeCaption);
+                    setCopyToast('✓ Дългият текст за Facebook е копиран!');
+                    setTimeout(() => setCopyToast(null), 4000);
                   }}
-                  className={`px-2.5 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
-                    sortMode === 'highest_ev'
-                      ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
-                      : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-                  }`}
+                  className="py-1.5 px-1.5 rounded bg-[#141f33] hover:bg-[#1c2c47] text-white text-[10px] font-bold cursor-pointer truncate"
                 >
-                  🔥 Най-Висок +EV %
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSortMode('top_leagues')}
-                  className={`px-2.5 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
-                    sortMode === 'top_leagues'
-                      ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
-                      : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-                  }`}
-                >
-                  🏆 Топ Дербита
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSortMode('kickoff')}
-                  className={`px-2.5 py-1 rounded-md text-[10px] font-bold border cursor-pointer ${
-                    sortMode === 'kickoff'
-                      ? 'bg-[#43f08a] text-[#05120c] border-[#43f08a]'
-                      : 'bg-[#080d17] text-[#94a3b8] border-[#223049]'
-                  }`}
-                >
-                  ⏰ По Час
+                  📋 Само FB Текста
                 </button>
               </div>
             </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-              {top5ByEv.map((m, idx) => {
-                const isSel = currentMatch.id === m.id;
-                const alreadyPosted = isMatchPosted(m.homeTeam, m.awayTeam);
-                return (
-                  <div
-                    key={m.id}
-                    onClick={() => {
-                      setSelectedId(m.id);
-                      markMatchAsPosted(m.homeTeam, m.awayTeam);
-                      const quickTweet = [
-                        `🎯 ODDSPIRA QUANT SIGNAL (+${m.edgePercent.toFixed(1)}% EV)`,
-                        `⚽ ${m.homeTeam} vs ${m.awayTeam}`,
-                        `🏆 ${m.league} • ⏰ ${m.startTime}`,
-                        `📈 Pick: ${m.marketLabelEn} @ ${m.marketLine.toFixed(2)} (Fair ${m.fairLine.toFixed(2)} | ${m.modelProbPercent}% Prob)`,
-                        `📊 xG: ${m.xgHome.toFixed(2)} - ${m.xgAway.toFixed(2)}`,
-                        `🌐 https://oddspira.com | ✈️ t.me/oddspira`,
-                      ].join('\n');
-                      navigator.clipboard?.writeText(quickTweet).catch(() => {});
-                      setCopyToast(
-                        `✅ ${m.homeTeam} vs ${m.awayTeam} вече е маркиран като ВЕЧЕ ПУСНАТ и текстът му е копиран!`
-                      );
-                      setTimeout(() => setCopyToast(null), 5000);
-                    }}
-                    className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
-                      isSel
-                        ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_15px_rgba(67,240,138,0.2)]'
-                        : alreadyPosted
-                        ? 'bg-[#06150f] border-[#43f08a]/40 opacity-75'
-                        : 'bg-[#070b14] border-[#1d2b42] hover:border-[#43f08a]/50'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-1">
-                      {alreadyPosted ? (
-                        <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 font-black text-[9px] uppercase">
-                          ✅ ВЕЧЕ ПУСНАТ
-                        </span>
-                      ) : (
-                        <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 font-black text-[9px] uppercase">
-                          🔴 ЗА ПУСКАНЕ #{idx + 1}
-                        </span>
-                      )}
-                      <div className="flex items-center gap-1">
-                        <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] font-black text-[11px]">
-                          +{m.edgePercent.toFixed(1)}% EV
-                        </span>
-                        {alreadyPosted && (
-                          <button
-                            type="button"
-                            title="Върни като НЕПУСНАТ"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              unmarkMatchAsPosted(m.homeTeam, m.awayTeam);
-                            }}
-                            className="px-1 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
-                          >
-                            ↺
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <div className="font-bold text-white text-[11px] truncate mt-1">
-                      {m.homeTeam} vs {m.awayTeam}
-                    </div>
-                    <div className="text-[10px] text-[#94a3b8] truncate mt-0.5">
-                      {m.marketLabelEn} @{m.marketLine.toFixed(2)} • {m.startTime}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42]">
-            <div className="md:col-span-8">
-              <label className="block text-[11px] text-[#94a3b8] uppercase font-bold mb-1.5">
-                Всички Предстоящи Незапочнали Мачове ({sortedMatches.length}):
-              </label>
-              <select
-                value={currentMatch.id}
-                onChange={(e) => {
-                  const nextId = e.target.value;
-                  setSelectedId(nextId);
-                  const found = sortedMatches.find((x) => x.id === nextId);
-                  if (found) {
-                    markMatchAsPosted(found.homeTeam, found.awayTeam);
-                  }
-                }}
-                className="w-full px-3 py-2.5 rounded-lg bg-[#080d17] border border-[#273854] text-white font-bold text-xs focus:outline-none focus:border-[#43f08a]"
+          {/* 3. TELEGRAM (@ODDSPIRA) */}
+          <div className="p-3 rounded-xl bg-[#061824] border border-cyan-400/40 flex flex-col justify-between space-y-2">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-cyan-300">✈️ 3. TELEGRAM БОТ</span>
+                <span className="text-[10px] text-[#43f08a] font-bold">@oddspira</span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] mt-1">
+                Изпраща автоматично Карта 1 + Карта 2 + Английския анализ директно в Telegram канала!
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={handlePublishCardToTelegram}
+                disabled={isSendingTelegram}
+                className="w-full py-2.5 px-3 rounded-lg bg-gradient-to-r from-cyan-400 to-emerald-400 hover:from-cyan-300 hover:to-emerald-300 text-[#031018] font-black text-xs cursor-pointer shadow-md disabled:opacity-60"
               >
-                {sortedMatches.map((m) => {
-                  const posted = isMatchPosted(m.homeTeam, m.awayTeam);
-                  return (
-                    <option key={m.id} value={m.id}>
-                      {posted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 НЕ Е ПУСНАТ'} | 🔥 +{m.edgePercent.toFixed(1)}% EV |{' '}
-                      {m.homeTeam} vs {m.awayTeam} ({m.marketLabelEn} @{m.marketLine.toFixed(2)}) • [
-                      {m.league} {m.startTime}]
-                    </option>
-                  );
-                })}
-              </select>
-            </div>
-
-            <div className="md:col-span-4">
-              <label className="block text-[11px] text-[#94a3b8] uppercase font-bold mb-1.5">
-                Търси Отбор / Лига:
-              </label>
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Напр. Real, Arsenal, Levski..."
-                className="w-full px-3 py-2.5 rounded-lg bg-[#080d17] border border-[#273854] text-white text-xs focus:outline-none focus:border-[#43f08a]"
-              />
+                {isSendingTelegram
+                  ? '✈️ Изпращане към @oddspira...'
+                  : '✈️ ПУБЛИКУВАЙ В TELEGRAM (1-КЛИК)'}
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadCards}
+                className="w-full py-1.5 px-2 rounded bg-[#141f33] hover:bg-[#1c2c47] text-neutral-200 text-[10px] font-bold cursor-pointer"
+              >
+                📸 Свали само Карта 1 + Карта 2 (PNG)
+              </button>
             </div>
           </div>
-        </>
-      )}
 
-      {/* Live Dual Preview (Card 1 + Card 2 side by side) */}
+          {/* 4. TIKTOK / REELS / SHORTS (9:16 ВИДЕО) */}
+          <div className="p-3 rounded-xl bg-[#091c18] border border-[#43f08a]/40 flex flex-col justify-between space-y-2">
+            <div>
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black text-[#43f08a]">🎬 4. TIKTOK &amp; REELS</span>
+                <span className="text-[10px] text-[#43f08a] font-bold">9:16 HD Видео</span>
+              </div>
+              <p className="text-[10px] text-[#94a3b8] mt-1">
+                Сваля 12-сек вертикално 9:16 видео И копира TikTok-безопасния текст за TikTok / FB Reels / Shorts!
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <button
+                type="button"
+                onClick={handleOneClickTikTokAndReels}
+                disabled={isRecordingVideo}
+                className="w-full py-2.5 px-3 rounded-lg bg-[#43f08a] hover:bg-[#35d475] text-[#04120b] font-black text-xs cursor-pointer shadow-md disabled:opacity-60"
+              >
+                {isRecordingVideo
+                  ? `🎬 Записване... (${recordProgress}%)`
+                  : '🎬 СВАЛИ 9:16 ВИДЕО + ТЕКСТ (1-КЛИК)'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const safeText =
+                    contentMode === 'daily_recap'
+                      ? recapCaptionTikTokSafe
+                      : contentMode === 'top3_daily'
+                      ? top3CaptionTikTokSafe
+                      : matchCaptionTikTokSafe;
+                  navigator.clipboard.writeText(safeText);
+                  setCopyToast('✓ Копиран е TikTok-безопасният текст (без забранени думи)!');
+                  setTimeout(() => setCopyToast(null), 4000);
+                }}
+                className="w-full py-1.5 px-2 rounded bg-[#141f33] hover:bg-[#1c2c47] text-[#43f08a] text-[10px] font-bold cursor-pointer"
+              >
+                🛡️ Копирай само TikTok-Safe текста
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
+      {/* СТЪПКА 3: ПРЕГЛЕД НА КАРТА 1 + КАРТА 2 И ГОТОВИТЕ ТЕКСТОВЕ            */}
+      {/* ===================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
         <div className="lg:col-span-7 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
           <div className="flex items-center justify-between">
@@ -1790,13 +1776,13 @@ export function AdminSocialStudioTab() {
                 ? 'КАРТА 1: ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY (1200×900 HD)'
                 : 'КАРТА 1: ODDSPIRA PRO ARENA RADAR (1200×900 HD)'}
             </span>
-            <span className="text-[10px] text-[#94a3b8]">
-              {contentMode === 'daily_recap'
-                ? '24H Баланс • 4 KPI Карти • Топ Отчетени Мачове'
-                : contentMode === 'top3_daily'
-                ? 'Топ 3 +EV Мача за Деня • Коефициенти • Fair Odds • xG & Kelly %'
-                : '3D Прожектори • H2H xG Бар • 4 Glass KPI • 10-Мача Тренд'}
-            </span>
+            <button
+              type="button"
+              onClick={() => copySingleCardToClipboard(1)}
+              className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
+            >
+              📋 Копирай Карта 1 за Ctrl+V
+            </button>
           </div>
           <canvas
             ref={card1CanvasRef}
@@ -1804,31 +1790,6 @@ export function AdminSocialStudioTab() {
             height={900}
             className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
           />
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => copySingleCardToClipboard(1)}
-              className="px-3 py-1.5 rounded-lg bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] cursor-pointer"
-            >
-              📋 Копирай САМО Карта 1 в клипборда (за Ctrl + V в X / FB)
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                markCurrentActiveModeAsPosted();
-                const ok = await copyCombinedDualCardsToClipboard();
-                if (ok) {
-                  setCopyToast(
-                    '✅ И ДВЕТЕ КАРТИ ЗАЕДНО (Карта 1 + Карта 2) са копирани като 1 двойна HD снимка! Отиди в X и натисни Ctrl + V!'
-                  );
-                  setTimeout(() => setCopyToast(null), 7000);
-                }
-              }}
-              className="px-3 py-1.5 rounded-lg bg-[#092b1c] hover:bg-[#0e3f29] text-[#43f08a] border border-[#43f08a]/50 font-black text-[11px] cursor-pointer"
-            >
-              🖼️ Копирай ДВЕТЕ КАРТИ ЗАЕДНО (Карта 1 + Карта 2) за Ctrl + V в X
-            </button>
-          </div>
         </div>
 
         <div className="lg:col-span-5 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
@@ -1840,13 +1801,13 @@ export function AdminSocialStudioTab() {
                 ? 'КАРТА 2: TOP 3 PORTFOLIO MATRIX & POISSON xG RADAR (900×900 HD)'
                 : 'КАРТА 2: ГОЛОВА ВЪЛНА & ПОАСОН HEATMAP (900×900 HD)'}
             </span>
-            <span className="text-[10px] text-[#94a3b8]">
-              {contentMode === 'daily_recap'
-                ? 'Equity Growth Curve • Пълен Списък с Резултати'
-                : contentMode === 'top3_daily'
-                ? 'Общ +EV Edge • Сравнителен xG График • Най-Вероятен Точен Резултат'
-                : '3D Стълбове + Сплайн • 1X2 Баланс • Точен Резултат'}
-            </span>
+            <button
+              type="button"
+              onClick={() => copySingleCardToClipboard(2)}
+              className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
+            >
+              📋 Копирай Карта 2 за Ctrl+V
+            </button>
           </div>
           <canvas
             ref={card2CanvasRef}
@@ -1854,103 +1815,15 @@ export function AdminSocialStudioTab() {
             height={900}
             className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
           />
-          <div className="flex items-center justify-end pt-1">
-            <button
-              type="button"
-              onClick={() => copySingleCardToClipboard(2)}
-              className="px-3 py-1.5 rounded-lg bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] cursor-pointer"
-            >
-              📋 Копирай САМО Карта 2 в клипборда (за Ctrl + V в X / FB)
-            </button>
-          </div>
         </div>
       </div>
 
-      {/* Action Buttons: Download Both PNG Cards, Send Directly to Telegram Channel, Download TikTok Video */}
-      <div className="p-4 rounded-xl bg-[#0e1524] border border-[#1e2b42] space-y-3">
-        {copyToast && (
-          <div className="px-4 py-2.5 rounded-lg bg-[#072619] border border-[#43f08a] text-[#43f08a] text-xs font-bold shadow-lg">
-            {copyToast}
-          </div>
-        )}
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            onClick={handleDownloadCards}
-            className="px-4 py-3 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#05120c] font-black text-xs cursor-pointer shadow-lg"
-          >
-            📸 1. Свали Двете HD Графики (Карта 1 + Карта 2 за X / Facebook / Instagram)
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePublishCardToTelegram}
-            disabled={isSendingTelegram}
-            className="px-4 py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-emerald-400 hover:from-cyan-400 hover:to-emerald-300 text-[#041019] font-black text-xs cursor-pointer shadow-lg disabled:opacity-60"
-          >
-            {isSendingTelegram
-              ? '✈️ Изпращане към @oddspira...'
-              : '✈️ 2. Публикувай в Telegram (@oddspira)'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handlePublishCardToX}
-            disabled={isSendingX}
-            className="px-4 py-3 rounded-xl bg-white hover:bg-neutral-200 text-[#040812] font-black text-xs cursor-pointer shadow-lg disabled:opacity-60"
-          >
-            {isSendingX
-              ? '𝕏 Качване в X (@Oddspira)...'
-              : '𝕏 3. Публикувай Двете HD Карти + Туита в X (@Oddspira)'}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleDownloadTikTokSafeVideo}
-            disabled={isRecordingVideo}
-            className="px-4 py-3 rounded-xl bg-[#112838] hover:bg-[#17374d] text-[#43f08a] border border-[#43f08a]/50 font-black text-xs cursor-pointer disabled:opacity-60"
-          >
-            {isRecordingVideo
-              ? `🎬 Записване на TikTok Видео... (${recordProgress}%)`
-              : '🎬 4. Свали 12-сек 9:16 Видео (TikTok)'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              markCurrentActiveModeAsPosted();
-              navigator.clipboard.writeText(activeXTweet);
-              setCopyToast(
-                `✓ Копиран е КРАТКИЯТ ТУИТ ЗА X (${activeXTweet.length} / 280 знака — влиза 100% без червен лимит)!`
-              );
-              setTimeout(() => setCopyToast(null), 4000);
-            }}
-            className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-cyan-300 border border-cyan-500/40 font-black text-xs cursor-pointer"
-          >
-            📋 5. Копирай Краткия Туит за X ({activeXTweet.length}/280 знака)
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              markCurrentActiveModeAsPosted();
-              navigator.clipboard.writeText(activeCaption);
-              setCopyToast('✓ Копиран е пълният дълъг текст (за Facebook / Telegram / Instagram)!');
-              setTimeout(() => setCopyToast(null), 4000);
-            }}
-            className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-white border border-[#2c3e5e] font-bold text-xs cursor-pointer"
-          >
-            📋 6. Копирай Дългия Текст (за FB / Telegram)
-          </button>
-        </div>
-      </div>
-
-      {/* Ready-to-copy Caption Boxes: 1) Short X Tweet (<=280 chars) & 2) Full Telegram/Facebook Caption */}
+      {/* Готови текстове: 1) Кратък туит за X (<=280 знака) и 2) Пълен текст за Facebook / Telegram */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 p-4 rounded-xl bg-[#090e18] border border-cyan-500/40 space-y-2">
+        <div className="lg:col-span-5 p-3.5 rounded-xl bg-[#090e18] border border-cyan-500/40 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-black text-cyan-300 uppercase">
-              𝕏 КРАТЪК ТУИТ ЗА X (@Oddspira) — БЕЗ ЧЕРВЕН ЛИМИТ:
+              𝕏 КРАТЪК ТУИТ ЗА X (@Oddspira) — ДО 280 ЗНАКА:
             </span>
             <span className="px-2 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] text-[10px] font-black">
               ✅ {activeXTweet.length} / 280 знака
@@ -1958,62 +1831,31 @@ export function AdminSocialStudioTab() {
           </div>
           <textarea
             readOnly
-            rows={8}
+            rows={7}
             value={activeXTweet}
-            className="w-full p-3 rounded-lg bg-[#05080f] border border-cyan-500/30 text-white text-xs font-mono focus:outline-none"
+            className="w-full p-2.5 rounded-lg bg-[#05080f] border border-cyan-500/30 text-white text-xs font-mono focus:outline-none"
           />
-          <button
-            type="button"
-            onClick={() => {
-              markCurrentActiveModeAsPosted();
-              navigator.clipboard.writeText(activeXTweet);
-              setCopyToast(
-                `✓ Краткият туит за X (${activeXTweet.length}/280 знака) е копиран! Вече можеш да го пейстнеш в X без червен лимит!`
-              );
-              setTimeout(() => setCopyToast(null), 4000);
-            }}
-            className="w-full py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-black text-xs cursor-pointer"
-          >
-            📋 Копирай Краткия Туит за X ({activeXTweet.length}/280 знака)
-          </button>
         </div>
 
-        <div className="lg:col-span-7 p-4 rounded-xl bg-[#090e18] border border-[#1e2c44] space-y-2">
+        <div className="lg:col-span-7 p-3.5 rounded-xl bg-[#090e18] border border-[#1e2c44] space-y-2">
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold text-[#43f08a] uppercase">
-              ✈️ / 📘 Пълен Дълъг Текст за Telegram / Facebook / TikTok (
-              {contentMode === 'daily_recap'
-                ? '📊 24H Daily Recap'
-                : contentMode === 'top3_daily'
-                ? '🔥 TOP 3 +EV Signals'
-                : '⚽ Мач Сигнал'}{' '}
-              •{' '}
+              ✈️ / 📘 Пълен Дълъг Текст за Facebook / Telegram / TikTok:
+            </span>
+            <span className="text-[10px] text-[#94a3b8]">
               {captionMode === 'tiktok_safe'
                 ? '🛡️ TikTok-Safe'
                 : captionMode === 'bg'
                 ? '🇧🇬 Български'
                 : '🌍 Английски'}
-              ):
             </span>
           </div>
           <textarea
             readOnly
-            rows={8}
+            rows={7}
             value={activeCaption}
-            className="w-full p-3 rounded-lg bg-[#05080f] border border-[#1b283d] text-[#e2e8f0] text-xs font-mono focus:outline-none"
+            className="w-full p-2.5 rounded-lg bg-[#05080f] border border-[#1b283d] text-[#e2e8f0] text-xs font-mono focus:outline-none"
           />
-          <button
-            type="button"
-            onClick={() => {
-              markCurrentActiveModeAsPosted();
-              navigator.clipboard.writeText(activeCaption);
-              setCopyToast('✓ Пълният текст за Facebook / Telegram е копиран!');
-              setTimeout(() => setCopyToast(null), 4000);
-            }}
-            className="w-full py-2 rounded-lg bg-[#142236] hover:bg-[#1c2f4a] border border-[#2c3e5e] text-white font-bold text-xs cursor-pointer"
-          >
-            📋 Копирай Пълния Текст за Facebook / Telegram
-          </button>
         </div>
       </div>
     </div>
