@@ -200,6 +200,7 @@ export function AdminSocialStudioTab() {
   const [isRecordingVideo, setIsRecordingVideo] = useState<boolean>(false);
   const [recordProgress, setRecordProgress] = useState<number>(0);
   const [isSendingTelegram, setIsSendingTelegram] = useState<boolean>(false);
+  const [isSendingX, setIsSendingX] = useState<boolean>(false);
   const [copyToast, setCopyToast] = useState<string | null>(null);
 
   const card1CanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -656,6 +657,24 @@ export function AdminSocialStudioTab() {
     `#Oddspira #Футбол #ФутболнаСтатистика #xG #FootballAnalytics #FootballStats`,
   ].join('\n');
 
+  const matchTweetX = [
+    `🚨 ODDSPIRA QUANT (+${currentMatch.edgePercent.toFixed(1)}% EV)`,
+    `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`,
+    `🎯 Pick: ${currentMatch.marketLabelEn} @${currentMatch.marketLine.toFixed(2)} (Fair: @${currentMatch.fairLine.toFixed(2)})`,
+    `📈 xG: ${currentMatch.xgHome} vs ${currentMatch.xgAway} • Kelly: ${currentMatch.kellyPercent}%`,
+    `🔗 https://oddspira.com | https://t.me/oddspira`,
+    `#Oddspira #ValueBetting #xG`,
+  ].join('\n');
+
+  const recapTweetX = [
+    `📊 ODDSPIRA // 24H QUANT RECAP (${rData.dateLabel})`,
+    `✅ Last 24h: ${rData.won24h}W - ${rData.lost24h}L (${rData.netUnits24h >= 0 ? '+' : ''}${rData.netUnits24h}u)`,
+    `📈 All-Time: ${rData.wonAllTime}W - ${rData.lostAllTime}L (${rData.winRateAllTime}% Win Rate)`,
+    `💰 Net Profit: ${rData.netUnitsAllTime >= 0 ? '+' : ''}${rData.netUnitsAllTime}u (ROI: ${rData.roiAllTime >= 0 ? '+' : ''}${rData.roiAllTime}%)`,
+    `🔗 https://oddspira.com | https://t.me/oddspira`,
+    `#Oddspira #FootballAnalytics #xG`,
+  ].join('\n');
+
   const activeCaption =
     contentMode === 'daily_recap'
       ? captionMode === 'bg'
@@ -742,6 +761,78 @@ export function AdminSocialStudioTab() {
       setTimeout(() => setCopyToast(null), 6000);
     } finally {
       setIsSendingTelegram(false);
+    }
+  };
+
+  const handlePublishCardToX = async () => {
+    if (!card1CanvasRef.current || isSendingX) return;
+    setIsSendingX(true);
+    const xTweetText = contentMode === 'daily_recap' ? recapTweetX : matchTweetX;
+
+    // 1. Copy HD Card 1 directly as an image into the OS clipboard so Ctrl+V pastes the graphic straight into X / Facebook!
+    try {
+      const blob = await new Promise<Blob | null>((resolve) =>
+        card1CanvasRef.current ? card1CanvasRef.current.toBlob(resolve, 'image/png', 1.0) : resolve(null)
+      );
+      if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      }
+    } catch {
+      // clipboard image write optional fallback
+    }
+
+    setCopyToast('𝕏 Подготовка на Двете HD Карти + Туита за X (@Oddspira)...');
+    try {
+      const imageDataUrl = card1CanvasRef.current.toDataURL('image/jpeg', 0.88);
+      const image2DataUrl = card2CanvasRef.current
+        ? card2CanvasRef.current.toDataURL('image/jpeg', 0.88)
+        : undefined;
+      const xFixture =
+        contentMode === 'daily_recap'
+          ? `24H Daily Recap (${rData.dateLabel})`
+          : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`;
+
+      const res = await fetch('/api/admin/x-autopilot/send-studio-card', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageDataUrl,
+          image2DataUrl,
+          tweetText: xTweetText,
+          fixture: xFixture,
+        }),
+      });
+      const rawText = await res.text();
+      let data: { ok?: boolean; liveSent?: boolean; description?: string } = {};
+      try {
+        data = JSON.parse(rawText);
+      } catch {
+        data = { description: `HTTP ${res.status}` };
+      }
+      if (data?.liveSent) {
+        setCopyToast(
+          '✅ УСПЕШНО ПУБЛИКУВАНО В X (@Oddspira)! Двете HD Карти + Туитът са качени!'
+        );
+      } else {
+        // 100% Free Instant X Web Intent + Image already in Clipboard (Ctrl+V)
+        const intentUrl = `https://x.com/intent/tweet?text=${encodeURIComponent(xTweetText)}`;
+        const a = document.createElement('a');
+        a.href = intentUrl;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+        a.click();
+        setCopyToast(
+          '✅ HD Картата е копирана в клипборда ти! В отворения прозорец на X само натисни Ctrl + V (за да се залепи снимката) и Post!'
+        );
+      }
+      setTimeout(() => setCopyToast(null), 9000);
+    } catch (err) {
+      setCopyToast(
+        `⚠️ Грешка при изпращане към X: ${err instanceof Error ? err.message : 'Network error'}`
+      );
+      setTimeout(() => setCopyToast(null), 6000);
+    } finally {
+      setIsSendingX(false);
     }
   };
 
@@ -1149,7 +1240,18 @@ export function AdminSocialStudioTab() {
           >
             {isSendingTelegram
               ? '✈️ Изпращане към @oddspira...'
-              : '✈️ 2. Публикувай Двете HD Карти + Текста Директно в Telegram (@oddspira)'}
+              : '✈️ 2. Публикувай в Telegram (@oddspira)'}
+          </button>
+
+          <button
+            type="button"
+            onClick={handlePublishCardToX}
+            disabled={isSendingX}
+            className="px-4 py-3 rounded-xl bg-white hover:bg-neutral-200 text-[#040812] font-black text-xs cursor-pointer shadow-lg disabled:opacity-60"
+          >
+            {isSendingX
+              ? '𝕏 Качване в X (@Oddspira)...'
+              : '𝕏 3. Публикувай Двете HD Карти + Туита в X (@Oddspira)'}
           </button>
 
           <button
@@ -1160,7 +1262,7 @@ export function AdminSocialStudioTab() {
           >
             {isRecordingVideo
               ? `🎬 Записване на TikTok Видео... (${recordProgress}%)`
-              : '🎬 3. Свали 12-сек 9:16 Видео (100% TikTok-Безопасно)'}
+              : '🎬 4. Свали 12-сек 9:16 Видео (TikTok)'}
           </button>
 
           <button

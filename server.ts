@@ -7419,6 +7419,198 @@ async function startServer() {
     }
   }
 
+  // =========================================================================
+  // X (TWITTER) OAUTH 1.0a MEDIA UPLOAD (v1.1) & TWEET PUBLISHER (v2)
+  // =========================================================================
+  function percentEncodeOAuth(str: string): string {
+    return encodeURIComponent(str).replace(
+      /[!'()*]/g,
+      (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`
+    );
+  }
+
+  function getXCredentials() {
+    const apiKey = String(process.env.X_API_KEY || '').trim();
+    const apiSecret = String(process.env.X_API_SECRET || '').trim();
+    const accessToken = String(process.env.X_ACCESS_TOKEN || '').trim();
+    const accessSecret = String(process.env.X_ACCESS_SECRET || '').trim();
+    if (!apiKey || !apiSecret || !accessToken || !accessSecret) return null;
+    return { apiKey, apiSecret, accessToken, accessSecret };
+  }
+
+  function buildXOAuth1Header(
+    method: string,
+    url: string,
+    credentials: {
+      apiKey: string;
+      apiSecret: string;
+      accessToken: string;
+      accessSecret: string;
+    }
+  ): string {
+    const oauthParams: Record<string, string> = {
+      oauth_consumer_key: credentials.apiKey,
+      oauth_nonce: crypto.randomBytes(16).toString('hex'),
+      oauth_signature_method: 'HMAC-SHA1',
+      oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
+      oauth_token: credentials.accessToken,
+      oauth_version: '1.0',
+    };
+
+    const parsedUrl = new URL(url);
+    const allParams: Array<[string, string]> = [];
+    for (const [k, v] of Object.entries(oauthParams)) {
+      allParams.push([percentEncodeOAuth(k), percentEncodeOAuth(v)]);
+    }
+    for (const [k, v] of parsedUrl.searchParams.entries()) {
+      allParams.push([percentEncodeOAuth(k), percentEncodeOAuth(v)]);
+    }
+    allParams.sort((a, b) =>
+      a[0] === b[0] ? a[1].localeCompare(b[1]) : a[0].localeCompare(b[0])
+    );
+
+    const paramString = allParams.map(([k, v]) => `${k}=${v}`).join('&');
+    const baseUrl = `${parsedUrl.origin}${parsedUrl.pathname}`;
+    const signatureBase = `${method.toUpperCase()}&${percentEncodeOAuth(
+      baseUrl
+    )}&${percentEncodeOAuth(paramString)}`;
+    const signingKey = `${percentEncodeOAuth(credentials.apiSecret)}&${percentEncodeOAuth(
+      credentials.accessSecret
+    )}`;
+    const signature = crypto
+      .createHmac('sha1', signingKey)
+      .update(signatureBase)
+      .digest('base64');
+
+    oauthParams.oauth_signature = signature;
+    const headerParts = Object.keys(oauthParams)
+      .sort()
+      .map((k) => `${percentEncodeOAuth(k)}="${percentEncodeOAuth(oauthParams[k])}"`);
+    return `OAuth ${headerParts.join(', ')}`;
+  }
+
+  async function uploadSingleImageToX(
+    imageDataUrl: string,
+    creds: NonNullable<ReturnType<typeof getXCredentials>>
+  ): Promise<string | null> {
+    try {
+      const isJpeg = imageDataUrl.startsWith('data:image/jpeg');
+      const base64Part = imageDataUrl.replace(/^data:image\/\w+;base64,/, '');
+      const imgBuffer = Buffer.from(base64Part, 'base64');
+      const uploadUrl = 'https://upload.twitter.com/1.1/media/upload.json';
+      const form = new FormData();
+      form.append(
+        'media',
+        new Blob([imgBuffer], { type: isJpeg ? 'image/jpeg' : 'image/png' }),
+        isJpeg ? 'oddspira-card.jpg' : 'oddspira-card.png'
+      );
+
+      const res = await fetch(uploadUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: buildXOAuth1Header('POST', uploadUrl, creds),
+        },
+        body: form,
+      });
+      if (!res.ok) return null;
+      const data = (await res.json()) as { media_id_string?: string };
+      return data?.media_id_string || null;
+    } catch {
+      return null;
+    }
+  }
+
+  async function publishToXWithMedia(opts: {
+    tweetText: string;
+    imageDataUrl?: string;
+    image2DataUrl?: string;
+    alertType: string;
+    fixtureLabel: string;
+  }): Promise<{ ok: boolean; liveSent: boolean; description: string; tweetId?: string }> {
+    const creds = getXCredentials();
+    const nowIso = new Date().toISOString();
+    if (!creds) {
+      return {
+        ok: true,
+        liveSent: false,
+        description:
+          'Добави X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN и X_ACCESS_SECRET в .env на сървъра за директно публикуване в X (@Oddspira).',
+      };
+    }
+
+    try {
+      const mediaIds: string[] = [];
+      if (opts.imageDataUrl) {
+        const id1 = await uploadSingleImageToX(opts.imageDataUrl, creds);
+        if (id1) mediaIds.push(id1);
+      }
+      if (opts.image2DataUrl) {
+        const id2 = await uploadSingleImageToX(opts.image2DataUrl, creds);
+        if (id2) mediaIds.push(id2);
+      }
+
+      const rawText = String(opts.tweetText || '').trim();
+      const safeTweetText =
+        rawText.length > 278 ? `${rawText.slice(0, 275)}...` : rawText;
+
+      const tweetUrl = 'https://api.twitter.com/2/tweets';
+      const payload: Record<string, any> = { text: safeTweetText };
+      if (mediaIds.length > 0) {
+        payload.media = { media_ids: mediaIds };
+      }
+
+      const xRes = await fetch(tweetUrl, {
+        method: 'POST',
+        headers: {
+          Authorization: buildXOAuth1Header('POST', tweetUrl, creds),
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const xJson = (await xRes.json()) as {
+        data?: { id?: string };
+        detail?: string;
+        title?: string;
+        errors?: Array<{ message?: string }>;
+      };
+
+      const status = xRes.ok ? 'SENT_LIVE_X_TWEET' : `X_HTTP_${xRes.status}`;
+      db.prepare(
+        'INSERT INTO webhook_logs (channel, alert_type, fixture, delivery_status, created_at) VALUES (?, ?, ?, ?, ?)'
+      ).run('X_TWITTER', opts.alertType, opts.fixtureLabel, status, nowIso);
+
+      if (xRes.ok && xJson?.data?.id) {
+        return {
+          ok: true,
+          liveSent: true,
+          tweetId: xJson.data.id,
+          description:
+            mediaIds.length > 0
+              ? `Успешно публикувано в X (@Oddspira) с ${mediaIds.length} HD графики!`
+              : 'Туитът е публикуван успешно в X (@Oddspira)!',
+        };
+      }
+
+      const errDetail =
+        xJson?.detail ||
+        xJson?.errors?.[0]?.message ||
+        xJson?.title ||
+        `HTTP ${xRes.status}`;
+      return {
+        ok: false,
+        liveSent: false,
+        description: `X API грешка: ${errDetail}`,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        liveSent: false,
+        description: `Грешка при връзка с X API: ${String(err)}`,
+      };
+    }
+  }
+
   function formatSelectionInfo(m: any): {
     market: string;
     selectionKey: string;
@@ -7761,6 +7953,21 @@ async function startServer() {
           'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
         ).run(`tg_en_morning_recap_${sofiaDate}`, 'sent', now.toISOString());
       }
+      // Also auto-post compact 280-char 24H Recap tweet to X (@Oddspira) if X keys are configured
+      if (getXCredentials()) {
+        const xRecapTweet = [
+          `📊 ODDSPIRA // 24H QUANT RECAP (${sofiaDate})`,
+          `✅ Last 24h: ${won24h}W - ${lost24h}L (${pnl24h >= 0 ? '+' : ''}${pnl24h}u)`,
+          `📈 All-Time: ${ledger.stats.wonCount}W - ${ledger.stats.lostCount}L (${ledger.stats.winRatePercent}% Win Rate)`,
+          `💰 Profit: ${ledger.stats.netUnitsPnl >= 0 ? '+' : ''}${ledger.stats.netUnitsPnl}u (ROI: ${ledger.stats.roiPercent >= 0 ? '+' : ''}${ledger.stats.roiPercent}%)`,
+          `🔗 https://oddspira.com #Oddspira #ValueBetting`,
+        ].join('\n');
+        await publishToXWithMedia({
+          tweetText: xRecapTweet,
+          alertType: 'X_DAILY_09AM_RECAP',
+          fixtureLabel: `24h Daily Recap (${sofiaDate})`,
+        });
+      }
       return { executed: true, action: 'EVENING_RECAP', messageText: recapText, delivery };
     };
 
@@ -7937,6 +8144,22 @@ async function startServer() {
         db.prepare(
           'INSERT OR REPLACE INTO app_settings (setting_key, setting_value, updated_at) VALUES (?, ?, ?)'
         ).run(slotKeyToMark, 'sent', now.toISOString());
+      }
+      // Also auto-post compact 280-char +EV signal tweet to X (@Oddspira) if X keys are configured
+      if (getXCredentials()) {
+        const xSignalTweet = [
+          `🚨 ODDSPIRA +EV SIGNAL (+${info.evPercent.toFixed(1)}% EV)`,
+          `⚽ ${fixtureTitle} (${chosen.league})`,
+          `🎯 Pick: ${info.selectionLabel} @${info.bookmakerOdds.toFixed(2)} (Fair: @${info.fairOdds.toFixed(2)})`,
+          `💶 0.25x Kelly: ${info.kellyPercent.toFixed(1)}%`,
+          `📊 Record: ${ledger.stats.wonCount}W-${ledger.stats.lostCount}L (${ledger.stats.winRatePercent}%)`,
+          `🔗 https://oddspira.com #Oddspira #xG`,
+        ].join('\n');
+        await publishToXWithMedia({
+          tweetText: xSignalTweet,
+          alertType: 'X_AUTOPILOT_SIGNAL',
+          fixtureLabel: fixtureTitle,
+        });
       }
       return { executed: true, action: 'HIGH_EDGE_SINGLE', messageText: msgText, delivery };
     };
@@ -8128,6 +8351,23 @@ async function startServer() {
       });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
+  // Admin Endpoint: Send HD Graphic Cards (Card 1 + Card 2) + Tweet directly to X / Twitter (@Oddspira)
+  app.post('/api/admin/x-autopilot/send-studio-card', async (req: Request, res: Response) => {
+    try {
+      const { imageDataUrl, image2DataUrl, tweetText, fixture } = req.body || {};
+      const result = await publishToXWithMedia({
+        tweetText: String(tweetText || ''),
+        imageDataUrl: typeof imageDataUrl === 'string' ? imageDataUrl : undefined,
+        image2DataUrl: typeof image2DataUrl === 'string' ? image2DataUrl : undefined,
+        alertType: 'X_STUDIO_PHOTO_CARD',
+        fixtureLabel: String(fixture || 'Social Studio Match'),
+      });
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ ok: false, liveSent: false, description: String(err) });
     }
   });
 
