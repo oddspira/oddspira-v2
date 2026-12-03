@@ -798,20 +798,22 @@ export function AdminSocialStudioTab() {
   const matchTweetX = [
     `🚨 ODDSPIRA QUANT (+${currentMatch.edgePercent.toFixed(1)}% EV)`,
     `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`,
-    `🎯 Pick: ${currentMatch.marketLabelEn} @${currentMatch.marketLine.toFixed(2)} (Fair: @${currentMatch.fairLine.toFixed(2)})`,
-    `📈 xG: ${currentMatch.xgHome} vs ${currentMatch.xgAway} • Kelly: ${currentMatch.kellyPercent}%`,
-    `🔗 https://oddspira.com | https://t.me/oddspira`,
-    `#Oddspira #ValueBetting #xG`,
+    `🎯 Pick: ${currentMatch.marketLabelEn} @${currentMatch.marketLine.toFixed(2)} (Fair @${currentMatch.fairLine.toFixed(2)})`,
+    `📈 xG: ${currentMatch.xgHome} vs ${currentMatch.xgAway} • Prob: ${currentMatch.modelProbPercent}%`,
+    `🌐 oddspira.com | ✈️ t.me/oddspira`,
+    `#Oddspira #xG #ValueBetting`,
   ].join('\n');
 
   const top3TweetX = [
-    `🔥 ODDSPIRA // TOP 3 +EV SIGNALS OF THE DAY (${todaySofiaDateKey})`,
-    ...top3ByEv.map(
-      (m, i) =>
-        `${i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'} ${m.homeTeam} vs ${m.awayTeam}: ${m.marketLabelEn} @${m.marketLine.toFixed(2)} (+${m.edgePercent.toFixed(1)}% EV)`
-    ),
-    `🔗 https://oddspira.com | https://t.me/oddspira`,
-    `#Oddspira #ValueBetting #xG`,
+    `🔥 ODDSPIRA // TOP 3 +EV SIGNALS (${todayStr})`,
+    ...top3ByEv.map((m, i) => {
+      const pair = `${m.homeTeam} vs ${m.awayTeam}`;
+      const shortPair = pair.length > 26 ? `${pair.slice(0, 25)}…` : pair;
+      const shortPick = m.marketLabelEn.replace(' Goals', '');
+      return `${i + 1}. ${shortPair}: ${shortPick} @${m.marketLine.toFixed(2)} (+${m.edgePercent.toFixed(1)}% EV)`;
+    }),
+    `🌐 oddspira.com | ✈️ t.me/oddspira`,
+    `#Oddspira #xG`,
   ].join('\n');
 
   const recapTweetX = [
@@ -819,9 +821,16 @@ export function AdminSocialStudioTab() {
     `✅ Last 24h: ${rData.won24h}W - ${rData.lost24h}L (${rData.netUnits24h >= 0 ? '+' : ''}${rData.netUnits24h}u)`,
     `📈 All-Time: ${rData.wonAllTime}W - ${rData.lostAllTime}L (${rData.winRateAllTime}% Win Rate)`,
     `💰 Net Profit: ${rData.netUnitsAllTime >= 0 ? '+' : ''}${rData.netUnitsAllTime}u (ROI: ${rData.roiAllTime >= 0 ? '+' : ''}${rData.roiAllTime}%)`,
-    `🔗 https://oddspira.com | https://t.me/oddspira`,
-    `#Oddspira #FootballAnalytics #xG`,
+    `🌐 oddspira.com | ✈️ t.me/oddspira`,
+    `#Oddspira #xG #FootballAnalytics`,
   ].join('\n');
+
+  const activeXTweet =
+    contentMode === 'daily_recap'
+      ? recapTweetX
+      : contentMode === 'top3_daily'
+      ? top3TweetX
+      : matchTweetX;
 
   const activeCaption =
     contentMode === 'daily_recap'
@@ -1098,9 +1107,9 @@ export function AdminSocialStudioTab() {
   const selectAndMarkTop3Daily = () => {
     setContentMode('top3_daily');
     markMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
-    navigator.clipboard?.writeText(top3CaptionEn).catch(() => {});
+    navigator.clipboard?.writeText(top3TweetX).catch(() => {});
     setCopyToast(
-      `✅ Зареден е ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY (${todaySofiaDateKey}), маркиран е като ВЕЧЕ ПУСНАТ и текстът му е копиран! Натисни бутона за X или Свали Картите!`
+      `✅ Зареден е TOP 3 +EV SIGNALS (${todaySofiaDateKey}), маркиран е като ВЕЧЕ ПУСНАТ и КРАТКИЯТ ТУИТ за X (${top3TweetX.length}/280 знака) е копиран!`
     );
     setTimeout(() => setCopyToast(null), 5500);
   };
@@ -1109,9 +1118,9 @@ export function AdminSocialStudioTab() {
     loadRecapLedger();
     setContentMode('daily_recap');
     markMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
-    navigator.clipboard?.writeText(recapCaptionEn).catch(() => {});
+    navigator.clipboard?.writeText(recapTweetX).catch(() => {});
     setCopyToast(
-      `✅ Зареден е 24H DAILY RECAP (${rData.dateLabel}), маркиран е като ВЕЧЕ ПУСНАТ и текстът му е копиран! Натисни бутона за X или Свали Картите!`
+      `✅ Зареден е 24H DAILY RECAP (${rData.dateLabel}), маркиран е като ВЕЧЕ ПУСНАТ и КРАТКИЯТ ТУИТ за X (${recapTweetX.length}/280 знака) е копиран!`
     );
     setTimeout(() => setCopyToast(null), 5500);
   };
@@ -1832,42 +1841,102 @@ export function AdminSocialStudioTab() {
             type="button"
             onClick={() => {
               markCurrentActiveModeAsPosted();
+              navigator.clipboard.writeText(activeXTweet);
+              setCopyToast(
+                `✓ Копиран е КРАТКИЯТ ТУИТ ЗА X (${activeXTweet.length} / 280 знака — влиза 100% без червен лимит)!`
+              );
+              setTimeout(() => setCopyToast(null), 4000);
+            }}
+            className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-cyan-300 border border-cyan-500/40 font-black text-xs cursor-pointer"
+          >
+            📋 5. Копирай Краткия Туит за X ({activeXTweet.length}/280 знака)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              markCurrentActiveModeAsPosted();
               navigator.clipboard.writeText(activeCaption);
-              setCopyToast('✓ Сигналът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и текстът за публикацията е копиран в клипборда!');
+              setCopyToast('✓ Копиран е пълният дълъг текст (за Facebook / Telegram / Instagram)!');
               setTimeout(() => setCopyToast(null), 4000);
             }}
             className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-white border border-[#2c3e5e] font-bold text-xs cursor-pointer"
           >
-            📋 5. Копирай Текста
+            📋 6. Копирай Дългия Текст (за FB / Telegram)
           </button>
         </div>
       </div>
 
-      {/* Ready-to-copy Caption Box */}
-      <div className="p-4 rounded-xl bg-[#090e18] border border-[#1e2c44] space-y-2">
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] font-bold text-[#43f08a] uppercase">
-            Готов Текст за Поста (
-            {contentMode === 'daily_recap'
-              ? '📊 24H Daily Recap'
-              : contentMode === 'top3_daily'
-              ? '🔥 TOP 3 +EV Signals of the Day'
-              : '⚽ Мач Сигнал'}{' '}
-            •{' '}
-            {captionMode === 'tiktok_safe'
-              ? '🛡️ 100% TikTok-Безопасен'
-              : captionMode === 'bg'
-              ? '🇧🇬 Български'
-              : '🌍 Международен Английски'}
-            ):
-          </span>
+      {/* Ready-to-copy Caption Boxes: 1) Short X Tweet (<=280 chars) & 2) Full Telegram/Facebook Caption */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-5 p-4 rounded-xl bg-[#090e18] border border-cyan-500/40 space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-black text-cyan-300 uppercase">
+              𝕏 КРАТЪК ТУИТ ЗА X (@Oddspira) — БЕЗ ЧЕРВЕН ЛИМИТ:
+            </span>
+            <span className="px-2 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] text-[10px] font-black">
+              ✅ {activeXTweet.length} / 280 знака
+            </span>
+          </div>
+          <textarea
+            readOnly
+            rows={8}
+            value={activeXTweet}
+            className="w-full p-3 rounded-lg bg-[#05080f] border border-cyan-500/30 text-white text-xs font-mono focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              markCurrentActiveModeAsPosted();
+              navigator.clipboard.writeText(activeXTweet);
+              setCopyToast(
+                `✓ Краткият туит за X (${activeXTweet.length}/280 знака) е копиран! Вече можеш да го пейстнеш в X без червен лимит!`
+              );
+              setTimeout(() => setCopyToast(null), 4000);
+            }}
+            className="w-full py-2 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/50 text-cyan-200 font-black text-xs cursor-pointer"
+          >
+            📋 Копирай Краткия Туит за X ({activeXTweet.length}/280 знака)
+          </button>
         </div>
-        <textarea
-          readOnly
-          rows={11}
-          value={activeCaption}
-          className="w-full p-3 rounded-lg bg-[#05080f] border border-[#1b283d] text-[#e2e8f0] text-xs font-mono focus:outline-none"
-        />
+
+        <div className="lg:col-span-7 p-4 rounded-xl bg-[#090e18] border border-[#1e2c44] space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-[#43f08a] uppercase">
+              ✈️ / 📘 Пълен Дълъг Текст за Telegram / Facebook / TikTok (
+              {contentMode === 'daily_recap'
+                ? '📊 24H Daily Recap'
+                : contentMode === 'top3_daily'
+                ? '🔥 TOP 3 +EV Signals'
+                : '⚽ Мач Сигнал'}{' '}
+              •{' '}
+              {captionMode === 'tiktok_safe'
+                ? '🛡️ TikTok-Safe'
+                : captionMode === 'bg'
+                ? '🇧🇬 Български'
+                : '🌍 Английски'}
+              ):
+            </span>
+          </div>
+          <textarea
+            readOnly
+            rows={8}
+            value={activeCaption}
+            className="w-full p-3 rounded-lg bg-[#05080f] border border-[#1b283d] text-[#e2e8f0] text-xs font-mono focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              markCurrentActiveModeAsPosted();
+              navigator.clipboard.writeText(activeCaption);
+              setCopyToast('✓ Пълният текст за Facebook / Telegram е копиран!');
+              setTimeout(() => setCopyToast(null), 4000);
+            }}
+            className="w-full py-2 rounded-lg bg-[#142236] hover:bg-[#1c2f4a] border border-[#2c3e5e] text-white font-bold text-xs cursor-pointer"
+          >
+            📋 Копирай Пълния Текст за Facebook / Telegram
+          </button>
+        </div>
       </div>
     </div>
   );
