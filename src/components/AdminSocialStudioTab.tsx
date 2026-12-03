@@ -619,17 +619,17 @@ export function AdminSocialStudioTab() {
   ].join('\n');
 
   const matchCaptionTikTokSafe = [
-    `📊 КОМПЮТЪРЕН xG АНАЛИЗ: ${currentMatch.homeTeam} срещу ${currentMatch.awayTeam}`,
+    `📊 AI POISSON xG MATCH SIMULATION: ${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`,
     ``,
-    `🏆 ${currentMatch.league} • Начало: ${currentMatch.startTime}`,
-    `📈 Очаквани голове (Поасон xG модел): ${currentMatch.xgHome} срещу ${currentMatch.xgAway} (Общо ${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG)`,
-    `🎯 Моделна проекция: ${currentMatch.marketLabelSafe} (${currentMatch.modelProbPercent}% вероятност)`,
-    `📊 Статистически индекс: ${currentMatch.marketLine.toFixed(2)} срещу Реален индекс ${currentMatch.fairLine.toFixed(2)} (+${currentMatch.edgePercent.toFixed(1)}% отклонение)`,
-    `✅ Форма в последните 10 мача: ${hitsCount}/10 над линията (${hitsCount * 10}%)`,
+    `🏆 ${currentMatch.league} • Kickoff: ${currentMatch.startTime} EET`,
+    `📈 Expected Goals (Poisson xG Model): ${currentMatch.xgHome} vs ${currentMatch.xgAway} (Total ${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG)`,
+    `⚽ AI Goal Trend Projection: ${currentMatch.marketLabelEn} (${currentMatch.modelProbPercent}% Simulation Probability)`,
+    `📊 Statistical Deviation Index: +${currentMatch.edgePercent.toFixed(1)}% (10,000 Monte Carlo Simulations)`,
+    `✅ Recent Goal Form (Last 10 Matches): ${hitsCount}/10 above trend (${hitsCount * 10}%)`,
     ``,
-    `💬 Какъв е вашият точен резултат за мача? Напишете в коментарите! 👇`,
+    `💬 What is your exact score prediction for this match? Drop it in the comments! 👇`,
     ``,
-    `#Oddspira #Футбол #ФутболнаСтатистика #xG #FootballAnalytics #FootballStats #SoccerData`,
+    `#Oddspira #FootballAnalytics #xG #FootballStats #SoccerData #Poisson #MatchAnalysis`,
   ].join('\n');
 
   const matchCaptionEn = [
@@ -647,7 +647,7 @@ export function AdminSocialStudioTab() {
     `🌐 Live Poisson Matrix & xG Simulator: https://oddspira.com/analysis`,
     `⚡ Free Automated Signals: https://t.me/oddspira`,
     ``,
-    `#Oddspira #FootballAnalytics #xG #Poisson #ValueBetting #FootballStats`,
+    `#Oddspira #FootballAnalytics #xG #Poisson #SoccerAnalytics #FootballStats`,
   ].join('\n');
 
   // TOP 3 +EV SIGNALS OF THE DAY Captions
@@ -667,7 +667,7 @@ export function AdminSocialStudioTab() {
     `🌐 Full Live Poisson Matrix & xG Simulator: https://oddspira.com/analysis`,
     `⚡ Free Automated Signals: https://t.me/oddspira`,
     ``,
-    `#Oddspira #FootballAnalytics #xG #Poisson #ValueBetting #FootballStats`,
+    `#Oddspira #FootballAnalytics #xG #Poisson #SoccerAnalytics #FootballStats`,
   ].join('\n\n');
 
   const top3CaptionBg = [
@@ -690,18 +690,19 @@ export function AdminSocialStudioTab() {
   ].join('\n\n');
 
   const top3CaptionTikTokSafe = [
-    `🔥 ТОП 3 МАЧА С НАЙ-ВИСОК xG ИНДЕКС ЗА ДЕНЯ (${todayStr})`,
+    `🔥 ODDSPIRA AI // TOP 3 POISSON xG MATCHES OF THE DAY (${todaySofiaDateKey})`,
+    `📊 10,000 Monte Carlo Goal Simulations & Expected Goals (xG) Breakdown:`,
     ``,
     ...top3ByEv.map((m, idx) =>
       [
-        `${idx === 0 ? '🥇 #1' : idx === 1 ? '🥈 #2' : '🥉 #3'} ${m.homeTeam} срещу ${m.awayTeam} (${m.startTime} ч.)`,
-        `📈 Очаквани голове (Поасон xG): ${m.xgHome.toFixed(2)} срещу ${m.xgAway.toFixed(2)} • Проекция: ${m.marketLabelSafe} (${m.modelProbPercent}% вероятност • +${m.edgePercent.toFixed(1)}% индекс)`,
+        `${idx === 0 ? '🥇 #1' : idx === 1 ? '🥈 #2' : '🥉 #3'} ${m.homeTeam} vs ${m.awayTeam} (${m.league} • ${m.startTime} EET)`,
+        `📈 Expected Goals (xG): ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} (Total ${(m.xgHome + m.xgAway).toFixed(2)} xG) • AI Trend: ${m.marketLabelEn} (${m.modelProbPercent}% Sim Probability)`,
       ].join('\n')
     ),
     ``,
-    `💬 Кой от трите мача очаквате с най-много голове? Напишете в коментарите! 👇`,
+    `💬 Which of these 3 matches will have the most goals today? Comment below! 👇`,
     ``,
-    `#Oddspira #Футбол #ФутболнаСтатистика #xG #FootballAnalytics #FootballStats`,
+    `#Oddspira #FootballAnalytics #xG #FootballStats #SoccerData #Poisson #MatchAnalysis`,
   ].join('\n\n');
 
   // 24H Daily Recap Captions
@@ -751,7 +752,7 @@ export function AdminSocialStudioTab() {
     `🔗 Full Verified Ledger & Live Poisson Scanner: https://oddspira.com`,
     `⚡ Free Automated Telegram Signals: https://t.me/oddspira`,
     ``,
-    `#Oddspira #FootballAnalytics #Poisson #xG #QuantTrading #SportsAnalytics`,
+    `#Oddspira #FootballAnalytics #Poisson #xG #SoccerAnalytics #SportsAnalytics`,
   ].join('\n');
 
   const recapCaptionBg = [
@@ -776,23 +777,23 @@ export function AdminSocialStudioTab() {
   ].join('\n');
 
   const recapCaptionTikTokSafe = [
-    `📊 24-ЧАСОВ ОТЧЕТ НА КОМПЮТЪРНИЯ xG МОДЕЛ (${rData.dateLabel})`,
+    `📊 ODDSPIRA AI // 24H POISSON xG MODEL ACCURACY REPORT (${rData.dateLabel})`,
     ``,
-    `✅ Точност за последните 24 часа: ${rData.won24h} Успешни прогнози срещу ${rData.lost24h} Неуспешни (${rData.winRate24h}% точност)`,
-    `📈 Обща точност на математическия модел: ${rData.wonAllTime} Успешни / ${rData.lostAllTime} Неуспешни (${rData.winRateAllTime}% успеваемост от ${rData.settledAllTime} мача)`,
+    `✅ Last 24 Hours Model Precision: ${rData.won24h} Correct Projections / ${rData.lost24h} Missed (${rData.winRate24h}% Accuracy)`,
+    `📈 Cumulative AI Model Accuracy: ${rData.wonAllTime} Correct / ${rData.lostAllTime} Missed (${rData.winRateAllTime}% Precision across ${rData.settledAllTime} verified matches)`,
     ``,
-    `📋 Проверени мачове от модела на Поасон:`,
+    `📋 Latest Verified Full-Time Match Projections:`,
     rData.settledList
       .slice(0, 5)
       .map(
         (s) =>
-          `${s.status === 'WON' ? '✅' : '❌'} ${s.fixture} — ${s.selectionLabel} ${s.finalScore ? `[Резултат: ${s.finalScore}]` : ''}`
+          `${s.status === 'WON' ? '✅' : '❌'} ${s.fixture} — ${s.selectionLabel} ${s.finalScore ? `[FT: ${s.finalScore}]` : ''}`
       )
       .join('\n'),
     ``,
-    `💬 Кой мач следите днес? Напишете в коментарите! 👇`,
+    `💬 Which football match should our Poisson xG engine analyze next? Comment below! 👇`,
     ``,
-    `#Oddspira #Футбол #ФутболнаСтатистика #xG #FootballAnalytics #FootballStats`,
+    `#Oddspira #FootballAnalytics #xG #FootballStats #SoccerData #Poisson #MatchAnalysis`,
   ].join('\n');
 
   const matchTweetX = [
@@ -801,7 +802,7 @@ export function AdminSocialStudioTab() {
     `🎯 Pick: ${currentMatch.marketLabelEn} @${currentMatch.marketLine.toFixed(2)} (Fair @${currentMatch.fairLine.toFixed(2)})`,
     `📈 xG: ${currentMatch.xgHome} vs ${currentMatch.xgAway} • Prob: ${currentMatch.modelProbPercent}%`,
     `🌐 oddspira.com | ✈️ t.me/oddspira`,
-    `#Oddspira #xG #ValueBetting`,
+    `#Oddspira #xG #FootballAnalytics`,
   ].join('\n');
 
   const top3TweetX = [
@@ -1075,6 +1076,15 @@ export function AdminSocialStudioTab() {
   const handleDownloadTikTokSafeVideo = async () => {
     if (isRecordingVideo) return;
     markCurrentActiveModeAsPosted();
+
+    const safeText =
+      contentMode === 'daily_recap'
+        ? recapCaptionTikTokSafe
+        : contentMode === 'top3_daily'
+        ? top3CaptionTikTokSafe
+        : matchCaptionTikTokSafe;
+    navigator.clipboard?.writeText(safeText).catch(() => {});
+
     setIsRecordingVideo(true);
     setRecordProgress(5);
 
@@ -1085,6 +1095,40 @@ export function AdminSocialStudioTab() {
     if (!ctx) {
       setIsRecordingVideo(false);
       return;
+    }
+
+    const theme = STUDIO_THEMES[themeId];
+
+    // Create dedicated 100% TikTok-Safe Dual HD Cards (no odds, no Kelly, no ROI, no t.me links inside the video frames!)
+    const safeCard1 = document.createElement('canvas');
+    safeCard1.width = 1200;
+    safeCard1.height = 900;
+    const safeCard2 = document.createElement('canvas');
+    safeCard2.width = 900;
+    safeCard2.height = 900;
+
+    if (contentMode === 'daily_recap') {
+      drawRecapCard1Pro(safeCard1, rData, true, true, theme);
+      drawRecapCard2Pro(safeCard2, rData, true, true, theme);
+    } else if (contentMode === 'top3_daily') {
+      drawTop3Card1Pro(safeCard1, top3ByEv, true, true, theme);
+      drawTop3Card2Pro(safeCard2, top3ByEv, true, true, theme);
+    } else {
+      const loadLogo = (url?: string): Promise<HTMLImageElement | null> =>
+        new Promise((resolve) => {
+          if (!url) return resolve(null);
+          const img = new Image();
+          img.crossOrigin = 'anonymous';
+          img.onload = () => resolve(img);
+          img.onerror = () => resolve(null);
+          img.src = url;
+        });
+      const [hImg, aImg] = await Promise.all([
+        loadLogo(currentMatch.homeLogo),
+        loadLogo(currentMatch.awayLogo),
+      ]);
+      drawCard1RadarPro(safeCard1, currentMatch, hImg, aImg, true, true, theme);
+      drawCard2AnalyticsPro(safeCard2, currentMatch, hImg, aImg, true, true, theme);
     }
 
     const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')
@@ -1114,42 +1158,34 @@ export function AdminSocialStudioTab() {
           : `oddspira-tiktok-safe-reel-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
       a.download = `${fileSlug}.${ext}`;
       a.click();
+      navigator.clipboard?.writeText(safeText).catch(() => {});
       setIsRecordingVideo(false);
       setRecordProgress(0);
-      setCopyToast('✓ Готово! Свалено е 12-секундното TikTok-Безопасно 9:16 видео!');
-      setTimeout(() => setCopyToast(null), 4500);
+      setCopyToast(
+        '🛡️ ГОТОВО ЗА TIKTOK! Видеото е 100% изчистено от коефициенти/линкове И в клипборда ти ВЕЧЕ Е КОПИРАН безопасният TikTok текст — в TikTok само натисни Ctrl + V!'
+      );
+      setTimeout(() => setCopyToast(null), 9000);
     };
 
     rec.start();
     const durationMs = 12000;
     const start = performance.now();
-    const theme = STUDIO_THEMES[themeId];
 
     while (performance.now() - start < durationMs) {
       const elapsed = performance.now() - start;
       const t = elapsed / 1000;
       setRecordProgress(Math.min(99, Math.round((elapsed / durationMs) * 100)));
 
-      if (card1CanvasRef.current && card2CanvasRef.current) {
-        drawVerticalDualCardsVideoFramePro(
-          ctx,
-          card1CanvasRef.current,
-          card2CanvasRef.current,
-          contentMode,
-          t,
-          theme,
-          rData,
-          currentMatch
-        );
-      } else if (contentMode === 'daily_recap') {
-        drawVerticalRecapFramePro(ctx, rData, t, theme);
-      } else if (contentMode === 'top3_daily') {
-        const focusMatch = top3ByEv[Math.min(2, Math.floor(t / 4))] || currentMatch;
-        const focusHits = focusMatch.last10Goals.filter((g) => g >= 3).length;
-        drawVerticalTikTokSafeFramePro(ctx, focusMatch, t % 4, focusHits, theme);
-      } else {
-        drawVerticalTikTokSafeFramePro(ctx, currentMatch, t, hitsCount, theme);
-      }
+      drawVerticalDualCardsVideoFramePro(
+        ctx,
+        safeCard1,
+        safeCard2,
+        contentMode,
+        t,
+        theme,
+        rData,
+        currentMatch
+      );
       await new Promise((r) => setTimeout(r, 33));
     }
 
@@ -1431,7 +1467,7 @@ export function AdminSocialStudioTab() {
                       `🎯 Pick: ${m.marketLabelEn} @${m.marketLine.toFixed(2)} (Fair @${m.fairLine.toFixed(2)})`,
                       `📈 xG: ${m.xgHome} vs ${m.xgAway} • Prob: ${m.modelProbPercent}%`,
                       `🌐 oddspira.com | ✈️ t.me/oddspira`,
-                      `#Oddspira #xG #ValueBetting`,
+                      `#Oddspira #xG #FootballAnalytics`,
                     ].join('\n');
                     navigator.clipboard?.writeText(quickTweet).catch(() => {});
                     setCopyToast(
@@ -1829,15 +1865,15 @@ export function AdminSocialStudioTab() {
         </div>
       </div>
 
-      {/* Готови текстове: 1) Кратък туит за X (<=280 знака) и 2) Пълен текст за Facebook / Telegram */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-5 p-3.5 rounded-xl bg-[#090e18] border border-cyan-500/40 space-y-2">
+      {/* Готови текстове: 1) Кратък туит за X, 2) Пълен текст за Facebook/Telegram, 3) 100% Безопасен текст за TikTok */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-3">
+        <div className="lg:col-span-4 p-3 rounded-xl bg-[#090e18] border border-cyan-500/40 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] font-black text-cyan-300 uppercase">
-              𝕏 КРАТЪК ТУИТ ЗА X (@Oddspira) — ДО 280 ЗНАКА:
+              𝕏 1. КРАТЪК ТУИТ ЗА X (ДО 280 ЗНАКА):
             </span>
             <span className="px-2 py-0.5 rounded bg-[#43f08a]/20 text-[#43f08a] text-[10px] font-black">
-              ✅ {activeXTweet.length} / 280 знака
+              ✅ {activeXTweet.length}/280
             </span>
           </div>
           <textarea
@@ -1848,17 +1884,13 @@ export function AdminSocialStudioTab() {
           />
         </div>
 
-        <div className="lg:col-span-7 p-3.5 rounded-xl bg-[#090e18] border border-[#1e2c44] space-y-2">
+        <div className="lg:col-span-4 p-3 rounded-xl bg-[#090e18] border border-blue-400/40 space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-[#43f08a] uppercase">
-              ✈️ / 📘 Пълен Дълъг Текст за Facebook / Telegram / TikTok:
+            <span className="text-[11px] font-black text-blue-300 uppercase">
+              📘 / ✈️ 2. ЗА FACEBOOK & TELEGRAM:
             </span>
             <span className="text-[10px] text-[#94a3b8]">
-              {captionMode === 'tiktok_safe'
-                ? '🛡️ TikTok-Safe'
-                : captionMode === 'bg'
-                ? '🇧🇬 Български'
-                : '🌍 Английски'}
+              {captionMode === 'bg' ? '🇧🇬 Български' : '🌍 Английски'}
             </span>
           </div>
           <textarea
@@ -1866,6 +1898,45 @@ export function AdminSocialStudioTab() {
             rows={7}
             value={activeCaption}
             className="w-full p-2.5 rounded-lg bg-[#05080f] border border-[#1b283d] text-[#e2e8f0] text-xs font-mono focus:outline-none"
+          />
+        </div>
+
+        <div className="lg:col-span-4 p-3 rounded-xl bg-[#110921] border-2 border-purple-400/60 space-y-2">
+          <div className="flex items-center justify-between gap-1">
+            <span className="text-[11px] font-black text-purple-300 uppercase">
+              🛡️ 3. САМО ЗА TIKTOK (100% БЕЗ БАН):
+            </span>
+            <button
+              type="button"
+              onClick={() => {
+                const safeText =
+                  contentMode === 'daily_recap'
+                    ? recapCaptionTikTokSafe
+                    : contentMode === 'top3_daily'
+                    ? top3CaptionTikTokSafe
+                    : matchCaptionTikTokSafe;
+                navigator.clipboard.writeText(safeText);
+                setCopyToast(
+                  '🛡️ Безопасният TikTok текст (без коефициенти, без линкове и без #ValueBetting) е копиран за Ctrl + V в TikTok!'
+                );
+                setTimeout(() => setCopyToast(null), 5000);
+              }}
+              className="px-2 py-0.5 rounded bg-purple-600 hover:bg-purple-500 text-white text-[10px] font-black cursor-pointer"
+            >
+              📋 Копирай за TikTok
+            </button>
+          </div>
+          <textarea
+            readOnly
+            rows={7}
+            value={
+              contentMode === 'daily_recap'
+                ? recapCaptionTikTokSafe
+                : contentMode === 'top3_daily'
+                ? top3CaptionTikTokSafe
+                : matchCaptionTikTokSafe
+            }
+            className="w-full p-2.5 rounded-lg bg-[#070410] border border-purple-500/40 text-purple-100 text-xs font-mono focus:outline-none"
           />
         </div>
       </div>
@@ -2116,14 +2187,14 @@ function drawRecapCard1Pro(
   ctx.fillText(`${r.winRateAllTime}%`, gaugeCx, gaugeCy + 4);
   ctx.font = `800 12px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
-  ctx.fillText(isEn ? 'WIN RATE' : 'ТОЧНОСТ', gaugeCx, gaugeCy + 26);
+  ctx.fillText(isTikTokSafe ? 'ACCURACY' : isEn ? 'WIN RATE' : 'ТОЧНОСТ', gaugeCx, gaugeCy + 26);
 
   // Center & Right inside Hero Box: 24H Recap Summary + Dominance Bar
   ctx.textAlign = 'left';
   ctx.font = `800 15px ${MODERN_FONT}`;
   ctx.fillStyle = theme.accentGold;
   ctx.fillText(
-    isEn
+    isTikTokSafe || isEn
       ? '🕒 PREVIOUS 24-HOUR CYCLE (09:00 YESTERDAY → 09:00 TODAY EET)'
       : '🕒 ПОСЛЕДЕН 24-ЧАСОВ ПРОЗОРЕЦ (09:00 ВЧЕРА → 09:00 ДНЕС)',
     310,
@@ -2133,7 +2204,9 @@ function drawRecapCard1Pro(
   ctx.font = `900 44px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    isEn
+    isTikTokSafe
+      ? `${r.won24h} CORRECT  /  ${r.lost24h} MISSED`
+      : isEn
       ? `${r.won24h} WON  /  ${r.lost24h} LOST`
       : `${r.won24h} СПЕЧЕЛЕНИ  /  ${r.lost24h} ЗАГУБЕНИ`,
     310,
@@ -2163,7 +2236,7 @@ function drawRecapCard1Pro(
   ctx.font = `800 13px ${MODERN_FONT}`;
   ctx.fillStyle = '#CBD5E1';
   ctx.fillText(
-    isTikTokSafe ? '24H ТОЧНОСТ' : isEn ? '24H NET PROFIT' : '24Ч НЕТНА ПЕЧАЛБА',
+    isTikTokSafe ? '24H AI ACCURACY' : isEn ? '24H NET PROFIT' : '24Ч НЕТНА ПЕЧАЛБА',
     w - 215,
     226
   );
@@ -2182,7 +2255,9 @@ function drawRecapCard1Pro(
   ctx.font = `800 15px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
   ctx.fillText(
-    isEn
+    isTikTokSafe
+      ? `✅ 24H PRECISION: ${r.winRate24h}% (${r.won24h} Correct)`
+      : isEn
       ? `✅ 24H ACCURACY: ${r.winRate24h}% (${r.won24h} Won)`
       : `✅ 24Ч УСПЕВАЕМОСТ: ${r.winRate24h}% (${r.won24h} Успешни)`,
     barX,
@@ -2192,7 +2267,7 @@ function drawRecapCard1Pro(
   ctx.textAlign = 'right';
   ctx.fillStyle = '#F87171';
   ctx.fillText(
-    isEn ? `❌ ${r.lost24h} Lost` : `❌ ${r.lost24h} Неуспешни`,
+    isTikTokSafe ? `❌ ${r.lost24h} Missed` : isEn ? `❌ ${r.lost24h} Lost` : `❌ ${r.lost24h} Неуспешни`,
     barX + barW,
     barY - 12
   );
@@ -2211,7 +2286,9 @@ function drawRecapCard1Pro(
   ctx.font = `700 15px ${MODERN_FONT}`;
   ctx.fillStyle = '#94A3B8';
   ctx.fillText(
-    isEn
+    isTikTokSafe
+      ? 'All match projections auto-verified via official API-Football Full-Time (FT) feed • 10,000 Monte Carlo Runs'
+      : isEn
       ? `All signals auto-graded via official API-Football Full-Time (FT) feed • 0.25x Quarter-Kelly Sizing`
       : `Всички сигнали се отчитат автоматично чрез API-Football при краен резултат (FT)`,
     barX,
@@ -2226,30 +2303,30 @@ function drawRecapCard1Pro(
 
   const kpiCards = [
     {
-      label: isEn ? 'ALL-TIME RECORD' : 'ОБЩО УРЕДЕНИ',
-      val: `${r.wonAllTime}W - ${r.lostAllTime}L`,
-      sub: isEn ? `Total Settled: ${r.settledAllTime}` : `Общо приключили: ${r.settledAllTime}`,
+      label: isTikTokSafe ? 'VERIFIED MATCHES' : isEn ? 'ALL-TIME RECORD' : 'ОБЩО УРЕДЕНИ',
+      val: isTikTokSafe ? `${r.wonAllTime} / ${r.settledAllTime}` : `${r.wonAllTime}W - ${r.lostAllTime}L`,
+      sub: isTikTokSafe ? `Total Analyzed: ${r.settledAllTime}` : isEn ? `Total Settled: ${r.settledAllTime}` : `Общо приключили: ${r.settledAllTime}`,
       accent: '#38BDF8',
       highlight: false,
     },
     {
-      label: isEn ? 'ALL-TIME WIN RATE' : 'ОБЩА УСПЕВАЕМОСТ',
+      label: isTikTokSafe ? 'MODEL ACCURACY' : isEn ? 'ALL-TIME WIN RATE' : 'ОБЩА УСПЕВАЕМОСТ',
       val: `${r.winRateAllTime}%`,
-      sub: isEn ? `${r.wonAllTime} Won / ${r.lostAllTime} Lost` : `${r.wonAllTime} Спеч. / ${r.lostAllTime} Заг.`,
+      sub: isTikTokSafe ? `${r.wonAllTime} Correct / ${r.lostAllTime} Missed` : isEn ? `${r.wonAllTime} Won / ${r.lostAllTime} Lost` : `${r.wonAllTime} Спеч. / ${r.lostAllTime} Заг.`,
       accent: theme.secondary,
       highlight: false,
     },
     {
-      label: isTikTokSafe ? 'МОДЕЛ ИНДЕКС' : isEn ? 'NET PROFIT (UNITS)' : 'НЕТНА ПЕЧАЛБА',
-      val: isTikTokSafe ? `+${r.winRateAllTime}%` : `${pnlSignAll}${r.netUnitsAllTime}u`,
-      sub: isTikTokSafe ? 'Висока Точност' : '0.25x Kelly Staking',
+      label: isTikTokSafe ? '24H PRECISION' : isEn ? 'NET PROFIT (UNITS)' : 'НЕТНА ПЕЧАЛБА',
+      val: isTikTokSafe ? `${r.winRate24h}%` : `${pnlSignAll}${r.netUnitsAllTime}u`,
+      sub: isTikTokSafe ? 'Last 24 Hours' : '0.25x Kelly Staking',
       accent: theme.accentGold,
       highlight: false,
     },
     {
-      label: isTikTokSafe ? 'РЕЙТИНГ МОДЕЛ' : isEn ? 'VERIFIED YIELD / ROI' : 'ВЪЗВРЪЩАЕМОСТ (ROI)',
-      val: `${roiSignAll}${r.roiAllTime}%`,
-      sub: isEn ? 'Positive Expectancy (+EV)' : 'Доказан +EV Модел',
+      label: isTikTokSafe ? 'POISSON RATING' : isEn ? 'VERIFIED YIELD / ROI' : 'ВЪЗВРЪЩАЕМОСТ (ROI)',
+      val: isTikTokSafe ? 'A+ TIER' : `${roiSignAll}${r.roiAllTime}%`,
+      sub: isTikTokSafe ? '10,000 Monte Carlo Sims' : isEn ? 'Positive Expectancy (+EV)' : 'Доказан +EV Модел',
       accent: theme.primary,
       highlight: true,
     },
@@ -2319,7 +2396,9 @@ function drawRecapCard1Pro(
   ctx.font = `800 16px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
   ctx.fillText(
-    isEn
+    isTikTokSafe
+      ? '📋 LATEST VERIFIED FULL-TIME MATCH PROJECTIONS (OFFICIAL FT):'
+      : isEn
       ? '📋 LATEST VERIFIED SETTLED SIGNALS (OFFICIAL FT RESULTS):'
       : '📋 ПОСЛЕДНИ УРЕДЕНИ СИГНАЛИ ОТ КАНАЛА (КРАЙНИ РЕЗУЛТАТИ FT):',
     78,
@@ -2351,7 +2430,9 @@ function drawRecapCard1Pro(
     ctx.font = `700 14px ${MODERN_FONT}`;
     ctx.fillStyle = '#CBD5E1';
     ctx.fillText(
-      `${s.selectionLabel} (@${s.bookmakerOdds.toFixed(2)}) ${s.finalScore ? `• FT ${s.finalScore}` : ''}`,
+      isTikTokSafe
+        ? `${s.selectionLabel} ${s.finalScore ? `• FT ${s.finalScore}` : ''}`
+        : `${s.selectionLabel} (@${s.bookmakerOdds.toFixed(2)}) ${s.finalScore ? `• FT ${s.finalScore}` : ''}`,
       mx + 16,
       my + 46
     );
@@ -2362,8 +2443,8 @@ function drawRecapCard1Pro(
     ctx.fillText(
       isTikTokSafe
         ? isWon
-          ? 'HIT ✓'
-          : 'MISS'
+          ? 'VERIFIED ✓'
+          : 'MISSED'
         : `${s.unitsPnl >= 0 ? '+' : ''}${s.unitsPnl.toFixed(2)}u`,
       mx + 496,
       my + 36
@@ -2375,7 +2456,9 @@ function drawRecapCard1Pro(
   ctx.font = `800 19px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    '🌐 oddspira.com     •     ⚡ t.me/oddspira     •     🔥 X / Instagram / TikTok / YouTube: @oddspira',
+    isTikTokSafe
+      ? '📊 ODDSPIRA AI FOOTBALL ANALYTICS     •     POISSON xG ENGINE     •     @ODDSPIRA'
+      : '🌐 oddspira.com     •     ⚡ t.me/oddspira     •     🔥 X / Instagram / TikTok / YouTube: @oddspira',
     w / 2,
     846
   );
@@ -2412,7 +2495,11 @@ function drawRecapCard2Pro(
   ctx.font = `900 27px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    isEn ? 'ODDSPIRA QUANT // EQUITY & LEDGER' : 'ODDSPIRA QUANT // КРИВА НА ПЕЧАЛБАТА',
+    isTikTokSafe
+      ? 'ODDSPIRA AI // MODEL ACCURACY TREND'
+      : isEn
+      ? 'ODDSPIRA QUANT // EQUITY & LEDGER'
+      : 'ODDSPIRA QUANT // КРИВА НА ПЕЧАЛБАТА',
     w / 2,
     64
   );
@@ -2420,7 +2507,9 @@ function drawRecapCard2Pro(
   ctx.font = `800 14px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
   ctx.fillText(
-    isEn
+    isTikTokSafe
+      ? `CUMULATIVE POISSON xG PRECISION  •  ${r.wonAllTime}/${r.settledAllTime} (${r.winRateAllTime}% ACCURACY)`
+      : isEn
       ? `CUMULATIVE UNITS GROWTH  •  ${r.wonAllTime}W - ${r.lostAllTime}L (${r.winRateAllTime}% WIN RATE)`
       : `НАТРУПАНА ПЕЧАЛБА В ЕДИНИЦИ  •  ${r.wonAllTime}W - ${r.lostAllTime}L (${r.winRateAllTime}% УСПЕВАЕМОСТ)`,
     w / 2,
@@ -2442,7 +2531,11 @@ function drawRecapCard2Pro(
   ctx.font = `800 15px ${MODERN_FONT}`;
   ctx.fillStyle = '#CBD5E1';
   ctx.fillText(
-    isEn ? 'CUMULATIVE PROFIT GROWTH (0.25x KELLY UNITS)' : 'НАТРУПАНА НЕТНА ПЕЧАЛБА (0.25x KELLY UNITS)',
+    isTikTokSafe
+      ? 'CUMULATIVE AI MODEL PRECISION TREND'
+      : isEn
+      ? 'CUMULATIVE PROFIT GROWTH (0.25x KELLY UNITS)'
+      : 'НАТРУПАНА НЕТНА ПЕЧАЛБА (0.25x KELLY UNITS)',
     70,
     148
   );
@@ -2450,7 +2543,9 @@ function drawRecapCard2Pro(
   ctx.textAlign = 'right';
   ctx.fillStyle = theme.primary;
   ctx.fillText(
-    `${r.netUnitsAllTime >= 0 ? '+' : ''}${r.netUnitsAllTime} Units (ROI: ${r.roiAllTime >= 0 ? '+' : ''}${r.roiAllTime}%)`,
+    isTikTokSafe
+      ? `${r.winRateAllTime}% Verified Accuracy`
+      : `${r.netUnitsAllTime >= 0 ? '+' : ''}${r.netUnitsAllTime} Units (ROI: ${r.roiAllTime >= 0 ? '+' : ''}${r.roiAllTime}%)`,
     w - 70,
     148
   );
@@ -2508,7 +2603,11 @@ function drawRecapCard2Pro(
       ctx.textAlign = 'center';
       ctx.font = `800 13px ${MODERN_FONT}`;
       ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(`${pt.v >= 0 ? '+' : ''}${pt.v}u`, pt.x, pt.y - 12);
+      ctx.fillText(
+        isTikTokSafe ? `M${idx + 1}` : `${pt.v >= 0 ? '+' : ''}${pt.v}u`,
+        pt.x,
+        pt.y - 12
+      );
     }
   });
 
@@ -2527,7 +2626,9 @@ function drawRecapCard2Pro(
   ctx.font = `900 16px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
   ctx.fillText(
-    isEn
+    isTikTokSafe
+      ? '📋 RECENT VERIFIED MATCH PROJECTIONS (OFFICIAL FT):'
+      : isEn
       ? '📋 RECENT SETTLED SIGNALS LOG (API-FOOTBALL VERIFIED FT):'
       : '📋 ПОСЛЕДНИ ОТЧЕТЕНИ МАЧОВЕ ОТ ТЕЛЕГРАМ КАНАЛА:',
     70,
@@ -2556,13 +2657,17 @@ function drawRecapCard2Pro(
     ctx.textAlign = 'center';
     ctx.font = `800 14px ${MODERN_FONT}`;
     ctx.fillStyle = theme.secondary;
-    ctx.fillText(`${s.selectionLabel} (@${s.bookmakerOdds.toFixed(2)})`, w / 2 + 25, ry + 28);
+    ctx.fillText(
+      isTikTokSafe ? s.selectionLabel : `${s.selectionLabel} (@${s.bookmakerOdds.toFixed(2)})`,
+      w / 2 + 25,
+      ry + 28
+    );
 
     ctx.textAlign = 'right';
     ctx.font = `900 15px ${MODERN_FONT}`;
     ctx.fillStyle = isWon ? theme.primary : '#F87171';
     const rightText = `${s.finalScore ? `[FT ${s.finalScore}] ` : ''}${
-      isTikTokSafe ? '' : `${s.unitsPnl >= 0 ? '+' : ''}${s.unitsPnl.toFixed(2)}u`
+      isTikTokSafe ? (isWon ? 'VERIFIED ✓' : 'MISSED') : `${s.unitsPnl >= 0 ? '+' : ''}${s.unitsPnl.toFixed(2)}u`
     }`;
     ctx.fillText(rightText, w - 82, ry + 28);
   });
@@ -2571,7 +2676,9 @@ function drawRecapCard2Pro(
   ctx.font = `800 17px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    '🌐 oddspira.com   •   ⚡ t.me/oddspira   •   🔥 @oddspira',
+    isTikTokSafe
+      ? '📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   POISSON xG ENGINE   •   @ODDSPIRA'
+      : '🌐 oddspira.com   •   ⚡ t.me/oddspira   •   🔥 @oddspira',
     w / 2,
     854
   );
@@ -2727,7 +2834,7 @@ function drawCard1RadarPro(
   ctx.font = `900 24px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   const pickText = isTikTokSafe
-    ? `🎯 ПРОЕКЦИЯ: ${m.marketLabelSafe}`
+    ? `📊 AI PROJECTION: ${m.marketLabelEn.toUpperCase()}`
     : isEn
     ? `🎯 MODEL PICK: ${m.marketLabelEn.toUpperCase()}`
     : `🎯 ПРОГНОЗА: ${m.marketLabelBg.toUpperCase()}`;
@@ -2753,7 +2860,9 @@ function drawCard1RadarPro(
   ctx.font = `900 16px ${MODERN_FONT}`;
   ctx.fillStyle = theme.accentGold;
   ctx.fillText(
-    isEn ? `TOTAL PROJECTED: ${totalXgNum.toFixed(2)} xG` : `ОБЩО ОЧАКВАНИ: ${totalXgNum.toFixed(2)} xG`,
+    isTikTokSafe || isEn
+      ? `TOTAL PROJECTED: ${totalXgNum.toFixed(2)} xG`
+      : `ОБЩО ОЧАКВАНИ: ${totalXgNum.toFixed(2)} xG`,
     w / 2,
     barY - 10
   );
@@ -2770,33 +2879,43 @@ function drawCard1RadarPro(
 
   const cards = [
     {
-      label: isTikTokSafe ? 'ПАЗАРЕН ИНДЕКС' : isEn ? 'BOOKMAKER ODDS' : 'КОЕФ. БУКМЕЙКЪР',
-      val: `@${m.marketLine.toFixed(2)}`,
-      sub: isEn ? `Min Playable: @${m.fairLine.toFixed(2)}` : `Мин. реална: @${m.fairLine.toFixed(2)}`,
+      label: isTikTokSafe ? 'HOME EXPECTED xG' : isEn ? 'BOOKMAKER ODDS' : 'КОЕФ. БУКМЕЙКЪР',
+      val: isTikTokSafe ? `${m.xgHome.toFixed(2)}` : `@${m.marketLine.toFixed(2)}`,
+      sub: isTikTokSafe
+        ? 'Poisson Attack Index'
+        : isEn
+        ? `Min Playable: @${m.fairLine.toFixed(2)}`
+        : `Мин. реална: @${m.fairLine.toFixed(2)}`,
       accent: '#38BDF8',
       highlight: false,
     },
     {
-      label: isEn ? 'FAIR MODEL ODDS' : 'РЕАЛЕН FAIR КОЕФ.',
-      val: `@${m.fairLine.toFixed(2)}`,
-      sub: isEn ? 'True No-Vig Line (0%)' : '0% Марж (True Line)',
+      label: isTikTokSafe ? 'AWAY EXPECTED xG' : isEn ? 'FAIR MODEL ODDS' : 'РЕАЛЕН FAIR КОЕФ.',
+      val: isTikTokSafe ? `${m.xgAway.toFixed(2)}` : `@${m.fairLine.toFixed(2)}`,
+      sub: isTikTokSafe
+        ? 'Poisson Attack Index'
+        : isEn
+        ? 'True No-Vig Line (0%)'
+        : '0% Марж (True Line)',
       accent: theme.secondary,
       highlight: false,
     },
     {
-      label: isEn ? 'MODEL PROBABILITY' : 'ВЕРОЯТНОСТ МОДЕЛ',
+      label: isTikTokSafe || isEn ? 'MODEL PROBABILITY' : 'ВЕРОЯТНОСТ МОДЕЛ',
       val: `${m.modelProbPercent}%`,
-      sub: isEn
+      sub: isTikTokSafe
+        ? '10,000 Monte Carlo Runs'
+        : isEn
         ? `Implied Market: ${(100 / m.marketLine).toFixed(1)}%`
         : `Пазарна вер.: ${(100 / m.marketLine).toFixed(1)}%`,
       accent: theme.accentGold,
       highlight: false,
     },
     {
-      label: isTikTokSafe ? 'МОДЕЛ ПРЕДИМСТВО' : isEn ? 'QUANT EDGE (+EV)' : 'МАТ. ПРЕДИМСТВО (+EV)',
+      label: isTikTokSafe ? 'POISSON AI INDEX' : isEn ? 'QUANT EDGE (+EV)' : 'МАТ. ПРЕДИМСТВО (+EV)',
       val: `+${m.edgePercent.toFixed(1)}%`,
       sub: isTikTokSafe
-        ? 'Висок Рейтинг'
+        ? 'High Confidence Tier'
         : isEn
         ? `0.25x Kelly Stake: ${m.kellyPercent}%`
         : `0.25x Kelly Залог: ${m.kellyPercent}%`,
@@ -2867,7 +2986,7 @@ function drawCard1RadarPro(
   ctx.font = `800 17px ${MODERN_FONT}`;
   ctx.fillStyle = '#CBD5E1';
   ctx.fillText(
-    isEn
+    isTikTokSafe || isEn
       ? 'LAST 10 MATCHES GOAL TREND (TOTAL GOALS SCORED):'
       : 'ПОСЛЕДНИ 10 МАЧА (ОБЩО ГОЛОВЕ В МАЧА & ТРЕНД СЕРИЯ):',
     82,
@@ -2886,7 +3005,7 @@ function drawCard1RadarPro(
   ctx.font = `900 15px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
   ctx.fillText(
-    isEn
+    isTikTokSafe || isEn
       ? `✅ FORM: ${hits}/10 OVER LINE (${hits * 10}%)`
       : `✅ ФОРМА: ${hits}/10 НАД ЛИНИЯТА (${hits * 10}%)`,
     w - 225,
@@ -2944,7 +3063,9 @@ function drawCard1RadarPro(
   ctx.font = `800 19px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    '🌐 oddspira.com     •     ⚡ t.me/oddspira     •     🔥 X / Instagram / TikTok / YouTube: @oddspira',
+    isTikTokSafe
+      ? '📊 ODDSPIRA AI FOOTBALL ANALYTICS     •     POISSON xG ENGINE     •     @ODDSPIRA'
+      : '🌐 oddspira.com     •     ⚡ t.me/oddspira     •     🔥 X / Instagram / TikTok / YouTube: @oddspira',
     w / 2,
     846
   );
@@ -3651,10 +3772,10 @@ function drawTop3Card1Pro(
   ctx.font = `900 24px ${MODERN_FONT}`;
   ctx.fillStyle = theme.accentGold;
   ctx.fillText(
-    isEnglishMode
+    isSafeMode
+      ? '🔥 ODDSPIRA AI // TOP 3 POISSON xG MATCHES OF THE DAY'
+      : isEnglishMode
       ? '🔥 ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY'
-      : isSafeMode
-      ? '🔥 ТОП 3 МАЧА С НАЙ-ВИСОК POISSON xG ИНДЕКС ЗА ДЕНЯ'
       : '🔥 ODDSPIRA QUANT // ТОП 3 +EV СИГНАЛА НА ДЕНЯ',
     635,
     64
@@ -3663,7 +3784,9 @@ function drawTop3Card1Pro(
   ctx.font = `700 13px ${MODERN_FONT}`;
   ctx.fillStyle = '#94A3B8';
   ctx.fillText(
-    isEnglishMode
+    isSafeMode
+      ? `DAILY POISSON xG SIMULATION (${dateLabel}) • 10,000 MONTE CARLO RUNS`
+      : isEnglishMode
       ? `DAILY QUANT SLATE (${dateLabel}) • 09:00 EET TODAY → 07:00 EET TOMORROW`
       : `ДНЕВЕН МАТЕМАТИЧЕСКИ БЮЛЕТИН (${dateLabel}) • 09:00 Ч. ДНЕС → 07:00 Ч. УТРЕ`,
     635,
@@ -3673,13 +3796,15 @@ function drawTop3Card1Pro(
   ctx.textAlign = 'right';
   ctx.font = `900 16px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
-  ctx.fillText('ODDSPIRA.COM', 1132, 66);
+  ctx.fillText(isSafeMode ? 'AI xG ENGINE' : 'ODDSPIRA.COM', 1132, 66);
   ctx.font = `700 13px ${MODERN_FONT}`;
   ctx.fillStyle = '#38BDF8';
-  ctx.fillText('t.me/oddspira', 1132, 88);
+  ctx.fillText(isSafeMode ? '@oddspira' : 't.me/oddspira', 1132, 88);
   ctx.restore();
 
-  const ranks = isEnglishMode
+  const ranks = isSafeMode
+    ? ['🥇 #1 TOP xG MATCH', '🥈 #2 HIGH xG MATCH', '🥉 #3 POISSON xG MATCH']
+    : isEnglishMode
     ? ['🥇 #1 PRIMARY +EV SIGNAL', '🥈 #2 HIGH-VALUE +EV SIGNAL', '🥉 #3 QUANT +EV SIGNAL']
     : ['🥇 #1 ГЛАВЕН +EV СИГНАЛ', '🥈 #2 ТОП СТОЙНОСТ +EV', '🥉 #3 QUANT +EV СИГНАЛ'];
 
@@ -3709,7 +3834,7 @@ function drawTop3Card1Pro(
     ctx.textAlign = 'center';
     ctx.font = `900 14px ${MODERN_FONT}`;
     ctx.fillStyle = idx === 0 ? theme.primary : theme.accentGold;
-    ctx.fillText(ranks[idx] || `#${idx + 1} SIGNAL`, 193, cy + 42);
+    ctx.fillText(ranks[idx] || `#${idx + 1} MATCH`, 193, cy + 42);
 
     ctx.textAlign = 'left';
     ctx.font = `800 15px ${MODERN_FONT}`;
@@ -3722,16 +3847,12 @@ function drawTop3Card1Pro(
     ctx.fillText(`${m.homeTeam}  vs  ${m.awayTeam}`, 66, cy + 94);
 
     // Pick & xG Row
-    const pickLabel = isEnglishMode
-      ? m.marketLabelEn
-      : isSafeMode
-      ? m.marketLabelSafe
-      : m.marketLabelBg;
+    const pickLabel = isSafeMode || isEnglishMode ? m.marketLabelEn : m.marketLabelBg;
     ctx.font = `900 20px ${MODERN_FONT}`;
     ctx.fillStyle = theme.primary;
     ctx.fillText(
       isSafeMode
-        ? `🎯 Моделна проекция: ${pickLabel}`
+        ? `📊 AI Goal Trend Projection: ${pickLabel}  (10,000 Monte Carlo Runs)`
         : isEnglishMode
         ? `🎯 Model Pick: ${pickLabel}  @${m.marketLine.toFixed(2)}  (Fair Odds: @${m.fairLine.toFixed(2)})`
         : `🎯 Прогноза: ${pickLabel}  @${m.marketLine.toFixed(2)}  (Реален Fair Коеф.: @${m.fairLine.toFixed(2)})`,
@@ -3743,14 +3864,16 @@ function drawTop3Card1Pro(
     ctx.fillStyle = '#CBD5E1';
     const totalXg = (m.xgHome + m.xgAway).toFixed(2);
     ctx.fillText(
-      isEnglishMode
+      isSafeMode
+        ? `📈 Expected Goals (xG): ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} (Total ${totalXg} xG)   •   ✅ Sim Probability: ${m.modelProbPercent}%`
+        : isEnglishMode
         ? `📈 Projected xG: ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} (Total ${totalXg} xG)   •   ✅ Model Prob: ${m.modelProbPercent}%   •   ⚖️ 0.25x Kelly: ${m.kellyPercent}%`
         : `📈 Очаквани голове (xG): ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} (Общо ${totalXg} xG)   •   ✅ Вероятност: ${m.modelProbPercent}%`,
       66,
       cy + 174
     );
 
-    // Right Big +EV Badge Box
+    // Right Big Badge Box
     ctx.fillStyle = 'rgba(0, 255, 135, 0.14)';
     ctx.strokeStyle = theme.primary;
     ctx.lineWidth = 2.5;
@@ -3763,7 +3886,7 @@ function drawTop3Card1Pro(
     ctx.font = `800 13px ${MODERN_FONT}`;
     ctx.fillStyle = '#A7F3D0';
     ctx.fillText(
-      isEnglishMode ? 'MATHEMATICAL EDGE' : isSafeMode ? 'СТАТ. ОТКЛОНЕНИЕ' : 'МАТЕМАТИЧЕСКИ +EV',
+      isSafeMode ? 'POISSON INDEX' : isEnglishMode ? 'MATHEMATICAL EDGE' : 'МАТЕМАТИЧЕСКИ +EV',
       1026,
       cy + 62
     );
@@ -3775,7 +3898,7 @@ function drawTop3Card1Pro(
     ctx.font = `800 15px ${MODERN_FONT}`;
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(
-      isSafeMode ? `Индекс ${m.marketLine.toFixed(2)}` : `ODD @${m.marketLine.toFixed(2)} • EV`,
+      isSafeMode ? 'AI CONFIDENCE' : `ODD @${m.marketLine.toFixed(2)} • EV`,
       1026,
       cy + 148
     );
@@ -3796,7 +3919,9 @@ function drawTop3Card1Pro(
   ctx.font = `900 17px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    isEnglishMode
+    isSafeMode
+      ? '📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   BIVARIATE POISSON xG ENGINE   •   @ODDSPIRA'
+      : isEnglishMode
       ? '🌐 LIVE POISSON MATRIX & xG SIMULATOR: ODDSPIRA.COM   •   ✈️ FREE SIGNALS: T.ME/ODDSPIRA'
       : '🌐 ПЪЛЕН МАТЕМАТИЧЕСКИ POISSON & xG АНАЛИЗ: ODDSPIRA.COM   •   ✈️ ТЕЛЕГРАМ: T.ME/ODDSPIRA',
     600,
@@ -3856,7 +3981,9 @@ function drawTop3Card2Pro(
   ctx.font = `900 20px ${MODERN_FONT}`;
   ctx.fillStyle = theme.accentGold;
   ctx.fillText(
-    isEnglishMode
+    isSafeMode
+      ? 'TOP 3 MATCHES // POISSON xG & SCORE MATRIX'
+      : isEnglishMode
       ? 'TOP 3 SLATE // POISSON xG & KELLY MATRIX'
       : 'ТОП 3 БЮЛЕТИН // POISSON xG & KELLY МАТРИЦА',
     840,
@@ -3865,7 +3992,9 @@ function drawTop3Card2Pro(
   ctx.font = `700 13px ${MODERN_FONT}`;
   ctx.fillStyle = '#94A3B8';
   ctx.fillText(
-    isEnglishMode
+    isSafeMode
+      ? '10,000 MONTE CARLO SIMULATIONS & MOST LIKELY FULL-TIME SCORES'
+      : isEnglishMode
       ? 'COMBINED QUANT PORTFOLIO ANALYTICS & EXACT SCORE PROJECTIONS'
       : 'ОБОБЩЕНА МАТЕМАТИЧЕСКА СТАТИСТИКА И НАЙ-ВЕРОЯТНИ ТОЧНИ РЕЗУЛТАТИ',
     840,
@@ -3876,27 +4005,27 @@ function drawTop3Card2Pro(
   // 4 Portfolio KPIs
   const kpis = [
     {
-      label: isEnglishMode ? 'AVG +EV EDGE' : 'СРЕДЕН +EV EDGE',
+      label: isSafeMode ? 'AI MODEL INDEX' : isEnglishMode ? 'AVG +EV EDGE' : 'СРЕДЕН +EV EDGE',
       val: `+${avgEdge}%`,
-      sub: isEnglishMode ? 'Positive Expected Value' : 'Математическо Предимство',
+      sub: isSafeMode ? 'Poisson Deviation' : isEnglishMode ? 'Positive Expected Value' : 'Математическо Предимство',
       color: theme.primary,
     },
     {
-      label: isEnglishMode ? 'AVG MODEL PROB' : 'СРЕДНА ВЕРОЯТНОСТ',
+      label: isSafeMode || isEnglishMode ? 'AVG MODEL PROB' : 'СРЕДНА ВЕРОЯТНОСТ',
       val: `${avgProb}%`,
-      sub: isEnglishMode ? 'Monte Carlo 10,000 Runs' : '10,000 Симулации',
+      sub: isSafeMode || isEnglishMode ? 'Monte Carlo 10,000 Runs' : '10,000 Симулации',
       color: '#38BDF8',
     },
     {
-      label: isEnglishMode ? 'COMBINED xG' : 'ОБЩО ОЧАКВАНИ ГОЛОВЕ',
+      label: isSafeMode || isEnglishMode ? 'COMBINED xG' : 'ОБЩО ОЧАКВАНИ ГОЛОВЕ',
       val: `${totalXg}`,
-      sub: isEnglishMode ? 'Total Projected Goals' : 'Сумарен xG за 3-те Мача',
+      sub: isSafeMode || isEnglishMode ? 'Total Projected Goals' : 'Сумарен xG за 3-те Мача',
       color: theme.accentGold,
     },
     {
-      label: isEnglishMode ? '0.25x KELLY ALLOC' : 'ОБЩ KELLY ДЯЛ',
-      val: isSafeMode ? 'HIGH' : `${totalKelly}%`,
-      sub: isEnglishMode ? 'Fractional Risk Allocation' : 'Разпределение на Риска',
+      label: isSafeMode ? 'SIMULATION TIER' : isEnglishMode ? '0.25x KELLY ALLOC' : 'ОБЩ KELLY ДЯЛ',
+      val: isSafeMode ? 'A+ TIER' : `${totalKelly}%`,
+      sub: isSafeMode ? 'High Confidence Data' : isEnglishMode ? 'Fractional Risk Allocation' : 'Разпределение на Риска',
       color: '#A855F7',
     },
   ];
@@ -3948,7 +4077,13 @@ function drawTop3Card2Pro(
     ctx.textAlign = 'right';
     ctx.font = `900 18px ${MODERN_FONT}`;
     ctx.fillStyle = theme.primary;
-    ctx.fillText(`+${m.edgePercent.toFixed(1)}% EV  •  @${m.marketLine.toFixed(2)}`, 840, by + 36);
+    ctx.fillText(
+      isSafeMode
+        ? `Total xG: ${(m.xgHome + m.xgAway).toFixed(2)}  •  Prob: ${m.modelProbPercent}%`
+        : `+${m.edgePercent.toFixed(1)}% EV  •  @${m.marketLine.toFixed(2)}`,
+      840,
+      by + 36
+    );
 
     // 1X2 Probability Split Bar
     const barX = 60;
@@ -4026,7 +4161,9 @@ function drawTop3Card2Pro(
   ctx.font = `900 16px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    '🌐 ODDSPIRA.COM — QUANTITATIVE FOOTBALL ANALYTICS   •   ✈️ T.ME/ODDSPIRA',
+    isSafeMode
+      ? '📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   POISSON xG ENGINE   •   @ODDSPIRA'
+      : '🌐 ODDSPIRA.COM — QUANTITATIVE FOOTBALL ANALYTICS   •   ✈️ T.ME/ODDSPIRA',
     450,
     849
   );
@@ -4076,7 +4213,7 @@ function drawVerticalDualCardsVideoFramePro(
 
   // =========================================================================
   // AUTOMATIC 1.3-SECOND COVER HOOK (t < 1.3s) — 100% CENTERED FOR INSTAGRAM
-  // & TIKTOK THUMBNAIL (Fits inside the middle 1080x1080 square Y: 430..1490)
+  // & TIKTOK THUMBNAIL (100% TikTok-Safe wording: no odds, no ROI, no t.me)
   // =========================================================================
   if (t < 1.3) {
     // Subtle background preview of Card 1 & Card 2 dimmed behind the Cover Hook
@@ -4112,19 +4249,19 @@ function drawVerticalDualCardsVideoFramePro(
     ctx.fillStyle = theme.accentGold;
     const hookTopLabel =
       contentMode === 'daily_recap'
-        ? `📊 ODDSPIRA QUANT // 24H VERIFIED RESULTS (${dateLabel})`
+        ? `📊 ODDSPIRA AI // 24H MODEL ACCURACY REPORT (${dateLabel})`
         : contentMode === 'top3_daily'
-        ? `🔥 ODDSPIRA QUANT // DAILY HIGH-VALUE SLATE (${dateLabel})`
-        : `🚨 ODDSPIRA QUANT // +${currentMatch.edgePercent.toFixed(1)}% EV MATHEMATICAL EDGE`;
+        ? `🔥 ODDSPIRA AI // DAILY POISSON xG SIMULATION (${dateLabel})`
+        : `⚽ ODDSPIRA AI // POISSON xG MATCH SIMULATION (${currentMatch.modelProbPercent}% PROB)`;
     ctx.fillText(hookTopLabel, 540, 482);
 
     ctx.font = `900 44px ${MODERN_FONT}`;
     ctx.fillStyle = '#FFFFFF';
     const hookMainTitle =
       contentMode === 'daily_recap'
-        ? `${rData.won24h} WON ✅ / ${rData.lost24h} LOST ❌  •  +${rData.roiAllTime}% ROI`
+        ? `${rData.won24h} CORRECT ✅ / ${rData.lost24h} MISSED ❌ • ${rData.winRate24h}%`
         : contentMode === 'top3_daily'
-        ? 'TOP 3 +EV SIGNALS OF THE DAY'
+        ? 'TOP 3 POISSON xG MATCHES TODAY'
         : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`.slice(0, 32);
     ctx.fillText(hookMainTitle, 540, 548);
     ctx.restore();
@@ -4160,15 +4297,15 @@ function drawVerticalDualCardsVideoFramePro(
     ctx.fillStyle = theme.primary;
     const hookBottomLine =
       contentMode === 'daily_recap'
-        ? `📈 ALL-TIME: ${rData.wonAllTime}W - ${rData.lostAllTime}L (${rData.winRateAllTime}% WIN RATE)  •  +${rData.netUnitsAllTime} UNITS`
+        ? `📈 CUMULATIVE MODEL ACCURACY: ${rData.winRateAllTime}% (${rData.wonAllTime}/${rData.settledAllTime} MATCHES)`
         : contentMode === 'top3_daily'
-        ? '⚡ 10,000 MONTE CARLO SIMULATIONS  •  ODDSPIRA.COM'
-        : `🎯 PICK: ${currentMatch.marketLabelEn.toUpperCase()} @${currentMatch.marketLine.toFixed(2)}  •  PROB: ${currentMatch.modelProbPercent}%`;
+        ? '⚡ 10,000 MONTE CARLO SIMULATIONS  •  POISSON xG ENGINE'
+        : `📊 AI TREND: ${currentMatch.marketLabelEn.toUpperCase()}  •  PROBABILITY: ${currentMatch.modelProbPercent}%`;
     ctx.fillText(hookBottomLine, 540, 1424);
 
     ctx.font = `800 20px ${MODERN_FONT}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('🌐 oddspira.com   •   ✈️ t.me/oddspira   •   🔥 @oddspira', 540, 1460);
+    ctx.fillText('📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   🔥 FOLLOW @ODDSPIRA', 540, 1460);
     ctx.restore();
     return;
   }
@@ -4199,9 +4336,9 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.fillStyle = theme.accentGold;
   const modeHeadline =
     contentMode === 'daily_recap'
-      ? `📊 24H DAILY RECAP & EQUITY LEDGER (${dateLabel})`
+      ? `📊 24H AI MODEL ACCURACY REPORT (${dateLabel})`
       : contentMode === 'top3_daily'
-      ? `🔥 TOP 3 +EV SIGNALS OF THE DAY (${dateLabel})`
+      ? `🔥 TOP 3 POISSON xG MATCHES OF THE DAY (${dateLabel})`
       : '⚽ BIVARIATE POISSON xG & MONTE CARLO RADAR';
   ctx.fillText(modeHeadline, 585, 62);
 
@@ -4209,8 +4346,8 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.fillStyle = '#94A3B8';
   ctx.fillText(
     focusCard1
-      ? '⚡ PART 1/2: QUANT MODEL SUMMARY & KEY METRICS'
-      : '📈 PART 2/2: VERIFIED EQUITY LEDGER & POISSON MATRIX',
+      ? '⚡ PART 1/2: AI POISSON xG MODEL SUMMARY & KEY METRICS'
+      : '📈 PART 2/2: VERIFIED ACCURACY TREND & POISSON MATRIX',
     585,
     88
   );
@@ -4249,7 +4386,7 @@ function drawVerticalDualCardsVideoFramePro(
 
   // Subtle moving laser scan line on Card 1 during first 6 seconds
   if (focusCard1) {
-    const scanY = c1Y + ((t / 6) * c1H);
+    const scanY = c1Y + ((t / 6.6) * c1H);
     const scanGrad = ctx.createLinearGradient(0, scanY - 35, 0, scanY + 35);
     scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
     scanGrad.addColorStop(0.5, `${theme.primary}44`);
@@ -4280,9 +4417,9 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.clip();
   ctx.drawImage(card2Canvas, c2X, c2Y, c2W, c2H);
 
-  // Subtle moving laser scan line on Card 2 during seconds 6..12
+  // Subtle moving laser scan line on Card 2 during seconds 6.6..12
   if (!focusCard1) {
-    const scanY = c2Y + (((t - 6) / 6) * c2H);
+    const scanY = c2Y + (((t - 6.6) / 5.4) * c2H);
     const scanGrad = ctx.createLinearGradient(0, scanY - 35, 0, scanY + 35);
     scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
     scanGrad.addColorStop(0.5, `${theme.primary}44`);
@@ -4315,7 +4452,7 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.font = `900 24px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    '🌐 oddspira.com   •   ✈️ t.me/oddspira   •   🔥 Follow @oddspira',
+    '📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   🔥 Follow @oddspira',
     540,
     1832
   );
