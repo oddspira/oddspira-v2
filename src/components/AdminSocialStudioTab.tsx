@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Match } from '../types';
 
 export type StudioThemeId = 'cyber_arena' | 'champions_gold' | 'opta_broadcast';
-export type StudioContentMode = 'match_signal' | 'daily_recap';
+export type StudioContentMode = 'match_signal' | 'top3_daily' | 'daily_recap';
 
 interface ThemePalette {
   id: StudioThemeId;
@@ -279,7 +279,15 @@ export function AdminSocialStudioTab() {
             createdAt: String(s.createdAt || ''),
           })
         );
-        setRecentTelegramSignals(rawSignals.slice(0, 10));
+        const todaySofia = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
+
+        // Показваме само АКТИВНИТЕ (незапочнали/неприключили) сигнали от днес, за да не стоят вчерашните минали мачове ([WON]/[LOST]) като непуснати!
+        const activePendingSignals = rawSignals.filter((s) => {
+          if (s.status !== 'PENDING') return false;
+          if (s.sentDate && s.sentDate < todaySofia) return false;
+          return true;
+        });
+        setRecentTelegramSignals(activePendingSignals.slice(0, 10));
 
         const settledAll = rawSignals.filter((s) => s.status === 'WON' || s.status === 'LOST');
         const nowMs = Date.now();
@@ -308,8 +316,6 @@ export function AdminSocialStudioTab() {
           running = Number((running + Number(s.unitsPnl || 0)).toFixed(2));
           equityPoints.push(running);
         }
-
-        const todaySofia = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
 
         setRecapData({
           dateLabel: todaySofia,
@@ -484,6 +490,8 @@ export function AdminSocialStudioTab() {
     });
 
   const top5ByEv = [...matches].sort((a, b) => b.edgePercent - a.edgePercent).slice(0, 5);
+  const top3ByEv = top5ByEv.slice(0, 3);
+  const todaySofiaDateKey = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
 
   const currentMatch =
     matches.find((m) => m.id === selectedId) || sortedMatches[0] || matches[0] || null;
@@ -504,6 +512,28 @@ export function AdminSocialStudioTab() {
         drawRecapCard2Pro(
           card2CanvasRef.current,
           recapData,
+          captionMode === 'tiktok_safe',
+          captionMode === 'en',
+          theme
+        );
+      }
+      return;
+    }
+
+    if (contentMode === 'top3_daily' && top3ByEv.length > 0) {
+      if (card1CanvasRef.current) {
+        drawTop3Card1Pro(
+          card1CanvasRef.current,
+          top3ByEv,
+          captionMode === 'tiktok_safe',
+          captionMode === 'en',
+          theme
+        );
+      }
+      if (card2CanvasRef.current) {
+        drawTop3Card2Pro(
+          card2CanvasRef.current,
+          top3ByEv,
           captionMode === 'tiktok_safe',
           captionMode === 'en',
           theme
@@ -556,7 +586,7 @@ export function AdminSocialStudioTab() {
     return () => {
       isCancelled = true;
     };
-  }, [contentMode, currentMatch, recapData, captionMode, themeId]);
+  }, [contentMode, currentMatch, recapData, captionMode, themeId, matches]);
 
   if (!currentMatch) {
     return (
@@ -619,6 +649,60 @@ export function AdminSocialStudioTab() {
     ``,
     `#Oddspira #FootballAnalytics #xG #Poisson #ValueBetting #FootballStats`,
   ].join('\n');
+
+  // TOP 3 +EV SIGNALS OF THE DAY Captions
+  const top3CaptionEn = [
+    `🔥 ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY (${todaySofiaDateKey})`,
+    `🕒 Daily Window: 09:00 EET Today → 07:00 EET Tomorrow`,
+    ``,
+    ...top3ByEv.map((m, idx) =>
+      [
+        `${idx === 0 ? '🥇 #1 PRIMARY +EV SIGNAL' : idx === 1 ? '🥈 #2 HIGH-VALUE +EV SIGNAL' : '🥉 #3 QUANT +EV SIGNAL'}: ${m.homeTeam} vs ${m.awayTeam}`,
+        `🏆 ${m.league} • ⏰ ${m.startTime} EET`,
+        `🎯 Model Pick: ${m.marketLabelEn} @${m.marketLine.toFixed(2)} (Fair Value: @${m.fairLine.toFixed(2)})`,
+        `🔥 Edge: +${m.edgePercent.toFixed(1)}% EV • Prob: ${m.modelProbPercent}% • xG: ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} • 0.25x Kelly: ${m.kellyPercent}%`,
+      ].join('\n')
+    ),
+    ``,
+    `🌐 Full Live Poisson Matrix & xG Simulator: https://oddspira.com/analysis`,
+    `⚡ Free Automated Signals: https://t.me/oddspira`,
+    ``,
+    `#Oddspira #FootballAnalytics #xG #Poisson #ValueBetting #FootballStats`,
+  ].join('\n\n');
+
+  const top3CaptionBg = [
+    `🔥 ODDSPIRA QUANT // ТОП 3 +EV СИГНАЛА НА ДЕНЯ (${todayStr})`,
+    `🕒 Дневен прозорец: 09:00 ч. днес → 07:00 ч. утре`,
+    ``,
+    ...top3ByEv.map((m, idx) =>
+      [
+        `${idx === 0 ? '🥇 #1 ГЛАВЕН +EV СИГНАЛ' : idx === 1 ? '🥈 #2 ТОП СТОЙНОСТ +EV' : '🥉 #3 QUANT +EV СИГНАЛ'}: ${m.homeTeam} срещу ${m.awayTeam}`,
+        `🏆 ${m.league} • ⏰ Начало: ${m.startTime} ч.`,
+        `🎯 Прогноза на модела: ${m.marketLabelBg} @${m.marketLine.toFixed(2)} (Реален Fair Коеф.: @${m.fairLine.toFixed(2)})`,
+        `🔥 Предимство: +${m.edgePercent.toFixed(1)}% EV • Вероятност: ${m.modelProbPercent}% • Очаквани голове (xG): ${m.xgHome.toFixed(2)} - ${m.xgAway.toFixed(2)}`,
+      ].join('\n')
+    ),
+    ``,
+    `🌐 Пълен Поасон Анализ: https://oddspira.com/analysis`,
+    `⚡ Безплатен Телеграм Канал: https://t.me/oddspira`,
+    ``,
+    `#Oddspira #Футбол #ФутболниПрогнози #МатематическиМодел #xG #Poisson`,
+  ].join('\n\n');
+
+  const top3CaptionTikTokSafe = [
+    `🔥 ТОП 3 МАЧА С НАЙ-ВИСОК xG ИНДЕКС ЗА ДЕНЯ (${todayStr})`,
+    ``,
+    ...top3ByEv.map((m, idx) =>
+      [
+        `${idx === 0 ? '🥇 #1' : idx === 1 ? '🥈 #2' : '🥉 #3'} ${m.homeTeam} срещу ${m.awayTeam} (${m.startTime} ч.)`,
+        `📈 Очаквани голове (Поасон xG): ${m.xgHome.toFixed(2)} срещу ${m.xgAway.toFixed(2)} • Проекция: ${m.marketLabelSafe} (${m.modelProbPercent}% вероятност • +${m.edgePercent.toFixed(1)}% индекс)`,
+      ].join('\n')
+    ),
+    ``,
+    `💬 Кой от трите мача очаквате с най-много голове? Напишете в коментарите! 👇`,
+    ``,
+    `#Oddspira #Футбол #ФутболнаСтатистика #xG #FootballAnalytics #FootballStats`,
+  ].join('\n\n');
 
   // 24H Daily Recap Captions
   const rData: DailyRecapData = recapData || {
@@ -720,6 +804,16 @@ export function AdminSocialStudioTab() {
     `#Oddspira #ValueBetting #xG`,
   ].join('\n');
 
+  const top3TweetX = [
+    `🔥 ODDSPIRA // TOP 3 +EV SIGNALS OF THE DAY (${todaySofiaDateKey})`,
+    ...top3ByEv.map(
+      (m, i) =>
+        `${i === 0 ? '🥇' : i === 1 ? '🥈' : '🥉'} ${m.homeTeam} vs ${m.awayTeam}: ${m.marketLabelEn} @${m.marketLine.toFixed(2)} (+${m.edgePercent.toFixed(1)}% EV)`
+    ),
+    `🔗 https://oddspira.com | https://t.me/oddspira`,
+    `#Oddspira #ValueBetting #xG`,
+  ].join('\n');
+
   const recapTweetX = [
     `📊 ODDSPIRA // 24H QUANT RECAP (${rData.dateLabel})`,
     `✅ Last 24h: ${rData.won24h}W - ${rData.lost24h}L (${rData.netUnits24h >= 0 ? '+' : ''}${rData.netUnits24h}u)`,
@@ -736,19 +830,35 @@ export function AdminSocialStudioTab() {
         : captionMode === 'tiktok_safe'
         ? recapCaptionTikTokSafe
         : recapCaptionEn
+      : contentMode === 'top3_daily'
+      ? captionMode === 'bg'
+        ? top3CaptionBg
+        : captionMode === 'tiktok_safe'
+        ? top3CaptionTikTokSafe
+        : top3CaptionEn
       : captionMode === 'bg'
       ? matchCaptionBg
       : captionMode === 'tiktok_safe'
       ? matchCaptionTikTokSafe
       : matchCaptionEn;
 
-  const handleDownloadCards = () => {
-    if (contentMode === 'match_signal') {
+  const markCurrentActiveModeAsPosted = () => {
+    if (contentMode === 'top3_daily') {
+      markMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
+    } else if (contentMode === 'daily_recap') {
+      markMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
+    } else {
       markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
     }
+  };
+
+  const handleDownloadCards = () => {
+    markCurrentActiveModeAsPosted();
     const prefix =
       contentMode === 'daily_recap'
         ? `oddspira-24h-recap-${rData.dateLabel}-${themeId}`
+        : contentMode === 'top3_daily'
+        ? `oddspira-top3-daily-${todaySofiaDateKey}-${themeId}`
         : `oddspira-match-${themeId}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
 
     if (card1CanvasRef.current) {
@@ -765,15 +875,13 @@ export function AdminSocialStudioTab() {
         a2.click();
       }
     }, 350);
-    setCopyToast('✓ Мачът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и са свалени и двете HD графики (Карта 1 + Карта 2)!');
+    setCopyToast('✓ Сигналът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и са свалени и двете HD графики (Карта 1 + Карта 2)!');
     setTimeout(() => setCopyToast(null), 4500);
   };
 
   const handlePublishCardToTelegram = async () => {
     if (!card1CanvasRef.current || isSendingTelegram) return;
-    if (contentMode === 'match_signal') {
-      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
-    }
+    markCurrentActiveModeAsPosted();
     setIsSendingTelegram(true);
     setCopyToast('✈️ Изпращане на HD Картите + Текста към Telegram (@oddspira)...');
     try {
@@ -781,10 +889,17 @@ export function AdminSocialStudioTab() {
       const image2DataUrl = card2CanvasRef.current
         ? card2CanvasRef.current.toDataURL('image/jpeg', 0.88)
         : undefined;
-      const tgCaption = contentMode === 'daily_recap' ? recapCaptionEn : matchCaptionEn;
+      const tgCaption =
+        contentMode === 'daily_recap'
+          ? recapCaptionEn
+          : contentMode === 'top3_daily'
+          ? top3CaptionEn
+          : matchCaptionEn;
       const tgFixture =
         contentMode === 'daily_recap'
           ? `24H Daily Recap (${rData.dateLabel})`
+          : contentMode === 'top3_daily'
+          ? `TOP 3 +EV Signals of the Day (${todaySofiaDateKey})`
           : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`;
 
       const res = await fetch('/api/admin/telegram-autopilot/send-studio-card', {
@@ -826,11 +941,14 @@ export function AdminSocialStudioTab() {
 
   const handlePublishCardToX = async () => {
     if (!card1CanvasRef.current || isSendingX) return;
-    if (contentMode === 'match_signal') {
-      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
-    }
+    markCurrentActiveModeAsPosted();
     setIsSendingX(true);
-    const xTweetText = contentMode === 'daily_recap' ? recapTweetX : matchTweetX;
+    const xTweetText =
+      contentMode === 'daily_recap'
+        ? recapTweetX
+        : contentMode === 'top3_daily'
+        ? top3TweetX
+        : matchTweetX;
 
     // 1. Copy HD Card 1 directly as an image into the OS clipboard so Ctrl+V pastes the graphic straight into X / Facebook!
     try {
@@ -853,6 +971,8 @@ export function AdminSocialStudioTab() {
       const xFixture =
         contentMode === 'daily_recap'
           ? `24H Daily Recap (${rData.dateLabel})`
+          : contentMode === 'top3_daily'
+          ? `TOP 3 +EV Signals (${todaySofiaDateKey})`
           : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`;
 
       const res = await fetch('/api/admin/x-autopilot/send-studio-card', {
@@ -885,7 +1005,7 @@ export function AdminSocialStudioTab() {
         a.rel = 'noopener noreferrer';
         a.click();
         setCopyToast(
-          '✅ Мачът е отбелязан като ВЕЧЕ ПУСНАТ, а HD Картата е копирана в клипборда ти! В прозореца на X само натисни Ctrl + V и Post!'
+          '✅ Сигналът е отбелязан като ВЕЧЕ ПУСНАТ, а HD Картата е копирана в клипборда ти! В прозореца на X само натисни Ctrl + V и Post!'
         );
       }
       setTimeout(() => setCopyToast(null), 9000);
@@ -901,9 +1021,7 @@ export function AdminSocialStudioTab() {
 
   const handleDownloadTikTokSafeVideo = async () => {
     if (isRecordingVideo) return;
-    if (contentMode === 'match_signal') {
-      markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
-    }
+    markCurrentActiveModeAsPosted();
     setIsRecordingVideo(true);
     setRecordProgress(5);
 
@@ -938,6 +1056,8 @@ export function AdminSocialStudioTab() {
       const fileSlug =
         contentMode === 'daily_recap'
           ? `oddspira-24h-recap-reel-${rData.dateLabel}`
+          : contentMode === 'top3_daily'
+          ? `oddspira-top3-daily-reel-${todaySofiaDateKey}`
           : `oddspira-tiktok-safe-reel-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
       a.download = `${fileSlug}.${ext}`;
       a.click();
@@ -959,6 +1079,10 @@ export function AdminSocialStudioTab() {
 
       if (contentMode === 'daily_recap') {
         drawVerticalRecapFramePro(ctx, rData, t, theme);
+      } else if (contentMode === 'top3_daily') {
+        const focusMatch = top3ByEv[Math.min(2, Math.floor(t / 4))] || currentMatch;
+        const focusHits = focusMatch.last10Goals.filter((g) => g >= 3).length;
+        drawVerticalTikTokSafeFramePro(ctx, focusMatch, t % 4, focusHits, theme);
       } else {
         drawVerticalTikTokSafeFramePro(ctx, currentMatch, t, hitsCount, theme);
       }
@@ -968,20 +1092,44 @@ export function AdminSocialStudioTab() {
     rec.stop();
   };
 
+  const isTop3DailyPosted = isMatchPosted('__TOP3_DAILY__', todaySofiaDateKey);
+  const isDailyRecapPosted = isMatchPosted('__DAILY_RECAP__', todaySofiaDateKey);
+
+  const selectAndMarkTop3Daily = () => {
+    setContentMode('top3_daily');
+    markMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
+    navigator.clipboard?.writeText(top3CaptionEn).catch(() => {});
+    setCopyToast(
+      `✅ Зареден е ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY (${todaySofiaDateKey}), маркиран е като ВЕЧЕ ПУСНАТ и текстът му е копиран! Натисни бутона за X или Свали Картите!`
+    );
+    setTimeout(() => setCopyToast(null), 5500);
+  };
+
+  const selectAndMarkDailyRecap = () => {
+    loadRecapLedger();
+    setContentMode('daily_recap');
+    markMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
+    navigator.clipboard?.writeText(recapCaptionEn).catch(() => {});
+    setCopyToast(
+      `✅ Зареден е 24H DAILY RECAP (${rData.dateLabel}), маркиран е като ВЕЧЕ ПУСНАТ и текстът му е копиран! Натисни бутона за X или Свали Картите!`
+    );
+    setTimeout(() => setCopyToast(null), 5500);
+  };
+
   return (
     <div className="space-y-4 text-xs font-mono">
-      {/* Top Mode Switcher: Match +EV Signal Cards vs 24H Daily Recap Report Cards */}
+      {/* Top Mode Switcher: 1. Single Match +EV vs 2. TOP 3 +EV Signals of the Day vs 3. 24H Daily Recap */}
       <div className="p-3.5 rounded-xl bg-[#080f1d] border border-[#43f08a]/50 space-y-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-[11px] font-black text-[#43f08a] uppercase tracking-wider">
             🚀 ИЗБЕРИ КАКВО ДА ГЕНЕРИРА СТУДИОТО (СМЯНА С 1 КЛИК):
           </span>
           <span className="text-[10px] text-[#94a3b8]">
-            И двата режима генерират Карта 1 + Карта 2 + 9:16 TikTok Видео + Готов Текст
+            И трите режима генерират Карта 1 + Карта 2 + 9:16 TikTok Видео + Готов Текст за X / FB / Telegram
           </span>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <button
             type="button"
             onClick={() => setContentMode('match_signal')}
@@ -992,8 +1140,8 @@ export function AdminSocialStudioTab() {
             }`}
           >
             <div className="flex items-center justify-between">
-              <span className="text-sm font-black text-white">
-                ⚽ 1. +EV СИГНАЛ ЗА ПРЕДСТОЯЩ МАЧ
+              <span className="text-xs sm:text-sm font-black text-white">
+                ⚽ 1. +EV СИГНАЛ ЗА ЕДИНИЧЕН МАЧ
               </span>
               {contentMode === 'match_signal' && (
                 <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04130a] text-[10px] font-black">
@@ -1009,30 +1157,62 @@ export function AdminSocialStudioTab() {
 
           <button
             type="button"
-            onClick={() => {
-              loadRecapLedger();
-              setContentMode('daily_recap');
-            }}
+            onClick={selectAndMarkTop3Daily}
+            className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
+              contentMode === 'top3_daily'
+                ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_25px_rgba(67,240,138,0.25)]'
+                : 'bg-[#0b1322] border-[#1f2e47] hover:border-[#43f08a]/50'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs sm:text-sm font-black text-white">
+                🔥 2. TOP 3 +EV SIGNALS OF THE DAY
+              </span>
+              <div className="flex items-center gap-1">
+                <span
+                  className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                    isTop3DailyPosted
+                      ? 'bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50'
+                      : 'bg-rose-500/25 text-rose-300 border border-rose-500/50'
+                  }`}
+                >
+                  {isTop3DailyPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ'}
+                </span>
+              </div>
+            </div>
+            <p className="text-[11px] text-[#94a3b8] mt-1">
+              Сутрешният бюлетин от 09:00 ч. с 3-те най-силни +EV мача за деня (Карта 1: Топ 3 Мача
+              Радар + Карта 2: Портфолио xG &amp; Kelly Матрица).
+            </p>
+          </button>
+
+          <button
+            type="button"
+            onClick={selectAndMarkDailyRecap}
             className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer ${
               contentMode === 'daily_recap'
                 ? 'bg-[#092618] border-[#43f08a] shadow-[0_0_25px_rgba(67,240,138,0.25)]'
                 : 'bg-[#0b1322] border-[#1f2e47] hover:border-[#43f08a]/50'
             }`}
           >
-            <div className="flex items-center justify-between">
-              <span className="text-sm font-black text-white">
-                📊 2. 24H DAILY RECAP (ОТЧЕТ 09:00 – 09:00 EET)
+            <div className="flex items-center justify-between gap-1">
+              <span className="text-xs sm:text-sm font-black text-white">
+                📊 3. 24H DAILY RECAP (09:00 – 09:00)
               </span>
-              {contentMode === 'daily_recap' && (
-                <span className="px-2 py-0.5 rounded bg-[#43f08a] text-[#04130a] text-[10px] font-black">
-                  АКТИВЕН
-                </span>
-              )}
+              <span
+                className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${
+                  isDailyRecapPosted
+                    ? 'bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50'
+                    : 'bg-rose-500/25 text-rose-300 border border-rose-500/50'
+                }`}
+              >
+                {isDailyRecapPosted ? '✅ ВЕЧЕ ПУСНАТ' : '🔴 ЗА ПУСКАНЕ'}
+              </span>
             </div>
             <p className="text-[11px] text-[#94a3b8] mt-1">
               Генерира Карта 1 (24H Отчет: {rData.won24h}W-{rData.lost24h}L • Общо{' '}
               {rData.wonAllTime}W-{rData.lostAllTime}L • +{rData.netUnitsAllTime}u • +
-              {rData.roiAllTime}% ROI) + Карта 2 (Крива на Печалбата &amp; Отчетени Мачове).
+              {rData.roiAllTime}% ROI) + Карта 2 (Крива на Печалбата).
             </p>
           </button>
         </div>
@@ -1119,169 +1299,267 @@ export function AdminSocialStudioTab() {
         </div>
       )}
 
-      {/* Match Selector Controls (Only shown when in Match Signal mode) */}
+      {/* Always-visible Telegram Bot Queue Bar (TOP 3 OF THE DAY + 24H RECAP + ACTIVE PENDING SIGNALS ONLY) */}
+      <div className="p-3.5 rounded-xl bg-[#071824] border border-cyan-500/40 space-y-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-black text-cyan-300 uppercase">
+              ✈️ ПУСНАТИ ОТ TELEGRAM БОТА (@oddspira) — КЛИКНИ ЗА ЗАРЕЖДАНЕ, КОПИРАНЕ &amp; ОТБЕЛЯЗВАНЕ КАТО ПУСНАТ:
+            </span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] text-[#94a3b8]">
+              Само днешните активни сигнали (миналите от вчера са скрити) • Клик = <strong className="text-[#43f08a]">✅ ВЕЧЕ ПУСНАТ</strong>
+            </span>
+            {postedMatchKeys.length > 0 && (
+              <button
+                type="button"
+                onClick={clearAllPostedMatches}
+                className="px-2 py-0.5 rounded bg-[#132236] hover:bg-[#1c324f] text-[10px] font-bold text-cyan-300 border border-cyan-500/30 cursor-pointer"
+              >
+                ↺ Нулирай всички пуснати ({postedMatchKeys.length})
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* 1. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY */}
+          <div
+            className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
+              contentMode === 'top3_daily'
+                ? 'bg-amber-500/20 border-amber-400 text-white shadow-md'
+                : isTop3DailyPosted
+                ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
+                : 'bg-[#12160c] border-amber-400/60 text-white hover:border-amber-300'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={selectAndMarkTop3Daily}
+              className="text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-1.5 mb-0.5">
+                {isTop3DailyPosted ? (
+                  <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
+                    ✅ ВЕЧЕ ПУСНАТ
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
+                    🔴 ОЩЕ НЕ Е ПУСНАТ
+                  </span>
+                )}
+                <span className="text-[11px] font-black text-amber-300">
+                  🔥 ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY
+                </span>
+              </div>
+              <div className="text-[10px] text-cyan-200 font-bold">
+                Сутрешен Топ 3 Бюлетин (09:00 EET):{' '}
+                {top3ByEv.map((m) => `${m.homeTeam} vs ${m.awayTeam}`).join(' • ')}
+              </div>
+            </button>
+            {isTop3DailyPosted && (
+              <button
+                type="button"
+                title="Върни обратно като НЕПУСНАТ"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  unmarkMatchAsPosted('__TOP3_DAILY__', todaySofiaDateKey);
+                }}
+                className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+              >
+                ↺
+              </button>
+            )}
+          </div>
+
+          {/* 2. ODDSPIRA QUANT // 24H DAILY RECAP */}
+          <div
+            className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
+              contentMode === 'daily_recap'
+                ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
+                : isDailyRecapPosted
+                ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
+                : 'bg-[#08101c] border-cyan-400/50 text-white hover:border-cyan-300'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={selectAndMarkDailyRecap}
+              className="text-left cursor-pointer"
+            >
+              <div className="flex items-center gap-1.5 mb-0.5">
+                {isDailyRecapPosted ? (
+                  <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
+                    ✅ ВЕЧЕ ПУСНАТ
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
+                    🔴 ОЩЕ НЕ Е ПУСНАТ
+                  </span>
+                )}
+                <span className="text-[11px] font-black text-cyan-300">
+                  📊 ODDSPIRA QUANT // 24H DAILY RECAP (09:00 – 09:00)
+                </span>
+              </div>
+              <div className="text-[10px] text-[#43f08a] font-bold">
+                24H: {rData.won24h}W-{rData.lost24h}L • Общо: {rData.wonAllTime}W-{rData.lostAllTime}L ({rData.winRateAllTime}%) • +{rData.netUnitsAllTime}u
+              </div>
+            </button>
+            {isDailyRecapPosted && (
+              <button
+                type="button"
+                title="Върни обратно като НЕПУСНАТ"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  unmarkMatchAsPosted('__DAILY_RECAP__', todaySofiaDateKey);
+                }}
+                className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+              >
+                ↺
+              </button>
+            )}
+          </div>
+
+          {/* 3. Active Unstarted Individual Telegram Match Signals from Today ONLY */}
+          {recentTelegramSignals.slice(0, 8).map((sig) => {
+            const parts = sig.fixture.split(' vs ');
+            const hTeam = (parts[0] || sig.fixture).trim();
+            const aTeam = (parts[1] || 'Opponent').trim();
+            const isSelected =
+              contentMode === 'match_signal' &&
+              currentMatch.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
+              currentMatch.awayTeam.toLowerCase() === aTeam.toLowerCase();
+            const alreadyPosted = isMatchPosted(hTeam, aTeam);
+
+            return (
+              <div
+                key={sig.id}
+                className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
+                  isSelected
+                    ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
+                    : alreadyPosted
+                    ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
+                    : 'bg-[#08101c] border-[#1c2f4a] text-neutral-200 hover:border-cyan-400/60'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => {
+                    setContentMode('match_signal');
+                    const existing = matches.find(
+                      (m) =>
+                        m.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
+                        m.awayTeam.toLowerCase() === aTeam.toLowerCase()
+                    );
+                    let targetOpt: SocialMatchOption;
+                    if (existing) {
+                      targetOpt = existing;
+                      setSelectedId(existing.id);
+                    } else {
+                      const synthId = `tg-sig-${sig.id}`;
+                      const fairLine = Number(
+                        (sig.bookmakerOdds / (1 + sig.evPercent / 100)).toFixed(2)
+                      );
+                      const modelProb = Math.min(
+                        82,
+                        Math.max(25, Math.round(100 / Math.max(1.15, fairLine)))
+                      );
+                      targetOpt = {
+                        id: synthId,
+                        homeTeam: hTeam,
+                        awayTeam: aTeam,
+                        league: sig.competition || 'Football League',
+                        startTime: '19:00',
+                        xgHome: 1.58,
+                        xgAway: 1.18,
+                        homeProbPercent: 46,
+                        drawProbPercent: 27,
+                        awayProbPercent: 27,
+                        marketKey: 'over25',
+                        marketLabelBg:
+                          sig.selectionLabel === 'Over 2.5 Goals'
+                            ? 'Над 2.5 Гола'
+                            : sig.selectionLabel,
+                        marketLabelEn: sig.selectionLabel || 'Over 2.5 Goals',
+                        marketLabelSafe: `${sig.selectionLabel} (xG Проекция)`,
+                        marketLine: sig.bookmakerOdds,
+                        fairLine,
+                        modelProbPercent: modelProb,
+                        edgePercent: sig.evPercent,
+                        kellyPercent: Number(
+                          Math.min(3.5, Math.max(0.6, sig.evPercent * 0.22)).toFixed(1)
+                        ),
+                        last10Goals: [3, 2, 4, 3, 3, 1, 3, 4, 2, 3],
+                        topScores: buildPoissonMatrix4x4(1.58, 1.18),
+                      };
+                      setMatches((prev) => [
+                        targetOpt,
+                        ...prev.filter((x) => x.id !== synthId),
+                      ]);
+                      setSelectedId(synthId);
+                    }
+
+                    markMatchAsPosted(hTeam, aTeam);
+                    const quickTweet = [
+                      `🎯 ODDSPIRA QUANT SIGNAL (+${targetOpt.edgePercent.toFixed(1)}% EV)`,
+                      `⚽ ${targetOpt.homeTeam} vs ${targetOpt.awayTeam}`,
+                      `🏆 ${targetOpt.league}`,
+                      `📈 Pick: ${targetOpt.marketLabelEn} @ ${targetOpt.marketLine.toFixed(2)} (Fair ${targetOpt.fairLine.toFixed(2)} | ${targetOpt.modelProbPercent}% Prob)`,
+                      `📊 xG: ${targetOpt.xgHome.toFixed(2)} - ${targetOpt.xgAway.toFixed(2)}`,
+                      `🌐 https://oddspira.com | ✈️ t.me/oddspira`,
+                    ].join('\n');
+                    navigator.clipboard?.writeText(quickTweet).catch(() => {});
+
+                    setCopyToast(
+                      `✅ ${sig.fixture} вече е маркиран като ПУСНАТ и текстът му е копиран! Сега можеш с 1 клик да натиснеш бутона за X или Свали Картите!`
+                    );
+                    setTimeout(() => setCopyToast(null), 5500);
+                  }}
+                  className="text-left cursor-pointer"
+                >
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    {alreadyPosted ? (
+                      <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
+                        ✅ ВЕЧЕ ПУСНАТ
+                      </span>
+                    ) : (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
+                        🔴 ОЩЕ НЕ Е ПУСНАТ
+                      </span>
+                    )}
+                    <span className="text-[11px] font-black text-white">
+                      ⚽ {sig.fixture}
+                    </span>
+                  </div>
+                  <div className="text-[10px] text-cyan-300 font-bold">
+                    {sig.selectionLabel} @{sig.bookmakerOdds.toFixed(2)} • 🔥 +
+                    {sig.evPercent.toFixed(1)}% EV [ACTIVE]
+                  </div>
+                </button>
+
+                {alreadyPosted && (
+                  <button
+                    type="button"
+                    title="Върни обратно като НЕПУСНАТ"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      unmarkMatchAsPosted(hTeam, aTeam);
+                    }}
+                    className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
+                  >
+                    ↺
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Match Selector Controls (Only shown when in Single Match Signal mode) */}
       {contentMode === 'match_signal' && (
         <>
-          {recentTelegramSignals.length > 0 && (
-            <div className="p-3.5 rounded-xl bg-[#071824] border border-cyan-500/40 space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="text-[11px] font-black text-cyan-300 uppercase">
-                    ✈️ ПУСНАТИ ОТ TELEGRAM БОТА (@oddspira) — КЛИКНИ ЗА ЗАРЕЖДАНЕ, КОПИРАНЕ &amp; ОТБЕЛЯЗВАНЕ КАТО ПУСНАТ:
-                  </span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] text-[#94a3b8]">
-                    Когато натиснеш мач, той веднага става <strong className="text-[#43f08a]">✅ ВЕЧЕ ПУСНАТ</strong>
-                  </span>
-                  {postedMatchKeys.length > 0 && (
-                    <button
-                      type="button"
-                      onClick={clearAllPostedMatches}
-                      className="px-2 py-0.5 rounded bg-[#132236] hover:bg-[#1c324f] text-[10px] font-bold text-cyan-300 border border-cyan-500/30 cursor-pointer"
-                    >
-                      ↺ Нулирай всички пуснати ({postedMatchKeys.length})
-                    </button>
-                  )}
-                </div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {recentTelegramSignals.slice(0, 8).map((sig) => {
-                  const parts = sig.fixture.split(' vs ');
-                  const hTeam = (parts[0] || sig.fixture).trim();
-                  const aTeam = (parts[1] || 'Opponent').trim();
-                  const isSelected =
-                    currentMatch.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
-                    currentMatch.awayTeam.toLowerCase() === aTeam.toLowerCase();
-                  const alreadyPosted = isMatchPosted(hTeam, aTeam);
-
-                  return (
-                    <div
-                      key={sig.id}
-                      className={`relative flex items-start gap-1.5 px-3 py-2 rounded-lg border text-left transition-all ${
-                        isSelected
-                          ? 'bg-cyan-500/20 border-cyan-400 text-white shadow-md'
-                          : alreadyPosted
-                          ? 'bg-[#061812] border-[#43f08a]/50 text-neutral-300 opacity-75'
-                          : 'bg-[#08101c] border-[#1c2f4a] text-neutral-200 hover:border-cyan-400/60'
-                      }`}
-                    >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setContentMode('match_signal');
-                          const existing = matches.find(
-                            (m) =>
-                              m.homeTeam.toLowerCase() === hTeam.toLowerCase() &&
-                              m.awayTeam.toLowerCase() === aTeam.toLowerCase()
-                          );
-                          let targetOpt: SocialMatchOption;
-                          if (existing) {
-                            targetOpt = existing;
-                            setSelectedId(existing.id);
-                          } else {
-                            const synthId = `tg-sig-${sig.id}`;
-                            const fairLine = Number(
-                              (sig.bookmakerOdds / (1 + sig.evPercent / 100)).toFixed(2)
-                            );
-                            const modelProb = Math.min(
-                              82,
-                              Math.max(25, Math.round(100 / Math.max(1.15, fairLine)))
-                            );
-                            targetOpt = {
-                              id: synthId,
-                              homeTeam: hTeam,
-                              awayTeam: aTeam,
-                              league: sig.competition || 'Football League',
-                              startTime: '19:00',
-                              xgHome: 1.58,
-                              xgAway: 1.18,
-                              homeProbPercent: 46,
-                              drawProbPercent: 27,
-                              awayProbPercent: 27,
-                              marketKey: 'over25',
-                              marketLabelBg:
-                                sig.selectionLabel === 'Over 2.5 Goals'
-                                  ? 'Над 2.5 Гола'
-                                  : sig.selectionLabel,
-                              marketLabelEn: sig.selectionLabel || 'Over 2.5 Goals',
-                              marketLabelSafe: `${sig.selectionLabel} (xG Проекция)`,
-                              marketLine: sig.bookmakerOdds,
-                              fairLine,
-                              modelProbPercent: modelProb,
-                              edgePercent: sig.evPercent,
-                              kellyPercent: Number(
-                                Math.min(3.5, Math.max(0.6, sig.evPercent * 0.22)).toFixed(1)
-                              ),
-                              last10Goals: [3, 2, 4, 3, 3, 1, 3, 4, 2, 3],
-                              topScores: buildPoissonMatrix4x4(1.58, 1.18),
-                            };
-                            setMatches((prev) => [
-                              targetOpt,
-                              ...prev.filter((x) => x.id !== synthId),
-                            ]);
-                            setSelectedId(synthId);
-                          }
-
-                          // Маркираме веднага мача като ВЕЧЕ ПУСНАТ и копираме текста му в клипборда!
-                          markMatchAsPosted(hTeam, aTeam);
-                          const quickTweet = [
-                            `🎯 ODDSPIRA QUANT SIGNAL (+${targetOpt.edgePercent.toFixed(1)}% EV)`,
-                            `⚽ ${targetOpt.homeTeam} vs ${targetOpt.awayTeam}`,
-                            `🏆 ${targetOpt.league}`,
-                            `📈 Pick: ${targetOpt.marketLabelEn} @ ${targetOpt.marketLine.toFixed(2)} (Fair ${targetOpt.fairLine.toFixed(2)} | ${targetOpt.modelProbPercent}% Prob)`,
-                            `📊 xG: ${targetOpt.xgHome.toFixed(2)} - ${targetOpt.xgAway.toFixed(2)}`,
-                            `🌐 https://oddspira.com | ✈️ t.me/oddspira`,
-                          ].join('\n');
-                          navigator.clipboard?.writeText(quickTweet).catch(() => {});
-
-                          setCopyToast(
-                            `✅ ${sig.fixture} вече е маркиран като ПУСНАТ и текстът му е копиран! Сега можеш с 1 клик да натиснеш бутона за X или Свали Картите!`
-                          );
-                          setTimeout(() => setCopyToast(null), 5500);
-                        }}
-                        className="text-left cursor-pointer"
-                      >
-                        <div className="flex items-center gap-1.5 mb-0.5">
-                          {alreadyPosted ? (
-                            <span className="px-1.5 py-0.5 rounded bg-[#43f08a]/25 text-[#43f08a] border border-[#43f08a]/50 text-[9px] font-black uppercase">
-                              ✅ ВЕЧЕ ПУСНАТ
-                            </span>
-                          ) : (
-                            <span className="px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-300 border border-rose-500/50 text-[9px] font-black uppercase">
-                              🔴 ОЩЕ НЕ Е ПУСНАТ
-                            </span>
-                          )}
-                          <span className="text-[11px] font-black text-white">
-                            ⚽ {sig.fixture}
-                          </span>
-                        </div>
-                        <div className="text-[10px] text-cyan-300 font-bold">
-                          {sig.selectionLabel} @{sig.bookmakerOdds.toFixed(2)} • 🔥 +
-                          {sig.evPercent.toFixed(1)}% EV{' '}
-                          {sig.status !== 'PENDING' ? `[${sig.status}]` : '[ACTIVE]'}
-                        </div>
-                      </button>
-
-                      {alreadyPosted && (
-                        <button
-                          type="button"
-                          title="Върни обратно като НЕПУСНАТ"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            unmarkMatchAsPosted(hTeam, aTeam);
-                          }}
-                          className="ml-1 px-1.5 py-0.5 rounded bg-[#142538] hover:bg-rose-500/30 text-[10px] text-neutral-300 hover:text-white cursor-pointer"
-                        >
-                          ↺
-                        </button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
 
           <div className="p-3.5 rounded-xl bg-[#0b1322] border border-[#1e2e4a] space-y-2">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1455,11 +1733,15 @@ export function AdminSocialStudioTab() {
             <span className="text-[11px] font-bold text-[#43f08a]">
               {contentMode === 'daily_recap'
                 ? 'КАРТА 1: ODDSPIRA 24H DAILY RECAP & VERIFIED LEDGER (1200×900 HD)'
+                : contentMode === 'top3_daily'
+                ? 'КАРТА 1: ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY (1200×900 HD)'
                 : 'КАРТА 1: ODDSPIRA PRO ARENA RADAR (1200×900 HD)'}
             </span>
             <span className="text-[10px] text-[#94a3b8]">
               {contentMode === 'daily_recap'
                 ? '24H Баланс • 4 KPI Карти • Топ Отчетени Мачове'
+                : contentMode === 'top3_daily'
+                ? 'Топ 3 +EV Мача за Деня • Коефициенти • Fair Odds • xG & Kelly %'
                 : '3D Прожектори • H2H xG Бар • 4 Glass KPI • 10-Мача Тренд'}
             </span>
           </div>
@@ -1476,11 +1758,15 @@ export function AdminSocialStudioTab() {
             <span className="text-[11px] font-bold text-[#43f08a]">
               {contentMode === 'daily_recap'
                 ? 'КАРТА 2: КРИВА НА ПЕЧАЛБАТА & ОТЧЕТЕНИ МАЧОВЕ (900×900 HD)'
+                : contentMode === 'top3_daily'
+                ? 'КАРТА 2: TOP 3 PORTFOLIO MATRIX & POISSON xG RADAR (900×900 HD)'
                 : 'КАРТА 2: ГОЛОВА ВЪЛНА & ПОАСОН HEATMAP (900×900 HD)'}
             </span>
             <span className="text-[10px] text-[#94a3b8]">
               {contentMode === 'daily_recap'
                 ? 'Equity Growth Curve • Пълен Списък с Резултати'
+                : contentMode === 'top3_daily'
+                ? 'Общ +EV Edge • Сравнителен xG График • Най-Вероятен Точен Резултат'
                 : '3D Стълбове + Сплайн • 1X2 Баланс • Точен Резултат'}
             </span>
           </div>
@@ -1545,11 +1831,9 @@ export function AdminSocialStudioTab() {
           <button
             type="button"
             onClick={() => {
-              if (contentMode === 'match_signal') {
-                markMatchAsPosted(currentMatch.homeTeam, currentMatch.awayTeam);
-              }
+              markCurrentActiveModeAsPosted();
               navigator.clipboard.writeText(activeCaption);
-              setCopyToast('✓ Мачът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и текстът за публикацията е копиран в клипборда!');
+              setCopyToast('✓ Сигналът е отбелязан като ✅ ВЕЧЕ ПУСНАТ и текстът за публикацията е копиран в клипборда!');
               setTimeout(() => setCopyToast(null), 4000);
             }}
             className="px-4 py-3 rounded-xl bg-[#182235] hover:bg-[#22304a] text-white border border-[#2c3e5e] font-bold text-xs cursor-pointer"
@@ -1564,7 +1848,12 @@ export function AdminSocialStudioTab() {
         <div className="flex items-center justify-between">
           <span className="text-[11px] font-bold text-[#43f08a] uppercase">
             Готов Текст за Поста (
-            {contentMode === 'daily_recap' ? '📊 24H Daily Recap' : '⚽ Мач Сигнал'} •{' '}
+            {contentMode === 'daily_recap'
+              ? '📊 24H Daily Recap'
+              : contentMode === 'top3_daily'
+              ? '🔥 TOP 3 +EV Signals of the Day'
+              : '⚽ Мач Сигнал'}{' '}
+            •{' '}
             {captionMode === 'tiktok_safe'
               ? '🛡️ 100% TikTok-Безопасен'
               : captionMode === 'bg'
@@ -3274,3 +3563,473 @@ function drawVerticalTikTokSafeFramePro(
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText('Напишете вашия точен резултат в коментарите! 👇 • @oddspira', 540, 1792);
 }
+
+// ============================================================================
+// TOP 3 +EV SIGNALS OF THE DAY — CARD 1 (1200x900 HD) & CARD 2 (900x900 HD)
+// ============================================================================
+function drawStadiumAtmospherePro(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  theme: ThemePalette
+) {
+  const bg = ctx.createLinearGradient(0, 0, w, h);
+  bg.addColorStop(0, theme.bgStart);
+  bg.addColorStop(0.5, theme.bgMid);
+  bg.addColorStop(1, theme.bgEnd);
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  const leftSpot = ctx.createRadialGradient(220, 180, 10, 220, 180, 500);
+  leftSpot.addColorStop(0, `${theme.primary}26`);
+  leftSpot.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = leftSpot;
+  ctx.fillRect(0, 0, w, h);
+
+  const rightSpot = ctx.createRadialGradient(w - 220, 220, 10, w - 220, 220, 500);
+  rightSpot.addColorStop(0, `${theme.secondary}22`);
+  rightSpot.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = rightSpot;
+  ctx.fillRect(0, 0, w, h);
+
+  ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+  ctx.lineWidth = 1;
+  for (let x = 40; x < w; x += 60) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, h);
+    ctx.stroke();
+  }
+  for (let y = 40; y < h; y += 60) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(w, y);
+    ctx.stroke();
+  }
+
+  ctx.strokeStyle = theme.cardBorder;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(18, 18, w - 36, h - 36, 28);
+  ctx.stroke();
+}
+
+function drawTop3Card1Pro(
+  canvas: HTMLCanvasElement,
+  top3: SocialMatchOption[],
+  isSafeMode: boolean,
+  isEnglishMode: boolean,
+  theme: ThemePalette
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = 1200;
+  const h = 900;
+
+  drawStadiumAtmospherePro(ctx, w, h, theme);
+  const dateLabel = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
+
+  // Top Header Bar
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 17, 29, 0.92)';
+  ctx.strokeStyle = theme.cardBorder;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(40, 26, 1120, 88, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  drawOddspiraRadarEmblem(ctx, 84, 70, 24, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 34px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODD', 118, 82);
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('SPIRA', 194, 82);
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 24px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    isEnglishMode
+      ? '🔥 ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY'
+      : isSafeMode
+      ? '🔥 ТОП 3 МАЧА С НАЙ-ВИСОК POISSON xG ИНДЕКС ЗА ДЕНЯ'
+      : '🔥 ODDSPIRA QUANT // ТОП 3 +EV СИГНАЛА НА ДЕНЯ',
+    635,
+    64
+  );
+
+  ctx.font = `700 13px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText(
+    isEnglishMode
+      ? `DAILY QUANT SLATE (${dateLabel}) • 09:00 EET TODAY → 07:00 EET TOMORROW`
+      : `ДНЕВЕН МАТЕМАТИЧЕСКИ БЮЛЕТИН (${dateLabel}) • 09:00 Ч. ДНЕС → 07:00 Ч. УТРЕ`,
+    635,
+    92
+  );
+
+  ctx.textAlign = 'right';
+  ctx.font = `900 16px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('ODDSPIRA.COM', 1132, 66);
+  ctx.font = `700 13px ${MODERN_FONT}`;
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillText('t.me/oddspira', 1132, 88);
+  ctx.restore();
+
+  const ranks = isEnglishMode
+    ? ['🥇 #1 PRIMARY +EV SIGNAL', '🥈 #2 HIGH-VALUE +EV SIGNAL', '🥉 #3 QUANT +EV SIGNAL']
+    : ['🥇 #1 ГЛАВЕН +EV СИГНАЛ', '🥈 #2 ТОП СТОЙНОСТ +EV', '🥉 #3 QUANT +EV СИГНАЛ'];
+
+  const list = top3.slice(0, 3);
+  list.forEach((m, idx) => {
+    const cy = 136 + idx * 224;
+    const ch = 204;
+
+    ctx.save();
+    ctx.fillStyle = idx === 0 ? 'rgba(9, 28, 24, 0.94)' : 'rgba(9, 19, 34, 0.92)';
+    ctx.strokeStyle = idx === 0 ? theme.primary : theme.cardBorder;
+    ctx.lineWidth = idx === 0 ? 3 : 2;
+    ctx.beginPath();
+    ctx.roundRect(40, cy, 1120, ch, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rank Pill + League & Start Time
+    ctx.fillStyle = idx === 0 ? `${theme.primary}28` : 'rgba(250, 204, 21, 0.16)';
+    ctx.strokeStyle = idx === 0 ? theme.primary : theme.accentGold;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(66, cy + 20, 255, 34, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 14px ${MODERN_FONT}`;
+    ctx.fillStyle = idx === 0 ? theme.primary : theme.accentGold;
+    ctx.fillText(ranks[idx] || `#${idx + 1} SIGNAL`, 193, cy + 42);
+
+    ctx.textAlign = 'left';
+    ctx.font = `800 15px ${MODERN_FONT}`;
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText(`🏆 ${m.league.toUpperCase()}   •   ⏰ ${m.startTime} EET`, 340, cy + 42);
+
+    // Match Teams Title
+    ctx.font = `900 32px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`${m.homeTeam}  vs  ${m.awayTeam}`, 66, cy + 94);
+
+    // Pick & xG Row
+    const pickLabel = isEnglishMode
+      ? m.marketLabelEn
+      : isSafeMode
+      ? m.marketLabelSafe
+      : m.marketLabelBg;
+    ctx.font = `900 20px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(
+      isSafeMode
+        ? `🎯 Моделна проекция: ${pickLabel}`
+        : isEnglishMode
+        ? `🎯 Model Pick: ${pickLabel}  @${m.marketLine.toFixed(2)}  (Fair Odds: @${m.fairLine.toFixed(2)})`
+        : `🎯 Прогноза: ${pickLabel}  @${m.marketLine.toFixed(2)}  (Реален Fair Коеф.: @${m.fairLine.toFixed(2)})`,
+      66,
+      cy + 136
+    );
+
+    ctx.font = `700 16px ${MODERN_FONT}`;
+    ctx.fillStyle = '#CBD5E1';
+    const totalXg = (m.xgHome + m.xgAway).toFixed(2);
+    ctx.fillText(
+      isEnglishMode
+        ? `📈 Projected xG: ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} (Total ${totalXg} xG)   •   ✅ Model Prob: ${m.modelProbPercent}%   •   ⚖️ 0.25x Kelly: ${m.kellyPercent}%`
+        : `📈 Очаквани голове (xG): ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} (Общо ${totalXg} xG)   •   ✅ Вероятност: ${m.modelProbPercent}%`,
+      66,
+      cy + 174
+    );
+
+    // Right Big +EV Badge Box
+    ctx.fillStyle = 'rgba(0, 255, 135, 0.14)';
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(920, cy + 28, 212, 148, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `800 13px ${MODERN_FONT}`;
+    ctx.fillStyle = '#A7F3D0';
+    ctx.fillText(
+      isEnglishMode ? 'MATHEMATICAL EDGE' : isSafeMode ? 'СТАТ. ОТКЛОНЕНИЕ' : 'МАТЕМАТИЧЕСКИ +EV',
+      1026,
+      cy + 62
+    );
+
+    ctx.font = `900 40px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(`+${m.edgePercent.toFixed(1)}%`, 1026, cy + 112);
+
+    ctx.font = `800 15px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(
+      isSafeMode ? `Индекс ${m.marketLine.toFixed(2)}` : `ODD @${m.marketLine.toFixed(2)} • EV`,
+      1026,
+      cy + 148
+    );
+    ctx.restore();
+  });
+
+  // Footer
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 18, 28, 0.94)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(40, 814, 1120, 60, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 17px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    isEnglishMode
+      ? '🌐 LIVE POISSON MATRIX & xG SIMULATOR: ODDSPIRA.COM   •   ✈️ FREE SIGNALS: T.ME/ODDSPIRA'
+      : '🌐 ПЪЛЕН МАТЕМАТИЧЕСКИ POISSON & xG АНАЛИЗ: ODDSPIRA.COM   •   ✈️ ТЕЛЕГРАМ: T.ME/ODDSPIRA',
+    600,
+    850
+  );
+  ctx.restore();
+}
+
+function drawTop3Card2Pro(
+  canvas: HTMLCanvasElement,
+  top3: SocialMatchOption[],
+  isSafeMode: boolean,
+  isEnglishMode: boolean,
+  theme: ThemePalette
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = 900;
+  const h = 900;
+
+  drawStadiumAtmospherePro(ctx, w, h, theme);
+  const list = top3.slice(0, 3);
+  const avgEdge =
+    list.length > 0
+      ? (list.reduce((acc, m) => acc + m.edgePercent, 0) / list.length).toFixed(1)
+      : '4.5';
+  const avgProb =
+    list.length > 0
+      ? Math.round(list.reduce((acc, m) => acc + m.modelProbPercent, 0) / list.length)
+      : 60;
+  const totalXg =
+    list.length > 0
+      ? list.reduce((acc, m) => acc + m.xgHome + m.xgAway, 0).toFixed(2)
+      : '8.85';
+  const totalKelly =
+    list.length > 0
+      ? list.reduce((acc, m) => acc + m.kellyPercent, 0).toFixed(1)
+      : '3.6';
+
+  // Header
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 17, 29, 0.92)';
+  ctx.strokeStyle = theme.cardBorder;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(36, 26, 828, 86, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  drawOddspiraRadarEmblem(ctx, 76, 69, 22, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 26px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODDSPIRA', 108, 78);
+
+  ctx.textAlign = 'right';
+  ctx.font = `900 20px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    isEnglishMode
+      ? 'TOP 3 SLATE // POISSON xG & KELLY MATRIX'
+      : 'ТОП 3 БЮЛЕТИН // POISSON xG & KELLY МАТРИЦА',
+    840,
+    64
+  );
+  ctx.font = `700 13px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText(
+    isEnglishMode
+      ? 'COMBINED QUANT PORTFOLIO ANALYTICS & EXACT SCORE PROJECTIONS'
+      : 'ОБОБЩЕНА МАТЕМАТИЧЕСКА СТАТИСТИКА И НАЙ-ВЕРОЯТНИ ТОЧНИ РЕЗУЛТАТИ',
+    840,
+    88
+  );
+  ctx.restore();
+
+  // 4 Portfolio KPIs
+  const kpis = [
+    {
+      label: isEnglishMode ? 'AVG +EV EDGE' : 'СРЕДЕН +EV EDGE',
+      val: `+${avgEdge}%`,
+      sub: isEnglishMode ? 'Positive Expected Value' : 'Математическо Предимство',
+      color: theme.primary,
+    },
+    {
+      label: isEnglishMode ? 'AVG MODEL PROB' : 'СРЕДНА ВЕРОЯТНОСТ',
+      val: `${avgProb}%`,
+      sub: isEnglishMode ? 'Monte Carlo 10,000 Runs' : '10,000 Симулации',
+      color: '#38BDF8',
+    },
+    {
+      label: isEnglishMode ? 'COMBINED xG' : 'ОБЩО ОЧАКВАНИ ГОЛОВЕ',
+      val: `${totalXg}`,
+      sub: isEnglishMode ? 'Total Projected Goals' : 'Сумарен xG за 3-те Мача',
+      color: theme.accentGold,
+    },
+    {
+      label: isEnglishMode ? '0.25x KELLY ALLOC' : 'ОБЩ KELLY ДЯЛ',
+      val: isSafeMode ? 'HIGH' : `${totalKelly}%`,
+      sub: isEnglishMode ? 'Fractional Risk Allocation' : 'Разпределение на Риска',
+      color: '#A855F7',
+    },
+  ];
+
+  kpis.forEach((k, i) => {
+    const kx = 36 + i * 211;
+    const ky = 130;
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 20, 35, 0.92)';
+    ctx.strokeStyle = k.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(kx, ky, 195, 128, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `800 12px ${MODERN_FONT}`;
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText(k.label, kx + 97, ky + 30);
+
+    ctx.font = `900 36px ${MODERN_FONT}`;
+    ctx.fillStyle = k.color;
+    ctx.fillText(k.val, kx + 97, ky + 78);
+
+    ctx.font = `700 11px ${MODERN_FONT}`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText(k.sub, kx + 97, ky + 106);
+    ctx.restore();
+  });
+
+  // Detailed xG & Poisson Breakdown per match
+  list.forEach((m, idx) => {
+    const by = 280 + idx * 174;
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 20, 34, 0.92)';
+    ctx.strokeStyle = theme.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(36, by, 828, 156, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 20px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`#${idx + 1}  ${m.homeTeam} vs ${m.awayTeam}`, 60, by + 36);
+
+    ctx.textAlign = 'right';
+    ctx.font = `900 18px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(`+${m.edgePercent.toFixed(1)}% EV  •  @${m.marketLine.toFixed(2)}`, 840, by + 36);
+
+    // 1X2 Probability Split Bar
+    const barX = 60;
+    const barY = by + 54;
+    const barW = 460;
+    const barH = 24;
+    const wHome = Math.round((m.homeProbPercent / 100) * barW);
+    const wDraw = Math.round((m.drawProbPercent / 100) * barW);
+    const wAway = Math.max(20, barW - wHome - wDraw);
+
+    ctx.fillStyle = theme.primary;
+    ctx.fillRect(barX, barY, wHome, barH);
+    ctx.fillStyle = '#64748B';
+    ctx.fillRect(barX + wHome, barY, wDraw, barH);
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillRect(barX + wHome + wDraw, barY, wAway, barH);
+
+    ctx.textAlign = 'left';
+    ctx.font = `800 13px ${MODERN_FONT}`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText(
+      `1X2 Sim:  1 (${m.homeProbPercent}%)   •   X (${m.drawProbPercent}%)   •   2 (${m.awayProbPercent}%)`,
+      60,
+      by + 104
+    );
+
+    ctx.fillStyle = theme.accentGold;
+    ctx.fillText(
+      `xG Duel:  ${m.homeTeam} (${m.xgHome.toFixed(2)} xG)  vs  ${m.awayTeam} (${m.xgAway.toFixed(2)} xG)`,
+      60,
+      by + 132
+    );
+
+    // Top 3 Exact Scores from Poisson Matrix on the right
+    const hotScores = [...m.topScores].sort((a, b) => b.probNum - a.probNum).slice(0, 3);
+    hotScores.forEach((sc, sIdx) => {
+      const sx = 555 + sIdx * 96;
+      const sy = by + 56;
+      ctx.fillStyle = sIdx === 0 ? `${theme.primary}28` : 'rgba(15, 30, 48, 0.95)';
+      ctx.strokeStyle = sIdx === 0 ? theme.primary : 'rgba(255,255,255,0.18)';
+      ctx.lineWidth = sIdx === 0 ? 2 : 1;
+      ctx.beginPath();
+      ctx.roundRect(sx, sy, 86, 78, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.font = `800 11px ${MODERN_FONT}`;
+      ctx.fillStyle = '#94A3B8';
+      ctx.fillText('POISSON', sx + 43, sy + 22);
+
+      ctx.font = `900 20px ${MODERN_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(sc.score, sx + 43, sy + 48);
+
+      ctx.font = `800 13px ${MODERN_FONT}`;
+      ctx.fillStyle = theme.primary;
+      ctx.fillText(sc.prob, sx + 43, sy + 68);
+    });
+
+    ctx.restore();
+  });
+
+  // Footer
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 18, 28, 0.94)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(36, 814, 828, 58, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 16px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    '🌐 ODDSPIRA.COM — QUANTITATIVE FOOTBALL ANALYTICS   •   ✈️ T.ME/ODDSPIRA',
+    450,
+    849
+  );
+  ctx.restore();
+}
+
