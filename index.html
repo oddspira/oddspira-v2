@@ -3,6 +3,47 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      (function () {
+        function isBrowserExtensionNoise(msg, filename, stack) {
+          var combined =
+            String(msg || '') + ' ' + String(filename || '') + ' ' + String(stack || '');
+          return (
+            combined.indexOf('chrome-extension://') !== -1 ||
+            combined.indexOf('moz-extension://') !== -1 ||
+            combined.indexOf('Failed to connect to MetaMask') !== -1 ||
+            combined.indexOf('MetaMask') !== -1 ||
+            combined.indexOf('inpage.js') !== -1
+          );
+        }
+        window.addEventListener(
+          'error',
+          function (e) {
+            var stack = e && e.error && e.error.stack ? e.error.stack : '';
+            if (isBrowserExtensionNoise(e.message, e.filename, stack)) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              return false;
+            }
+          },
+          true
+        );
+        window.addEventListener(
+          'unhandledrejection',
+          function (e) {
+            var reason = e && e.reason;
+            var msg = reason && (reason.message || String(reason));
+            var stack = reason && reason.stack ? reason.stack : '';
+            if (isBrowserExtensionNoise(msg, '', stack)) {
+              e.preventDefault();
+              e.stopImmediatePropagation();
+              return false;
+            }
+          },
+          true
+        );
+      })();
+    </script>
     <title>Oddspira — Математически Спортен Анализ, +EV Скенер & Кели Калкулатор</title>
     <meta
       name="description"
