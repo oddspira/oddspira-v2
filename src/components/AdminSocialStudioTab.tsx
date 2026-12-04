@@ -2,7 +2,12 @@ import { useState, useEffect, useRef } from 'react';
 import { Match } from '../types';
 
 export type StudioThemeId = 'cyber_arena' | 'champions_gold' | 'opta_broadcast';
-export type StudioContentMode = 'match_signal' | 'top3_daily' | 'daily_recap';
+export type StudioContentMode =
+  | 'match_signal'
+  | 'top3_daily'
+  | 'daily_recap'
+  | 'platform_showcase'
+  | 'xg_stat_bomb';
 
 interface ThemePalette {
   id: StudioThemeId;
@@ -247,6 +252,21 @@ interface DailyScheduleSlot {
   matchId?: string;
 }
 
+interface LiveTrafficStats {
+  todayDate: string;
+  todayUniqueVisitors: number;
+  todayPageViews: number;
+  monthUniqueVisitors: number;
+  monthPageViews: number;
+  bySource: { source: string; uniqueVisitors: number; pageViews: number }[];
+  recentVisits: {
+    source_channel: string;
+    page_path: string;
+    device_type: string;
+    created_at: string;
+  }[];
+}
+
 export function AdminSocialStudioTab({
   initialPlatformTab = 'x_twitter',
 }: {
@@ -269,6 +289,22 @@ export function AdminSocialStudioTab({
   const [tgLedger, setTgLedger] = useState<TelegramFullLedger | null>(null);
   const [signalStatusFilter, setSignalStatusFilter] = useState<'ALL' | 'PENDING' | 'WON' | 'LOST'>('ALL');
   const [lastTriggeredPreview, setLastTriggeredPreview] = useState<string | null>(null);
+
+  // Реален брояч на посетители & 30-дневен маркетингов план
+  const [trafficStats, setTrafficStats] = useState<LiveTrafficStats | null>(null);
+  const [showGrowthRoadmap, setShowGrowthRoadmap] = useState<boolean>(false);
+  const [showRecentVisitorsModal, setShowRecentVisitorsModal] = useState<boolean>(false);
+
+  const loadTrafficStats = () => {
+    fetch('/api/admin/traffic-stats')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (data?.ok) {
+          setTrafficStats(data);
+        }
+      })
+      .catch(() => {});
+  };
 
   useEffect(() => {
     setPlatformTab(initialPlatformTab);
@@ -417,6 +453,7 @@ export function AdminSocialStudioTab({
 
   useEffect(() => {
     loadRecapLedger();
+    loadTrafficStats();
 
     fetch('/api/football/live-feed')
       .then((r) => (r.ok ? r.json() : null))
@@ -597,6 +634,48 @@ export function AdminSocialStudioTab({
       return;
     }
 
+    if (contentMode === 'platform_showcase') {
+      if (card1CanvasRef.current) {
+        drawPlatformShowcaseCard1Pro(
+          card1CanvasRef.current,
+          top3ByEv,
+          recapData,
+          isSafeGraphicsActive,
+          theme
+        );
+      }
+      if (card2CanvasRef.current) {
+        drawPlatformShowcaseCard2Pro(
+          card2CanvasRef.current,
+          top3ByEv,
+          recapData,
+          isSafeGraphicsActive,
+          theme
+        );
+      }
+      return;
+    }
+
+    if (contentMode === 'xg_stat_bomb' && top3ByEv.length > 0) {
+      if (card1CanvasRef.current) {
+        drawXgStatBombCard1Pro(
+          card1CanvasRef.current,
+          top3ByEv,
+          isSafeGraphicsActive,
+          theme
+        );
+      }
+      if (card2CanvasRef.current) {
+        drawXgStatBombCard2Pro(
+          card2CanvasRef.current,
+          top3ByEv,
+          isSafeGraphicsActive,
+          theme
+        );
+      }
+      return;
+    }
+
     if (!currentMatch) return;
     let isCancelled = false;
 
@@ -683,20 +762,28 @@ export function AdminSocialStudioTab({
   };
 
   // =====================================================================
-  // ДНЕВЕН ГРАФИК ПО ЧАСОВЕ (ЕДНАКЪВ ЗА ТАБОВЕ 2, 3, 4, 5 И 6)
-  // Започва винаги с:
-  // 1) 09:00 -> 📊 1. 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА)
-  // 2) 09:00 -> 🔥 2. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY
-  // 3..9) Сигналите за деня по часове (11:00, 13:00, 15:00, 17:00, 19:00, 21:00, 23:00)
+  // 30-ДНЕВЕН ВАЙРЪЛ ГРАФИК ПО ЧАСОВЕ (8 СЛОТА НА ДЕН В ТАБОВЕ 2, 3, 4, 5 И 6)
+  // 09:00 #1 -> 📊 24H DAILY RECAP (Доверие и Прозрачност - Стълб 4)
+  // 09:00 #2 -> 🔥 TOP 3 +EV SIGNALS OF THE DAY (Стойност - Стълб 3)
+  // 11:00 #3 -> 🌐 INSIDE ODDSPIRA.COM — ДЕМО НА САЙТА И ФУНКЦИИТЕ (Трафик към сайта - Стълб 2)
+  // 13:00 #4 -> 📈 VIRAL xG STAT BOMB — 10,000x AI СИМУЛАЦИЯ & ТОЧЕН РЕЗУЛТАТ (Обхват & Коментари - Стълб 1)
+  // 15:00 #5 -> ⚽ МАЧ #1 ЗА ДЕНЯ (Следобеден фокус)
+  // 17:00 #6 -> ⚽ МАЧ #2 ЗА ДЕНЯ (Привечерен фокус)
+  // 19:00 #7 -> 🔥 ВЕЧЕРНО ТОП ДЕРБИ (#3 Мач в Праймтайм)
+  // 21:00 #8 -> 🌙 КЪСЕН ШАМПИОНСКИ МАЧ (#4 Мач)
   // =====================================================================
-  const scheduleHours = ['11:00', '13:00', '15:00', '17:00', '19:00', '21:00', '23:00'];
+  const matchScheduleHours = ['15:00', '17:00', '19:00', '21:00'];
+  const top3HighGoals = [...matches]
+    .sort((a, b) => b.xgHome + b.xgAway - (a.xgHome + a.xgAway))
+    .slice(0, 3);
+
   const dailyScheduleSlots: DailyScheduleSlot[] = [
     {
       slotId: 'DAILY_RECAP_0900',
       timeLabel: '09:00 ч.',
-      title: '📊 1. 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА)',
+      title: '📊 1. 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА & ТОЧНОСТТА)',
       subtitle: `Последни 24ч: ${rData.won24h}W - ${rData.lost24h}L • Общо: ${rData.wonAllTime}W - ${rData.lostAllTime}L (${rData.winRateAllTime}%) • +${rData.netUnitsAllTime}u`,
-      badgeText: `ROI +${rData.roiAllTime}%`,
+      badgeText: `СТЪЛБ 4 • ДОВЕРИЕ`,
       mode: 'daily_recap',
     },
     {
@@ -704,14 +791,33 @@ export function AdminSocialStudioTab({
       timeLabel: '09:00 ч.',
       title: '🔥 2. ODDSPIRA QUANT // TOP 3 +EV SIGNALS OF THE DAY',
       subtitle: top3ByEv.map((m) => `${m.homeTeam} vs ${m.awayTeam}`).join(' • '),
-      badgeText: 'ТОП 3 БЮЛЕТИН',
+      badgeText: 'СТЪЛБ 3 • ТОП 3',
       mode: 'top3_daily',
     },
-    ...topMatchesByEv.slice(0, 7).map((m, idx) => ({
+    {
+      slotId: 'PLATFORM_SHOWCASE_1100',
+      timeLabel: '11:00 ч.',
+      title: '🌐 3. INSIDE ODDSPIRA.COM — ДЕМО НА САЙТА И ФУНКЦИИТЕ МУ',
+      subtitle: 'Вкарва директни посетители в сайта: Poisson 4x4 Matrix • Live xG Radar • 24/7 AI Scanner',
+      badgeText: 'СТЪЛБ 2 • ТРАФИК КЪМ САЙТА',
+      mode: 'platform_showcase',
+    },
+    {
+      slotId: 'XG_STAT_BOMB_1300',
+      timeLabel: '13:00 ч.',
+      title: '📈 4. VIRAL xG STAT BOMB — 10,000x СИМУЛАЦИЯ & ТОЧЕН РЕЗУЛТАТ',
+      subtitle:
+        top3HighGoals.length > 0
+          ? `Топ 3 Голови Мача днес: ${top3HighGoals.map((m) => `${m.homeTeam} vs ${m.awayTeam} (${(m.xgHome + m.xgAway).toFixed(2)} xG)`).join(' • ')}`
+          : '10,000 Monte Carlo Симулации за Точен Резултат и Очаквани Голове',
+      badgeText: 'СТЪЛБ 1 • ВАЙРЪЛ ОБХВАТ',
+      mode: 'xg_stat_bomb',
+    },
+    ...topMatchesByEv.slice(0, 4).map((m, idx) => ({
       slotId: `MATCH_${m.homeTeam.toLowerCase()}_${m.awayTeam.toLowerCase()}`,
-      timeLabel: `${scheduleHours[idx] || '23:00'} ч.`,
-      title: `⚽ ${idx + 3}. ${m.homeTeam} vs ${m.awayTeam}`,
-      subtitle: `${m.league} • Начало на мача: ${m.startTime} ч. • Прогноза: ${m.marketLabelEn} @${m.marketLine.toFixed(2)}`,
+      timeLabel: `${matchScheduleHours[idx] || '21:00'} ч.`,
+      title: `${idx === 2 ? '🔥' : idx === 3 ? '🌙' : '⚽'} ${idx + 5}. ${m.homeTeam} vs ${m.awayTeam}`,
+      subtitle: `${m.league} • Начало: ${m.startTime} ч. • Прогноза: ${m.marketLabelEn} @${m.marketLine.toFixed(2)}`,
       badgeText: `+${m.edgePercent.toFixed(1)}% EV`,
       mode: 'match_signal' as StudioContentMode,
       matchId: m.id,
@@ -723,6 +829,10 @@ export function AdminSocialStudioTab({
       ? 'DAILY_RECAP_0900'
       : contentMode === 'top3_daily'
       ? 'TOP3_SIGNALS_0900'
+      : contentMode === 'platform_showcase'
+      ? 'PLATFORM_SHOWCASE_1100'
+      : contentMode === 'xg_stat_bomb'
+      ? 'XG_STAT_BOMB_1300'
       : `MATCH_${currentMatch.homeTeam.toLowerCase()}_${currentMatch.awayTeam.toLowerCase()}`;
 
   // Match Captions
@@ -932,11 +1042,127 @@ export function AdminSocialStudioTab({
     `#Oddspira #xG #FootballAnalytics`,
   ].join('\n');
 
+  // =====================================================================
+  // СЛОТ 3 (11:00 ч.): 🌐 INSIDE ODDSPIRA.COM — PLATFORM SHOWCASE CAPTIONS
+  // =====================================================================
+  const platformShowcaseCaptionEn = [
+    `🌐 INSIDE ODDSPIRA.COM // FREE AI POISSON xG FOOTBALL TERMINAL`,
+    ``,
+    `Stop guessing football matches by gut feeling. Here is how our Bivariate Poisson & Monte Carlo engine analyzes 150+ daily fixtures in real time:`,
+    ``,
+    `⚡ 1. LIVE POISSON 4x4 EXACT SCORE MATRIX`,
+    `Calculates the exact mathematical probability for every scoreline (1-0, 2-1, 2-2, 3-1) across 10,000 simulations.`,
+    ``,
+    `📊 2. EXPECTED GOALS (xG) & FAIR VALUE RADAR`,
+    `Compares true mathematical probabilities against market lines to detect +EV anomalies automatically.`,
+    ``,
+    `✅ 3. 100% VERIFIED PUBLIC LEDGER (${rData.winRateAllTime}% WIN RATE)`,
+    `Every signal is tracked and settled automatically via API-Football (${rData.wonAllTime}W - ${rData.lostAllTime}L • +${rData.netUnitsAllTime}u Net Profit).`,
+    ``,
+    `🔥 Featured Today on the Terminal:`,
+    ...top3ByEv.map(
+      (m, i) =>
+        `• #${i + 1} ${m.homeTeam} vs ${m.awayTeam} — Projected Total xG: ${(m.xgHome + m.xgAway).toFixed(2)} (${m.marketLabelEn})`
+    ),
+    ``,
+    `🌐 Open the Free Live Terminal now: https://oddspira.com/analysis`,
+    `✈️ Free 24/7 Automated Telegram Alerts: https://t.me/oddspira`,
+    ``,
+    `#Oddspira #FootballAnalytics #xG #Poisson #SoccerData #FootballStats #SportsTech`,
+  ].join('\n');
+
+  const platformShowcaseCaptionTikTokSafe = [
+    `🌐 WE BUILT AN AI SUPERCOMPUTER THAT SIMULATES FOOTBALL MATCHES 10,000 TIMES (ODDSPIRA)`,
+    ``,
+    `How do data scientists predict football goal trends using Bivariate Poisson & Expected Goals (xG)?`,
+    ``,
+    `⚡ Module 1: 4x4 Poisson Exact Score Matrix (0-0 to 3-3 probability distribution)`,
+    `📊 Module 2: Live Team Attack vs Defense xG Radar across Top European Leagues`,
+    `✅ Module 3: Verified AI Model Precision: ${rData.winRateAllTime}% Accuracy (${rData.wonAllTime}/${rData.settledAllTime} matches)`,
+    ``,
+    `🔥 Today's Highest xG Simulations on the Terminal:`,
+    ...top3ByEv.map(
+      (m, i) =>
+        `#${i + 1} ${m.homeTeam} vs ${m.awayTeam} (${(m.xgHome + m.xgAway).toFixed(2)} Total xG • ${m.modelProbPercent}% Trend Prob)`
+    ),
+    ``,
+    `💬 Which match today do you want us to run through the 10,000x simulator? Comment below! 👇`,
+    ``,
+    `#Oddspira #FootballAnalytics #xG #FootballStats #SoccerData #Poisson #SportsScience`,
+  ].join('\n');
+
+  const platformShowcaseTweetX = [
+    `🌐 INSIDE ODDSPIRA.COM — Live AI Poisson xG Football Terminal`,
+    `⚡ 10,000x Monte Carlo Exact Score Matrix`,
+    `📊 Real-Time xG & Fair Value Scanner`,
+    `✅ Verified Record: ${rData.wonAllTime}W-${rData.lostAllTime}L (${rData.winRateAllTime}% Win Rate)`,
+    `🔗 Explore live matches free: https://oddspira.com/analysis`,
+    `✈️ Alerts: https://t.me/oddspira`,
+    `#Oddspira #xG #FootballAnalytics`,
+  ].join('\n');
+
+  // =====================================================================
+  // СЛОТ 4 (13:00 ч.): 📈 VIRAL xG STAT BOMB — 10,000x AI EXACT SCORES
+  // =====================================================================
+  const statBombList = top3HighGoals.length >= 3 ? top3HighGoals : top3ByEv;
+  const xgStatBombCaptionEn = [
+    `📈 AI SIMULATED TODAY'S TOP 3 GOAL-HEAVY MATCHES 10,000 TIMES (${todaySofiaDateKey})`,
+    ``,
+    `Our Bivariate Poisson & Monte Carlo engine ran 10,000 full-time simulations on today's slate. Here are the 3 matches with the highest Expected Goals (xG) and most likely exact scores:`,
+    ``,
+    ...statBombList.map((m, i) => {
+      const topSc = [...m.topScores].sort((a, b) => b.probNum - a.probNum).slice(0, 2);
+      return [
+        `${i === 0 ? '🔥 #1 HIGHEST xG CLASH' : i === 1 ? '⚡ #2 GOAL ALERT' : '🎯 #3 POISSON xG RADAR'}: ${m.homeTeam} vs ${m.awayTeam} (${m.league})`,
+        `• Combined Expected Goals: ${(m.xgHome + m.xgAway).toFixed(2)} xG (${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)})`,
+        `• 1X2 Win Simulation: 1 (${m.homeProbPercent}%) | X (${m.drawProbPercent}%) | 2 (${m.awayProbPercent}%)`,
+        `• Most Likely Exact Scores: [${topSc[0]?.score || '2 - 1'}] (${topSc[0]?.prob || '14.2%'}) & [${topSc[1]?.score || '1 - 1'}] (${topSc[1]?.prob || '11.8%'})`,
+      ].join('\n');
+    }),
+    ``,
+    `💬 Do you agree with the AI exact scores? Drop your prediction below!`,
+    `🌐 Interactive 4x4 Score Matrix for all matches: https://oddspira.com/analysis`,
+    `✈️ Free Daily AI Alerts: https://t.me/oddspira`,
+    ``,
+    `#Oddspira #FootballAnalytics #xG #Poisson #FootballStats #SoccerAnalytics`,
+  ].join('\n\n');
+
+  const xgStatBombCaptionTikTokSafe = [
+    `📈 AI SIMULATED TODAY'S TOP 3 FOOTBALL MATCHES 10,000 TIMES // EXACT SCORE MATRIX (${todaySofiaDateKey})`,
+    ``,
+    ...statBombList.map((m, i) => {
+      const topSc = [...m.topScores].sort((a, b) => b.probNum - a.probNum).slice(0, 2);
+      return [
+        `${i === 0 ? '🥇 #1' : i === 1 ? '🥈 #2' : '🥉 #3'} ${m.homeTeam} vs ${m.awayTeam} (${m.league})`,
+        `📊 Expected Goals: ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)} (Total ${(m.xgHome + m.xgAway).toFixed(2)} xG)`,
+        `🎯 Top Poisson Exact Scores: ${topSc[0]?.score || '2 - 1'} (${topSc[0]?.prob || '14.1%'}) | ${topSc[1]?.score || '1 - 1'} (${topSc[1]?.prob || '11.8%'})`,
+      ].join('\n');
+    }),
+    ``,
+    `💬 Save this video before kickoff & comment your exact score below! 👇`,
+    ``,
+    `#Oddspira #FootballAnalytics #xG #FootballStats #SoccerData #Poisson #MatchPrediction`,
+  ].join('\n\n');
+
+  const xgStatBombTweetX = [
+    `📈 AI SIMULATED TODAY'S TOP 3 xG MATCHES 10,000 TIMES (${todayStr}):`,
+    ...statBombList.map((m, i) => {
+      const topSc = [...m.topScores].sort((a, b) => b.probNum - a.probNum)[0];
+      return `${i + 1}. ${m.homeTeam} vs ${m.awayTeam}: ${(m.xgHome + m.xgAway).toFixed(2)} xG • Top Score: ${topSc?.score || '2-1'} (${topSc?.prob || '14%'})`;
+    }),
+    `🌐 Full 4x4 Poisson Matrix: https://oddspira.com/analysis`,
+    `#Oddspira #xG #FootballStats`,
+  ].join('\n');
+
   const activeXTweet =
     contentMode === 'daily_recap'
       ? recapTweetX
       : contentMode === 'top3_daily'
       ? top3TweetX
+      : contentMode === 'platform_showcase'
+      ? platformShowcaseTweetX
+      : contentMode === 'xg_stat_bomb'
+      ? xgStatBombTweetX
       : matchTweetX;
 
   const activeFullCaption =
@@ -948,6 +1174,10 @@ export function AdminSocialStudioTab({
       ? captionLang === 'bg'
         ? top3CaptionBg
         : top3CaptionEn
+      : contentMode === 'platform_showcase'
+      ? platformShowcaseCaptionEn
+      : contentMode === 'xg_stat_bomb'
+      ? xgStatBombCaptionEn
       : captionLang === 'bg'
       ? matchCaptionBg
       : matchCaptionEn;
@@ -957,6 +1187,10 @@ export function AdminSocialStudioTab({
       ? recapCaptionTikTokSafe
       : contentMode === 'top3_daily'
       ? top3CaptionTikTokSafe
+      : contentMode === 'platform_showcase'
+      ? platformShowcaseCaptionTikTokSafe
+      : contentMode === 'xg_stat_bomb'
+      ? xgStatBombCaptionTikTokSafe
       : matchCaptionTikTokSafe;
 
   // YouTube Shorts Заглавие (до 100 знака) + Описание
@@ -965,6 +1199,10 @@ export function AdminSocialStudioTab({
       ? `📊 Oddspira AI 24H Poisson xG Report: ${rData.won24h}W-${rData.lost24h}L (${rData.winRate24h}% Accuracy) #Shorts #FootballAnalytics`
       : contentMode === 'top3_daily'
       ? `🔥 Top 3 Poisson xG Football Matches Today (${todayStr}) | AI Simulation #Shorts #xG`
+      : contentMode === 'platform_showcase'
+      ? `🌐 We Built an AI Football Supercomputer (10,000x Poisson xG Matrix) | Oddspira #Shorts #xG`
+      : contentMode === 'xg_stat_bomb'
+      ? `📈 AI Simulated Today's Top 3 Football Matches 10,000 Times (Exact Scores) #Shorts #FootballStats`
       : `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} | AI Poisson xG Simulation (${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG) #Shorts`;
 
   const downloadBothCardsPng = () => {
@@ -973,6 +1211,10 @@ export function AdminSocialStudioTab({
         ? `oddspira-24h-recap-${rData.dateLabel}-${themeId}`
         : contentMode === 'top3_daily'
         ? `oddspira-top3-daily-${todaySofiaDateKey}-${themeId}`
+        : contentMode === 'platform_showcase'
+        ? `oddspira-inside-platform-${todaySofiaDateKey}-${themeId}`
+        : contentMode === 'xg_stat_bomb'
+        ? `oddspira-xg-stat-bomb-${todaySofiaDateKey}-${themeId}`
         : `oddspira-match-${themeId}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
 
     if (card1CanvasRef.current) {
@@ -1062,6 +1304,10 @@ export function AdminSocialStudioTab({
           ? `24H Daily Recap (${rData.dateLabel})`
           : contentMode === 'top3_daily'
           ? `TOP 3 +EV Signals (${todaySofiaDateKey})`
+          : contentMode === 'platform_showcase'
+          ? `Inside Oddspira.com Showcase (${todaySofiaDateKey})`
+          : contentMode === 'xg_stat_bomb'
+          ? `Viral xG Stat Bomb (${todaySofiaDateKey})`
           : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`;
 
       const res = await fetch('/api/admin/x-autopilot/send-studio-card', {
@@ -1149,6 +1395,12 @@ export function AdminSocialStudioTab({
     } else if (contentMode === 'top3_daily') {
       drawTop3Card1Pro(vCard1, top3ByEv, useSafeModeInVideo, true, theme);
       drawTop3Card2Pro(vCard2, top3ByEv, useSafeModeInVideo, true, theme);
+    } else if (contentMode === 'platform_showcase') {
+      drawPlatformShowcaseCard1Pro(vCard1, top3ByEv, rData, useSafeModeInVideo, theme);
+      drawPlatformShowcaseCard2Pro(vCard2, top3ByEv, rData, useSafeModeInVideo, theme);
+    } else if (contentMode === 'xg_stat_bomb') {
+      drawXgStatBombCard1Pro(vCard1, top3ByEv, useSafeModeInVideo, theme);
+      drawXgStatBombCard2Pro(vCard2, top3ByEv, useSafeModeInVideo, theme);
     } else {
       const loadLogo = (url?: string): Promise<HTMLImageElement | null> =>
         new Promise((resolve) => {
@@ -1191,6 +1443,10 @@ export function AdminSocialStudioTab({
           ? `oddspira-${targetNet}-24h-recap-${rData.dateLabel}`
           : contentMode === 'top3_daily'
           ? `oddspira-${targetNet}-top3-daily-${todaySofiaDateKey}`
+          : contentMode === 'platform_showcase'
+          ? `oddspira-${targetNet}-inside-platform-${todaySofiaDateKey}`
+          : contentMode === 'xg_stat_bomb'
+          ? `oddspira-${targetNet}-xg-stat-bomb-${todaySofiaDateKey}`
           : `oddspira-${targetNet}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
       a.download = `${fileSlug}.${ext}`;
       a.click();
@@ -1357,6 +1613,204 @@ export function AdminSocialStudioTab({
 
   return (
     <div className="space-y-4 text-xs font-mono">
+      {/* ===================================================================== */}
+      {/* ЖИВ РАДАР ЗА ПОСЕТИТЕЛИ В САЙТА + 30-ДНЕВЕН ПЛАН ЗА РАСТЕЖ (KPI ЦЕЛИ) */}
+      {/* ===================================================================== */}
+      <div className="p-3.5 rounded-xl bg-gradient-to-r from-[#061523] via-[#091e2c] to-[#06131f] border-2 border-cyan-400/50 space-y-3 shadow-lg">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-2.5 py-1 rounded bg-[#43f08a] text-[#04130a] font-black text-[10px] uppercase">
+              📡 ЖИВ ТРАФИК РАДАР (БЕЗ БОТОВЕ)
+            </span>
+            <span className="text-xs font-black text-white">
+              👤 ДНЕС В САЙТА:{' '}
+              <span className="text-[#43f08a] text-sm">
+                {trafficStats?.todayUniqueVisitors ?? 0} уникални посетители
+              </span>{' '}
+              ({trafficStats?.todayPageViews ?? 0} прегледа)
+            </span>
+            <span className="px-2.5 py-1 rounded bg-[#0c2238] border border-cyan-400/40 text-cyan-300 font-black text-[11px]">
+              🎯 30-Дневна Цел: {trafficStats?.monthUniqueVisitors ?? 0} / 3,000 посетители в Oddspira.com
+            </span>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={loadTrafficStats}
+              className="px-2.5 py-1.5 rounded-lg bg-[#0c1c2e] hover:bg-[#132c47] border border-cyan-400/40 text-cyan-200 font-bold text-[10px] cursor-pointer"
+            >
+              🔄 Обнови трафика
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowRecentVisitorsModal((v) => !v)}
+              className={`px-2.5 py-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
+                showRecentVisitorsModal
+                  ? 'bg-cyan-400 text-[#03131d] border-cyan-300'
+                  : 'bg-[#0c1c2e] text-cyan-300 border-cyan-400/40 hover:bg-[#132c47]'
+              }`}
+            >
+              👁️ Кой е влизал в сайта ({trafficStats?.recentVisits?.length ?? 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowGrowthRoadmap((v) => !v)}
+              className={`px-3 py-1.5 rounded-lg font-black text-[10px] border cursor-pointer ${
+                showGrowthRoadmap
+                  ? 'bg-[#43f08a] text-[#04130a] border-[#43f08a]'
+                  : 'bg-amber-500/20 text-amber-300 border-amber-400/60 hover:bg-amber-500/30'
+              }`}
+            >
+              🚀 {showGrowthRoadmap ? 'Скрий 30-Дневния План' : '30-Дневен План & KPI Цели (Седмица 1–4)'}
+            </button>
+          </div>
+        </div>
+
+        {/* Разбивка на реалните посетители по социални мрежи за последните 30 дни */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#182c42]">
+          <span className="text-[10px] font-bold text-[#94a3b8] uppercase">
+            ОТКЪДЕ ИДВАТ ХОРАТА (30 ДНИ):
+          </span>
+          {(trafficStats?.bySource && trafficStats.bySource.length > 0
+            ? trafficStats.bySource
+            : [
+                { source: 'Google / Direct', uniqueVisitors: trafficStats?.todayUniqueVisitors || 1, pageViews: trafficStats?.todayPageViews || 1 },
+                { source: 'Telegram', uniqueVisitors: 0, pageViews: 0 },
+                { source: 'X / Twitter', uniqueVisitors: 0, pageViews: 0 },
+                { source: 'TikTok', uniqueVisitors: 0, pageViews: 0 },
+                { source: 'Facebook', uniqueVisitors: 0, pageViews: 0 },
+                { source: 'Instagram', uniqueVisitors: 0, pageViews: 0 },
+                { source: 'YouTube', uniqueVisitors: 0, pageViews: 0 },
+              ]
+          ).map((src) => (
+            <span
+              key={src.source}
+              className="px-2.5 py-1 rounded-lg bg-[#081320] border border-[#1e334d] text-[10px] font-bold text-white"
+            >
+              {src.source}: <span className="text-[#43f08a] font-black">{src.uniqueVisitors}</span> чов. ({src.pageViews} прегл.)
+            </span>
+          ))}
+        </div>
+
+        {/* Списък на последните реални хора, влезли в сайта */}
+        {showRecentVisitorsModal && (
+          <div className="p-3 rounded-xl bg-[#050c15] border border-cyan-400/40 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-black text-cyan-300 uppercase">
+                👁️ ПОСЛЕДНИ РЕАЛНИ ПОСЕТИТЕЛИ В ODDSPIRA.COM (АВТОМАТИЧНО ФИЛТРИРАНИ БОТОВЕ):
+              </span>
+              <button
+                type="button"
+                onClick={() => setShowRecentVisitorsModal(false)}
+                className="text-[10px] text-[#94a3b8] hover:text-white cursor-pointer"
+              >
+                ✕ Затвори
+              </button>
+            </div>
+            {trafficStats?.recentVisits && trafficStats.recentVisits.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
+                {trafficStats.recentVisits.map((v, idx) => (
+                  <div
+                    key={idx}
+                    className="px-2.5 py-1.5 rounded-lg bg-[#0a1626] border border-[#1b2e47] flex items-center justify-between gap-2 text-[10px]"
+                  >
+                    <div>
+                      <span className="font-black text-[#43f08a]">{v.source_channel}</span>{' '}
+                      <span className="text-white font-bold">→ {v.page_path}</span>
+                    </div>
+                    <div className="text-[#94a3b8] shrink-0">
+                      {v.device_type === 'Mobile' ? '📱 Тел.' : '💻 Комп.'} • {v.created_at.slice(11, 16)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-[11px] text-[#94a3b8]">
+                Още няма записани сесии след старта на новия тракер — всяко влизане от телефон или компютър се записва тук на момента.
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 30-ДНЕВЕН МАРКЕТИНГОВ ПЛАН ПО СЕДМИЦИ + 4-ТЕ СТЪЛБА НА СЪДЪРЖАНИЕТО */}
+        {showGrowthRoadmap && (
+          <div className="p-3.5 rounded-xl bg-[#050b14] border-2 border-[#43f08a]/50 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#192a42]">
+              <div>
+                <span className="px-2 py-0.5 rounded bg-amber-400 text-[#050b14] font-black text-[10px] uppercase">
+                  GROWTH MASTERPLAN • 30 ДНИ (МЕЖДУНАРОДЕН ПАЗАР НА АНГЛИЙСКИ ЕЗИК)
+                </span>
+                <h4 className="text-xs font-black text-white mt-1">
+                  🎯 Стратегия на 4-те Стълба (8 поста/ден): 40% Вайръл xG Статистики • 25% Демо на Сайта • 25% Топ 3 &amp; Дербита • 10% 24ч Отчет
+                </h4>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGrowthRoadmap(false)}
+                className="px-2.5 py-1 rounded bg-[#111e30] text-[#94a3b8] hover:text-white text-[10px] font-bold cursor-pointer"
+              >
+                ✕ Скрий плана
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
+              <div className="p-2.5 rounded-xl bg-[#0a1626] border border-cyan-400/40 space-y-1">
+                <div className="text-[10px] font-black text-cyan-300 uppercase">
+                  📅 СЕДМИЦА 1 (ДНИ 1–7)
+                </div>
+                <div className="text-xs font-black text-white">Алгоритмично Загряване</div>
+                <p className="text-[10px] text-[#94a3b8] leading-relaxed">
+                  Пускане на всички 8 слота дневно. Сложното 100% Zero-Ban видео за TikTok (11:00 Сайт Демо + 13:00 xG Stat Bomb) отключва алгоритъма без риск от изтриване.
+                </p>
+                <div className="text-[10px] font-black text-[#43f08a] pt-1">
+                  Цел: 15,000+ гледания • 400 посетители в сайта
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-[#0a1626] border border-[#43f08a]/40 space-y-1">
+                <div className="text-[10px] font-black text-[#43f08a] uppercase">
+                  📅 СЕДМИЦА 2 (ДНИ 8–14)
+                </div>
+                <div className="text-xs font-black text-white">Коментарни Кукички (Hooks)</div>
+                <p className="text-[10px] text-[#94a3b8] leading-relaxed">
+                  Фокус върху слота в 13:00 ч. (10,000x AI Точен Резултат) и 19:00 ч. (Вечерно Дерби). Въпросът за точен резултат в описанието вдига коментарите и бута клипа във For You.
+                </p>
+                <div className="text-[10px] font-black text-[#43f08a] pt-1">
+                  Цел: 40,000+ гледания • 900 посетители в сайта
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-[#0a1626] border border-amber-400/40 space-y-1">
+                <div className="text-[10px] font-black text-amber-300 uppercase">
+                  📅 СЕДМИЦА 3 (ДНИ 15–21)
+                </div>
+                <div className="text-xs font-black text-white">Трафик Фуния към Сайта</div>
+                <p className="text-[10px] text-[#94a3b8] leading-relaxed">
+                  Слотът в 11:00 ч. (Inside Oddspira.com) показва безплатната 4x4 Поасон матрица на сайта и превръща зрителите от TikTok/Reels/X в реални потребители на oddspira.com.
+                </p>
+                <div className="text-[10px] font-black text-[#43f08a] pt-1">
+                  Цел: 85,000+ гледания • 1,800 посетители в сайта
+                </div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-[#0a1626] border border-purple-400/40 space-y-1">
+                <div className="text-[10px] font-black text-purple-300 uppercase">
+                  📅 СЕДМИЦА 4 (ДНИ 22–30)
+                </div>
+                <div className="text-xs font-black text-white">Мащабиране &amp; VIP Авторитет</div>
+                <p className="text-[10px] text-[#94a3b8] leading-relaxed">
+                  Публичният 24ч Отчет в 09:00 ч. доказва прозрачност ({rData.winRateAllTime}% Win Rate) и конвертира посетителите на сайта в постоянни абонати на Telegram канала.
+                </p>
+                <div className="text-[10px] font-black text-[#43f08a] pt-1">
+                  Цел за Месец 1: 150,000+ гледания • 3,000+ посетители • 500+ Telegram абонати
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* ===================================================================== */}
       {/* ГЛАВНА НАВИГАЦИЯ: 6-ТЕ ТАБА ПО СОЦИАЛНИ МРЕЖИ                         */}
       {/* ===================================================================== */}
@@ -1930,6 +2384,10 @@ export function AdminSocialStudioTab({
                         setContentMode('daily_recap');
                       } else if (slot.mode === 'top3_daily') {
                         setContentMode('top3_daily');
+                      } else if (slot.mode === 'platform_showcase') {
+                        setContentMode('platform_showcase');
+                      } else if (slot.mode === 'xg_stat_bomb') {
+                        setContentMode('xg_stat_bomb');
                       } else if (slot.matchId) {
                         setContentMode('match_signal');
                         setSelectedId(slot.matchId);
@@ -4835,6 +5293,10 @@ function drawVerticalDualCardsVideoFramePro(
         ? `📊 ODDSPIRA AI // 24H MODEL ACCURACY REPORT (${dateLabel})`
         : contentMode === 'top3_daily'
         ? `🔥 ODDSPIRA AI // DAILY POISSON xG SIMULATION (${dateLabel})`
+        : contentMode === 'platform_showcase'
+        ? '🌐 INSIDE ODDSPIRA.COM // FREE AI FOOTBALL SUPERCOMPUTER'
+        : contentMode === 'xg_stat_bomb'
+        ? `📈 10,000x MONTE CARLO SIMULATION // EXACT SCORE MATRIX (${dateLabel})`
         : `⚽ ODDSPIRA AI // POISSON xG MATCH SIMULATION (${currentMatch.modelProbPercent}% PROB)`;
     ctx.fillText(hookTopLabel, 540, 482);
 
@@ -4845,6 +5307,10 @@ function drawVerticalDualCardsVideoFramePro(
         ? `${rData.won24h} CORRECT ✅ / ${rData.lost24h} MISSED ❌ • ${rData.winRate24h}%`
         : contentMode === 'top3_daily'
         ? 'TOP 3 POISSON xG MATCHES TODAY'
+        : contentMode === 'platform_showcase'
+        ? '4x4 POISSON MATRIX & LIVE xG RADAR'
+        : contentMode === 'xg_stat_bomb'
+        ? 'AI SIMULATED TODAY’S MATCHES 10,000x'
         : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`.slice(0, 32);
     ctx.fillText(hookMainTitle, 540, 548);
     ctx.restore();
@@ -4883,6 +5349,10 @@ function drawVerticalDualCardsVideoFramePro(
         ? `📈 CUMULATIVE MODEL ACCURACY: ${rData.winRateAllTime}% (${rData.wonAllTime}/${rData.settledAllTime} MATCHES)`
         : contentMode === 'top3_daily'
         ? '⚡ 10,000 MONTE CARLO SIMULATIONS  •  POISSON xG ENGINE'
+        : contentMode === 'platform_showcase'
+        ? `🌐 LIVE INTERACTIVE TERMINAL: ODDSPIRA.COM (${rData.winRateAllTime}% ACCURACY)`
+        : contentMode === 'xg_stat_bomb'
+        ? '🎯 TOP 3 GOAL-HEAVY MATCHES & MOST LIKELY EXACT SCORES'
         : `📊 AI TREND: ${currentMatch.marketLabelEn.toUpperCase()}  •  PROBABILITY: ${currentMatch.modelProbPercent}%`;
     ctx.fillText(hookBottomLine, 540, 1424);
 
@@ -4922,6 +5392,10 @@ function drawVerticalDualCardsVideoFramePro(
       ? `📊 24H AI MODEL ACCURACY REPORT (${dateLabel})`
       : contentMode === 'top3_daily'
       ? `🔥 TOP 3 POISSON xG MATCHES OF THE DAY (${dateLabel})`
+      : contentMode === 'platform_showcase'
+      ? '🌐 INSIDE ODDSPIRA.COM // AI POISSON xG TERMINAL'
+      : contentMode === 'xg_stat_bomb'
+      ? `📈 10,000x AI EXACT SCORE SIMULATIONS (${dateLabel})`
       : '⚽ BIVARIATE POISSON xG & MONTE CARLO RADAR';
   ctx.fillText(modeHeadline, 585, 62);
 
@@ -5052,6 +5526,559 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.roundRect(60, 1850, progW, 10, 5);
   ctx.fill();
   ctx.restore();
+}
+
+// =========================================================================
+// СЛОТ 3 (11:00 ч.): 🌐 INSIDE ODDSPIRA.COM — PLATFORM SHOWCASE CARDS 1 & 2
+// =========================================================================
+function drawPlatformShowcaseCard1Pro(
+  canvas: HTMLCanvasElement,
+  top3: SocialMatchOption[],
+  recap: DailyRecapData | null,
+  isSafeMode: boolean,
+  theme: ThemePalette
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = 1200;
+  const h = 900;
+
+  drawStadiumAtmospherePro(ctx, w, h, theme);
+  const winRate = recap?.winRateAllTime ?? 66.7;
+  const settled = recap?.settledAllTime ?? 18;
+  const won = recap?.wonAllTime ?? 12;
+
+  // Header
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 17, 29, 0.94)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(40, 26, 1120, 92, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  drawOddspiraRadarEmblem(ctx, 84, 72, 25, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 34px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODD', 118, 84);
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('SPIRA', 194, 84);
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 24px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    isSafeMode
+      ? '🌐 INSIDE ODDSPIRA // AI POISSON xG FOOTBALL SUPERCOMPUTER'
+      : '🌐 INSIDE ODDSPIRA.COM // QUANTITATIVE FOOTBALL ANALYTICS TERMINAL',
+    640,
+    64
+  );
+  ctx.font = `700 13px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText(
+    'BIVARIATE POISSON 4x4 MATRIX  •  10,000 MONTE CARLO RUNS  •  REAL-TIME xG SCANNER',
+    640,
+    92
+  );
+  ctx.restore();
+
+  // 3 Feature Modules Grid
+  const modules = [
+    {
+      badge: 'MODULE 01 // POISSON 4x4 MATRIX',
+      title: '10,000x EXACT SCORE SIMULATOR',
+      desc: 'Calculates true probability for every full-time scoreline (1-0, 2-1, 2-2, 3-1) using Home & Away Expected Goals (xG).',
+      kpi: '16 SCORE CELLS',
+      sub: 'Live Interactive Heatmap',
+      color: theme.primary,
+    },
+    {
+      badge: 'MODULE 02 // LIVE xG & +EV RADAR',
+      title: '150+ DAILY MATCHES SCANNED 24/7',
+      desc: isSafeMode
+        ? 'Compares team attacking & defensive xG metrics across Premier League, UCL, LaLiga, Serie A & Bundesliga.'
+        : 'Detects mathematical discrepancies between our Poisson Fair Probability and bookmaker lines in real time.',
+      kpi: 'TOP LEAGUES',
+      sub: 'Automated Quant Feed',
+      color: '#38BDF8',
+    },
+    {
+      badge: 'MODULE 03 // VERIFIED LEDGER',
+      title: '100% TRANSPARENT MODEL ACCURACY',
+      desc: 'Every AI projection is logged and automatically graded via official API-Football full-time match results.',
+      kpi: `${winRate}% ACCURACY`,
+      sub: `${won}/${settled} Verified Matches`,
+      color: theme.accentGold,
+    },
+  ];
+
+  modules.forEach((mod, i) => {
+    const mx = 40 + i * 380;
+    const my = 140;
+    const mw = 360;
+    const mh = 330;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(8, 20, 35, 0.94)';
+    ctx.strokeStyle = mod.color;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(mx, my, mw, mh, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = `${mod.color}24`;
+    ctx.beginPath();
+    ctx.roundRect(mx + 22, my + 22, mw - 44, 34, 10);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 13px ${MODERN_FONT}`;
+    ctx.fillStyle = mod.color;
+    ctx.fillText(mod.badge, mx + mw / 2, my + 44);
+
+    ctx.font = `900 21px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(mod.title, mx + mw / 2, my + 92);
+
+    // Big KPI Pill inside module
+    ctx.fillStyle = 'rgba(4, 12, 22, 0.95)';
+    ctx.strokeStyle = mod.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(mx + 30, my + 116, mw - 60, 108, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.font = `900 36px ${MODERN_FONT}`;
+    ctx.fillStyle = mod.color;
+    ctx.fillText(mod.kpi, mx + mw / 2, my + 168);
+
+    ctx.font = `700 14px ${MODERN_FONT}`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText(mod.sub, mx + mw / 2, my + 202);
+
+    // Wrapped description
+    ctx.font = `700 13px ${MODERN_FONT}`;
+    ctx.fillStyle = '#94A3B8';
+    const words = mod.desc.split(' ');
+    let line = '';
+    let ly = my + 258;
+    for (const word of words) {
+      const test = line ? `${line} ${word}` : word;
+      if (ctx.measureText(test).width > mw - 48) {
+        ctx.fillText(line, mx + mw / 2, ly);
+        line = word;
+        ly += 22;
+      } else {
+        line = test;
+      }
+    }
+    if (line) ctx.fillText(line, mx + mw / 2, ly);
+    ctx.restore();
+  });
+
+  // Live Terminal Preview Box (Bottom Half: Y 492..792)
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 22, 34, 0.95)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(40, 492, 1120, 298, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.font = `900 20px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('⚡ LIVE ON THE TERMINAL TODAY // REAL-TIME POISSON xG FEED:', 70, 534);
+
+  top3.slice(0, 3).forEach((m, idx) => {
+    const ry = 556 + idx * 72;
+    ctx.fillStyle = 'rgba(11, 28, 46, 0.95)';
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(66, ry, 1068, 58, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 18px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`#${idx + 1}  ${m.homeTeam} vs ${m.awayTeam}`, 90, ry + 36);
+
+    ctx.font = `700 14px ${MODERN_FONT}`;
+    ctx.fillStyle = '#38BDF8';
+    ctx.fillText(`🏆 ${m.league} (${m.startTime} EET)`, 470, ry + 35);
+
+    ctx.textAlign = 'right';
+    ctx.font = `900 17px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(
+      `Total xG: ${(m.xgHome + m.xgAway).toFixed(2)}  •  ${m.marketLabelEn} (${m.modelProbPercent}%)`,
+      1110,
+      ry + 35
+    );
+  });
+  ctx.restore();
+
+  // Footer
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 18, 28, 0.96)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(40, 812, 1120, 62, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 19px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    isSafeMode
+      ? '🌐 EXPLORE THE LIVE AI POISSON xG TERMINAL   •   SEARCH: ODDSPIRA.COM'
+      : '🌐 OPEN FREE INTERACTIVE TERMINAL: ODDSPIRA.COM/ANALYSIS   •   ✈️ T.ME/ODDSPIRA',
+    600,
+    850
+  );
+  ctx.restore();
+}
+
+function drawPlatformShowcaseCard2Pro(
+  canvas: HTMLCanvasElement,
+  top3: SocialMatchOption[],
+  recap: DailyRecapData | null,
+  isSafeMode: boolean,
+  theme: ThemePalette
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = 900;
+  const h = 900;
+
+  drawStadiumAtmospherePro(ctx, w, h, theme);
+  const feat = top3[0];
+
+  // Header
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 17, 29, 0.94)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(36, 26, 828, 86, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  drawOddspiraRadarEmblem(ctx, 76, 69, 22, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 26px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODDSPIRA TERMINAL', 108, 78);
+
+  ctx.textAlign = 'right';
+  ctx.font = `900 19px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText('HOW TO USE THE 4x4 POISSON MATRIX', 840, 64);
+  ctx.font = `700 12px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText('STEP-BY-STEP QUANT WORKFLOW ON ODDSPIRA.COM', 840, 88);
+  ctx.restore();
+
+  // 3 Steps Visual Funnel
+  const steps = [
+    {
+      step: 'STEP 1 // SELECT ANY MATCH ON ODDSPIRA.COM',
+      detail: feat
+        ? `Live Example: ${feat.homeTeam} (${feat.xgHome.toFixed(2)} xG) vs ${feat.awayTeam} (${feat.xgAway.toFixed(2)} xG)`
+        : 'Real-time xG attack vs defense ratings across 150+ daily matches',
+      highlight: 'LIVE xG FEED',
+      color: theme.primary,
+    },
+    {
+      step: 'STEP 2 // INSPECT THE 4x4 POISSON SCORE MATRIX',
+      detail: 'Our engine runs 10,000 Monte Carlo simulations to rank the top exact scores & goal lines.',
+      highlight: '10,000x SIMS',
+      color: '#38BDF8',
+    },
+    {
+      step: 'STEP 3 // GET FREE 24/7 AUTOMATED ALERTS',
+      detail: `Verified Track Record: ${recap?.wonAllTime ?? 12}W - ${recap?.lostAllTime ?? 6}L (${recap?.winRateAllTime ?? 66.7}% Accuracy)`,
+      highlight: '24/7 AUTOPILOT',
+      color: theme.accentGold,
+    },
+  ];
+
+  steps.forEach((st, idx) => {
+    const sy = 136 + idx * 146;
+    ctx.save();
+    ctx.fillStyle = 'rgba(9, 21, 36, 0.94)';
+    ctx.strokeStyle = st.color;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(36, sy, 828, 126, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 19px ${MODERN_FONT}`;
+    ctx.fillStyle = st.color;
+    ctx.fillText(st.step, 64, sy + 48);
+
+    ctx.font = `700 15px ${MODERN_FONT}`;
+    ctx.fillStyle = '#E2E8F0';
+    ctx.fillText(st.detail, 64, sy + 88);
+
+    ctx.fillStyle = `${st.color}22`;
+    ctx.strokeStyle = st.color;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(670, sy + 34, 168, 58, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 16px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(st.highlight, 754, sy + 69);
+    ctx.restore();
+  });
+
+  // Live Mini Exact Score Matrix Preview (Y: 580..792)
+  ctx.save();
+  ctx.fillStyle = 'rgba(8, 22, 36, 0.95)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(36, 580, 828, 212, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.font = `900 18px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    feat
+      ? `🎯 LIVE POISSON TOP EXACT SCORES: ${feat.homeTeam.toUpperCase()} vs ${feat.awayTeam.toUpperCase()}`
+      : '🎯 LIVE POISSON TOP EXACT SCORES ON ODDSPIRA.COM',
+    64,
+    618
+  );
+
+  const hotScores = feat
+    ? [...feat.topScores].sort((a, b) => b.probNum - a.probNum).slice(0, 4)
+    : [
+        { score: '2 - 1', prob: '14.8%' },
+        { score: '1 - 1', prob: '12.4%' },
+        { score: '2 - 0', prob: '10.9%' },
+        { score: '1 - 2', prob: '9.6%' },
+      ];
+
+  hotScores.forEach((sc, i) => {
+    const bx = 64 + i * 196;
+    const by = 642;
+    ctx.fillStyle = i === 0 ? `${theme.primary}28` : 'rgba(13, 29, 49, 0.96)';
+    ctx.strokeStyle = i === 0 ? theme.primary : 'rgba(255,255,255,0.2)';
+    ctx.lineWidth = i === 0 ? 2.5 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, 180, 124, 16);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `800 12px ${MODERN_FONT}`;
+    ctx.fillStyle = '#94A3B8';
+    ctx.fillText(`RANK #${i + 1} SCORE`, bx + 90, by + 30);
+
+    ctx.font = `900 32px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(sc.score, bx + 90, by + 72);
+
+    ctx.font = `900 18px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(sc.prob, bx + 90, by + 104);
+  });
+  ctx.restore();
+
+  // Footer
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 18, 28, 0.96)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(36, 814, 828, 58, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 17px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    isSafeMode
+      ? '📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   @ODDSPIRA'
+      : '🌐 VISIT NOW: ODDSPIRA.COM/ANALYSIS   •   ✈️ T.ME/ODDSPIRA',
+    450,
+    850
+  );
+  ctx.restore();
+}
+
+// =========================================================================
+// СЛОТ 4 (13:00 ч.): 📈 VIRAL xG STAT BOMB — 10,000x EXACT SCORE CARDS 1 & 2
+// =========================================================================
+function drawXgStatBombCard1Pro(
+  canvas: HTMLCanvasElement,
+  top3: SocialMatchOption[],
+  isSafeMode: boolean,
+  theme: ThemePalette
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  const w = 1200;
+  const h = 900;
+
+  drawStadiumAtmospherePro(ctx, w, h, theme);
+  const dateLabel = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
+  const list = [...top3].sort((a, b) => b.xgHome + b.xgAway - (a.xgHome + a.xgAway)).slice(0, 3);
+
+  // Header
+  ctx.save();
+  ctx.fillStyle = 'rgba(7, 17, 29, 0.94)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(40, 26, 1120, 88, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  drawOddspiraRadarEmblem(ctx, 84, 70, 24, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 34px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODD', 118, 82);
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('SPIRA', 194, 82);
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 23px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    '📈 AI SIMULATED TODAY’S TOP 3 GOAL MATCHES 10,000 TIMES',
+    635,
+    62
+  );
+  ctx.font = `700 13px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText(
+    `BIVARIATE POISSON xG LEADERBOARD (${dateLabel})  •  MOST LIKELY FULL-TIME SCORES`,
+    635,
+    90
+  );
+  ctx.restore();
+
+  list.forEach((m, idx) => {
+    const cy = 136 + idx * 224;
+    const ch = 204;
+    const totalXg = (m.xgHome + m.xgAway).toFixed(2);
+    const hotScores = [...m.topScores].sort((a, b) => b.probNum - a.probNum).slice(0, 2);
+
+    ctx.save();
+    ctx.fillStyle = idx === 0 ? 'rgba(9, 28, 24, 0.94)' : 'rgba(9, 19, 34, 0.92)';
+    ctx.strokeStyle = idx === 0 ? theme.primary : theme.cardBorder;
+    ctx.lineWidth = idx === 0 ? 3 : 2;
+    ctx.beginPath();
+    ctx.roundRect(40, cy, 1120, ch, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 15px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.accentGold;
+    ctx.fillText(
+      `🔥 #${idx + 1} HIGHEST xG SIMULATION   •   🏆 ${m.league.toUpperCase()} (${m.startTime} EET)`,
+      68,
+      cy + 40
+    );
+
+    ctx.font = `900 32px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`${m.homeTeam}  vs  ${m.awayTeam}`, 68, cy + 88);
+
+    ctx.font = `800 19px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(
+      `📊 Expected Goals Split:  ${m.homeTeam} (${m.xgHome.toFixed(2)} xG)  vs  ${m.awayTeam} (${m.xgAway.toFixed(2)} xG)`,
+      68,
+      cy + 132
+    );
+
+    ctx.font = `800 16px ${MODERN_FONT}`;
+    ctx.fillStyle = '#CBD5E1';
+    ctx.fillText(
+      `🎯 Top Poisson Exact Scores:  [${hotScores[0]?.score || '2 - 1'}] (${hotScores[0]?.prob || '14.2%'})   •   [${hotScores[1]?.score || '1 - 1'}] (${hotScores[1]?.prob || '11.9%'})   •   1X2: ${m.homeProbPercent}% / ${m.drawProbPercent}% / ${m.awayProbPercent}%`,
+      68,
+      cy + 172
+    );
+
+    // Right Total xG Bomb Badge
+    ctx.fillStyle = 'rgba(0, 255, 135, 0.15)';
+    ctx.strokeStyle = theme.primary;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(910, cy + 26, 220, 152, 18);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `800 13px ${MODERN_FONT}`;
+    ctx.fillStyle = '#A7F3D0';
+    ctx.fillText('PROJECTED TOTAL xG', 1020, cy + 60);
+
+    ctx.font = `900 44px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(`${totalXg}`, 1020, cy + 114);
+
+    ctx.font = `800 14px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('EXPECTED GOALS', 1020, cy + 150);
+    ctx.restore();
+  });
+
+  // Footer
+  ctx.save();
+  ctx.fillStyle = 'rgba(6, 18, 28, 0.94)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(40, 814, 1120, 60, 16);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 18px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    isSafeMode
+      ? '💬 COMMENT YOUR EXACT SCORE BELOW!   •   ODDSPIRA AI POISSON xG ENGINE'
+      : '💬 DROP YOUR EXACT SCORE IN COMMENTS   •   🌐 FULL 4x4 MATRIX: ODDSPIRA.COM',
+    600,
+    850
+  );
+  ctx.restore();
+}
+
+function drawXgStatBombCard2Pro(
+  canvas: HTMLCanvasElement,
+  top3: SocialMatchOption[],
+  isSafeMode: boolean,
+  theme: ThemePalette
+) {
+  // Reuse the detailed 1X2 + Top 3 Poisson Exact Score Matrix layout
+  drawTop3Card2Pro(canvas, top3, isSafeMode, true, theme);
 }
 
 

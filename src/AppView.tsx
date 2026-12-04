@@ -45,6 +45,17 @@ export default function AppView() {
     if (path.startsWith('/vip')) return 'vip';
     return 'home';
   });
+
+  useEffect(() => {
+    fetch('/api/traffic/hit', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        path: window.location.pathname + window.location.search,
+        referrer: document.referrer || '',
+      }),
+    }).catch(() => {});
+  }, []);
   const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
   const [selectedCustomMatch, setSelectedCustomMatch] = useState<Match | null>(null);
   const [selectedTeam, setSelectedTeam] = useState<SelectedTeamTarget | null>(null);

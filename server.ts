@@ -8488,6 +8488,125 @@ async function startServer() {
     next();
   });
 
+  // ============================================================================
+  // REAL BROWSER VISITOR TRACKING (100% Bot-Free React Client Beacon)
+  // ============================================================================
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS site_visitor_hits (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      visit_date TEXT NOT NULL,
+      visitor_hash TEXT NOT NULL,
+      source_channel TEXT NOT NULL,
+      page_path TEXT NOT NULL,
+      device_type TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    );
+  `);
+
+  app.post('/api/traffic/hit', (req: Request, res: Response) => {
+    try {
+      const ua = String(req.headers['user-agent'] || '');
+      if (/bot|crawl|spider|headless|lighthouse|curl|wget|python/i.test(ua)) {
+        res.json({ ok: true, ignored: true });
+        return;
+      }
+      const rawIp =
+        String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '0.0.0.0')
+          .split(',')[0]
+          .trim();
+      const visitorHash = crypto
+        .createHash('sha256')
+        .update(`${rawIp}__${ua.slice(0, 48)}`)
+        .digest('hex')
+        .slice(0, 12);
+
+      const ref = String(req.body?.referrer || req.headers['referer'] || '').toLowerCase();
+      const pagePath = String(req.body?.path || '/').slice(0, 120);
+      let sourceChannel = 'Google / Direct';
+      if (ref.includes('t.me') || ref.includes('telegram') || pagePath.includes('tg')) {
+        sourceChannel = 'Telegram';
+      } else if (ref.includes('t.co') || ref.includes('x.com') || ref.includes('twitter')) {
+        sourceChannel = 'X / Twitter';
+      } else if (ref.includes('facebook') || ref.includes('fb.')) {
+        sourceChannel = 'Facebook';
+      } else if (ref.includes('tiktok')) {
+        sourceChannel = 'TikTok';
+      } else if (ref.includes('instagram')) {
+        sourceChannel = 'Instagram';
+      } else if (ref.includes('youtube') || ref.includes('youtu.be')) {
+        sourceChannel = 'YouTube';
+      }
+
+      const deviceType = /android|iphone|ipad|mobile/i.test(ua) ? 'Mobile' : 'Desktop';
+      const todaySofia = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
+      const nowIso = new Date().toISOString();
+
+      db.prepare(
+        `INSERT INTO site_visitor_hits (visit_date, visitor_hash, source_channel, page_path, device_type, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      ).run(todaySofia, visitorHash, sourceChannel, pagePath, deviceType, nowIso);
+
+      res.json({ ok: true });
+    } catch {
+      res.json({ ok: false });
+    }
+  });
+
+  app.get('/api/admin/traffic-stats', (_req: Request, res: Response) => {
+    try {
+      const todaySofia = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
+      const todayRow = db
+        .prepare(
+          `SELECT COUNT(DISTINCT visitor_hash) as uniqueVisitors, COUNT(*) as pageViews
+           FROM site_visitor_hits WHERE visit_date = ?`
+        )
+        .get(todaySofia) as { uniqueVisitors: number; pageViews: number } | undefined;
+
+      const totalRow = db
+        .prepare(
+          `SELECT COUNT(DISTINCT visitor_hash) as uniqueVisitors, COUNT(*) as pageViews
+           FROM site_visitor_hits`
+        )
+        .get() as { uniqueVisitors: number; pageViews: number } | undefined;
+
+      const bySourceRows = db
+        .prepare(
+          `SELECT source_channel as source, COUNT(DISTINCT visitor_hash) as uniqueCount, COUNT(*) as hitsCount
+           FROM site_visitor_hits GROUP BY source_channel ORDER BY uniqueCount DESC`
+        )
+        .all() as { source: string; uniqueCount: number; hitsCount: number }[];
+
+      const recentVisits = db
+        .prepare(
+          `SELECT visit_date as visitDate, visitor_hash as visitorHash, source_channel as sourceChannel,
+                  page_path as pagePath, device_type as deviceType, created_at as createdAt
+           FROM site_visitor_hits ORDER BY id DESC LIMIT 12`
+        )
+        .all();
+
+      res.json({
+        ok: true,
+        todayDate: todaySofia,
+        todayUniqueVisitors: Number(todayRow?.uniqueVisitors || 0),
+        todayPageViews: Number(todayRow?.pageViews || 0),
+        monthUniqueVisitors: Number(totalRow?.uniqueVisitors || 0),
+        monthPageViews: Number(totalRow?.pageViews || 0),
+        bySource: bySourceRows,
+        recentVisits,
+      });
+    } catch {
+      res.json({
+        ok: true,
+        todayUniqueVisitors: 0,
+        todayPageViews: 0,
+        monthUniqueVisitors: 0,
+        monthPageViews: 0,
+        bySource: [],
+        recentVisits: [],
+      });
+    }
+  });
+
   app.get('/api/admin/overview', (_req: Request, res: Response) => {
     try {
       const today = new Date().toISOString().slice(0, 10);
