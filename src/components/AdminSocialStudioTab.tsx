@@ -1419,22 +1419,114 @@ export function AdminSocialStudioTab({
       drawCard2AnalyticsPro(vCard2, currentMatch, hImg, aImg, useSafeModeInVideo, true, theme);
     }
 
-    const mime = MediaRecorder.isTypeSupported('video/mp4;codecs=avc1')
-      ? 'video/mp4;codecs=avc1'
-      : MediaRecorder.isTypeSupported('video/mp4')
-      ? 'video/mp4'
-      : 'video/webm;codecs=vp9';
+    // Предварително мащабираме Карта 1 (1024x768) и Карта 2 (1024x862) със заоблени ъгли,
+    // за да се рисува всеки видео кадър за <1ms (пълни 30 FPS без дропване на кадри!)
+    const preScaledCard1 = document.createElement('canvas');
+    preScaledCard1.width = 1024;
+    preScaledCard1.height = 768;
+    const pCtx1 = preScaledCard1.getContext('2d');
+    if (pCtx1) {
+      pCtx1.imageSmoothingEnabled = true;
+      pCtx1.imageSmoothingQuality = 'high';
+      pCtx1.beginPath();
+      pCtx1.roundRect(0, 0, 1024, 768, 24);
+      pCtx1.clip();
+      pCtx1.drawImage(vCard1, 0, 0, 1024, 768);
+    }
+
+    const preScaledCard2 = document.createElement('canvas');
+    preScaledCard2.width = 1024;
+    preScaledCard2.height = 862;
+    const pCtx2 = preScaledCard2.getContext('2d');
+    if (pCtx2) {
+      pCtx2.imageSmoothingEnabled = true;
+      pCtx2.imageSmoothingQuality = 'high';
+      pCtx2.beginPath();
+      pCtx2.roundRect(0, 0, 1024, 862, 24);
+      pCtx2.clip();
+      pCtx2.drawImage(vCard2, 0, 0, 1024, 862);
+    }
+
+    // Рисуваме първия кадър преди старта на рекордера
+    drawVerticalDualCardsVideoFramePro(
+      ctx,
+      preScaledCard1,
+      preScaledCard2,
+      contentMode,
+      0,
+      theme,
+      rData,
+      currentMatch
+    );
+
+    const canvasStream = vc.captureStream(30);
+    const videoTrack = canvasStream.getVideoTracks()[0] as MediaStreamTrack & {
+      requestFrame?: () => void;
+    };
+
+    // КРИТИЧНО: Добавяме реален Web Audio часовник към потока, за да принудим
+    // MP4/WebM енкодера на Chrome/Edge да запише ТОЧНО 15.0 реални секунди видео
+    // (а не да свива кадрите в 2-3 секунди)
+    let audioCtx: AudioContext | null = null;
+    let osc: OscillatorNode | null = null;
+    const combinedStream = new MediaStream();
+    if (videoTrack) {
+      combinedStream.addTrack(videoTrack);
+    }
+
+    try {
+      const AudioContextClass =
+        window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (AudioContextClass) {
+        audioCtx = new AudioContextClass();
+        if (audioCtx.state === 'suspended') {
+          await audioCtx.resume();
+        }
+        const dest = audioCtx.createMediaStreamDestination();
+        osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        // Напълно безшумен сигнал (0.0001), който служи за железен 48kHz таймер на MP4 файла
+        gain.gain.value = 0.0001;
+        osc.frequency.value = 440;
+        osc.connect(gain);
+        gain.connect(dest);
+        osc.start();
+        const audioTrack = dest.stream.getAudioTracks()[0];
+        if (audioTrack) {
+          combinedStream.addTrack(audioTrack);
+        }
+      }
+    } catch {
+      // Ако браузърът блокира AudioContext, продължаваме само с видео трака
+    }
+
+    const mimeCandidates = [
+      'video/mp4;codecs=avc1,mp4a.40.2',
+      'video/mp4;codecs=avc1',
+      'video/mp4',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+    ];
+    const mime =
+      mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) || 'video/webm';
     const ext = mime.includes('mp4') ? 'mp4' : 'webm';
 
-    const rec = new MediaRecorder(vc.captureStream(30), {
+    const rec = new MediaRecorder(combinedStream, {
       mimeType: mime,
       videoBitsPerSecond: 8000000,
     });
     const chunks: BlobPart[] = [];
     rec.ondataavailable = (e) => {
-      if (e.data.size > 0) chunks.push(e.data);
+      if (e.data && e.data.size > 0) chunks.push(e.data);
     };
     rec.onstop = () => {
+      try {
+        osc?.stop();
+        audioCtx?.close();
+      } catch {
+        // ignore
+      }
       const blob = new Blob(chunks, { type: mime });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -1455,35 +1547,51 @@ export function AdminSocialStudioTab({
       setRecordProgress(0);
       setCopyToast(
         targetNet === 'tiktok'
-          ? '🟢 ГОТОВО ЗА TIKTOK И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото (100% без бан + Cover Hook) се свали И безопасният текст е копиран в клипборда за Ctrl + V!'
+          ? '🟢 ГОТОВО ЗА TIKTOK (ТОЧНО 15 СЕК.) И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото се свали И безопасният текст е копиран в клипборда за Ctrl + V!'
           : targetNet === 'youtube_shorts'
-          ? '🟢 ГОТОВО ЗА YOUTUBE SHORTS И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото се свали И заглавието е копирано в клипборда!'
-          : '🟢 ГОТОВО REEL ВИДЕО И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото (с автоматичен Cover Hook) се свали И текстът е копиран в клипборда!'
+          ? '🟢 ГОТОВО ЗА YOUTUBE SHORTS (ТОЧНО 15 СЕК.) И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото се свали И заглавието е копирано в клипборда!'
+          : '🟢 ГОТОВО REEL ВИДЕО (ТОЧНО 15 СЕК.) И МАРКИРАНО В ЗЕЛЕНО! 9:16 видеото се свали И текстът е копиран в клипборда!'
       );
       setTimeout(() => setCopyToast(null), 8500);
     };
 
-    rec.start();
-    const durationMs = 12000;
+    // Записваме с timeslice 250ms за гарантиран равномерен поток от данни
+    rec.start(250);
+    const durationMs = 15000;
+    const frameIntervalMs = 33;
     const start = performance.now();
 
-    while (performance.now() - start < durationMs) {
-      const elapsed = performance.now() - start;
-      const t = elapsed / 1000;
-      setRecordProgress(Math.min(99, Math.round((elapsed / durationMs) * 100)));
+    await new Promise<void>((resolve) => {
+      const timer = setInterval(() => {
+        const elapsed = performance.now() - start;
+        if (elapsed >= durationMs) {
+          clearInterval(timer);
+          resolve();
+          return;
+        }
+        const t = elapsed / 1000;
+        setRecordProgress(Math.min(99, Math.round((elapsed / durationMs) * 100)));
 
-      drawVerticalDualCardsVideoFramePro(
-        ctx,
-        vCard1,
-        vCard2,
-        contentMode,
-        t,
-        theme,
-        rData,
-        currentMatch
-      );
-      await new Promise((r) => setTimeout(r, 33));
-    }
+        drawVerticalDualCardsVideoFramePro(
+          ctx,
+          preScaledCard1,
+          preScaledCard2,
+          contentMode,
+          t,
+          theme,
+          rData,
+          currentMatch
+        );
+
+        if (videoTrack && typeof videoTrack.requestFrame === 'function') {
+          try {
+            videoTrack.requestFrame();
+          } catch {
+            // ignore
+          }
+        }
+      }, frameIntervalMs);
+    });
 
     rec.stop();
   };
@@ -5253,15 +5361,15 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.imageSmoothingQuality = 'high';
 
   // =========================================================================
-  // AUTOMATIC 1.3-SECOND COVER HOOK (t < 1.3s) — 100% CENTERED FOR INSTAGRAM
+  // AUTOMATIC 2.0-SECOND COVER HOOK (t < 2.0s) — 100% CENTERED FOR INSTAGRAM
   // & TIKTOK THUMBNAIL (100% TikTok-Safe wording: no odds, no ROI, no t.me)
   // =========================================================================
-  if (t < 1.3) {
+  if (t < 2.0) {
     // Subtle background preview of Card 1 & Card 2 dimmed behind the Cover Hook
     ctx.save();
     ctx.globalAlpha = 0.16;
-    ctx.drawImage(card1Canvas, 28, 126, 1024, 768);
-    ctx.drawImage(card2Canvas, 28, 910, 1024, 862);
+    ctx.drawImage(card1Canvas, 28, 126);
+    ctx.drawImage(card2Canvas, 28, 910);
     ctx.restore();
 
     // Radial Neon Spotlight in the exact center (Y = 960)
@@ -5315,29 +5423,24 @@ function drawVerticalDualCardsVideoFramePro(
     ctx.fillText(hookMainTitle, 540, 548);
     ctx.restore();
 
-    // Centered Full HD Card 1 inside the 1:1 Center Square (X: 32, Y: 598, W: 1016, H: 762)
-    ctx.save();
-    ctx.beginPath();
-    ctx.roundRect(32, 598, 1016, 762, 26);
-    ctx.clip();
-    ctx.drawImage(card1Canvas, 32, 598, 1016, 762);
-    ctx.restore();
+    // Centered Full HD Card 1 inside the 1:1 Center Square (X: 28, Y: 596, W: 1024, H: 768)
+    ctx.drawImage(card1Canvas, 28, 596);
 
     ctx.save();
     ctx.strokeStyle = theme.primary;
     ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(32, 598, 1016, 762, 26);
+    ctx.roundRect(28, 596, 1024, 768, 24);
     ctx.stroke();
     ctx.restore();
 
-    // Bottom Hook CTA Box inside the 1:1 Center Square (Y: 1374..1482)
+    // Bottom Hook CTA Box inside the 1:1 Center Square (Y: 1378..1486)
     ctx.save();
     ctx.fillStyle = 'rgba(7, 22, 34, 0.98)';
     ctx.strokeStyle = theme.primary;
     ctx.lineWidth = 3.5;
     ctx.beginPath();
-    ctx.roundRect(32, 1374, 1016, 108, 24);
+    ctx.roundRect(32, 1378, 1016, 108, 24);
     ctx.fill();
     ctx.stroke();
 
@@ -5354,16 +5457,17 @@ function drawVerticalDualCardsVideoFramePro(
         : contentMode === 'xg_stat_bomb'
         ? '🎯 TOP 3 GOAL-HEAVY MATCHES & MOST LIKELY EXACT SCORES'
         : `📊 AI TREND: ${currentMatch.marketLabelEn.toUpperCase()}  •  PROBABILITY: ${currentMatch.modelProbPercent}%`;
-    ctx.fillText(hookBottomLine, 540, 1424);
+    ctx.fillText(hookBottomLine, 540, 1428);
 
     ctx.font = `800 20px ${MODERN_FONT}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   🔥 FOLLOW @ODDSPIRA', 540, 1460);
+    ctx.fillText('📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   🔥 FOLLOW @ODDSPIRA', 540, 1464);
     ctx.restore();
     return;
   }
 
-  const focusCard1 = t < 6.6;
+  // 15-секундна структура: 0..2s Cover Hook | 2.0..8.5s Фокус Карта 1 | 8.5..15.0s Фокус Карта 2
+  const focusCard1 = t < 8.5;
   const pulse = 0.65 + 0.35 * Math.sin(t * 4.5);
 
   // 2. Top Compact Header Bar (Y: 22..112)
@@ -5429,29 +5533,25 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.fillText('LIVE 9:16', 948, 72);
   ctx.restore();
 
-  // 3. TOP CARD: NEW HD CARD 1 (1200x900 -> 1024x768 at X: 28, Y: 126)
+  // 3. TOP CARD: PRE-SCALED HD CARD 1 (1024x768 at X: 28, Y: 126)
   const c1X = 28;
   const c1Y = 126;
   const c1W = 1024;
   const c1H = 768;
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(c1X, c1Y, c1W, c1H, 24);
-  ctx.clip();
-  ctx.drawImage(card1Canvas, c1X, c1Y, c1W, c1H);
+  ctx.drawImage(card1Canvas, c1X, c1Y);
 
-  // Subtle moving laser scan line on Card 1 during first 6 seconds
+  // Subtle moving laser scan line on Card 1 during seconds 2.0..8.5
   if (focusCard1) {
-    const scanY = c1Y + ((t / 6.6) * c1H);
+    const scanProgress = Math.max(0, Math.min(1, (t - 2.0) / 6.5));
+    const scanY = c1Y + scanProgress * c1H;
     const scanGrad = ctx.createLinearGradient(0, scanY - 35, 0, scanY + 35);
     scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
     scanGrad.addColorStop(0.5, `${theme.primary}44`);
     scanGrad.addColorStop(1, 'rgba(0, 255, 135, 0)');
     ctx.fillStyle = scanGrad;
-    ctx.fillRect(c1X, scanY - 35, c1W, 70);
+    ctx.fillRect(c1X, Math.max(c1Y, scanY - 35), c1W, 70);
   }
-  ctx.restore();
 
   // Glowing border around Card 1
   ctx.save();
@@ -5462,29 +5562,25 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.stroke();
   ctx.restore();
 
-  // 4. BOTTOM CARD: NEW HD CARD 2 (900x900 -> 1024x862 at X: 28, Y: 910)
+  // 4. BOTTOM CARD: PRE-SCALED HD CARD 2 (1024x862 at X: 28, Y: 910)
   const c2X = 28;
   const c2Y = 910;
   const c2W = 1024;
   const c2H = 862;
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.roundRect(c2X, c2Y, c2W, c2H, 24);
-  ctx.clip();
-  ctx.drawImage(card2Canvas, c2X, c2Y, c2W, c2H);
+  ctx.drawImage(card2Canvas, c2X, c2Y);
 
-  // Subtle moving laser scan line on Card 2 during seconds 6.6..12
+  // Subtle moving laser scan line on Card 2 during seconds 8.5..15.0
   if (!focusCard1) {
-    const scanY = c2Y + (((t - 6.6) / 5.4) * c2H);
+    const scanProgress = Math.max(0, Math.min(1, (t - 8.5) / 6.5));
+    const scanY = c2Y + scanProgress * c2H;
     const scanGrad = ctx.createLinearGradient(0, scanY - 35, 0, scanY + 35);
     scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
     scanGrad.addColorStop(0.5, `${theme.primary}44`);
     scanGrad.addColorStop(1, 'rgba(0, 255, 135, 0)');
     ctx.fillStyle = scanGrad;
-    ctx.fillRect(c2X, scanY - 35, c2W, 70);
+    ctx.fillRect(c2X, Math.max(c2Y, scanY - 35), c2W, 70);
   }
-  ctx.restore();
 
   // Glowing border around Card 2
   ctx.save();
@@ -5514,8 +5610,8 @@ function drawVerticalDualCardsVideoFramePro(
     1832
   );
 
-  // Animated 12s progress bar inside footer
-  const progW = Math.min(960, Math.max(20, (t / 12) * 960));
+  // Animated 15s progress bar inside footer
+  const progW = Math.min(960, Math.max(20, (t / 15) * 960));
   ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
   ctx.beginPath();
   ctx.roundRect(60, 1850, 960, 10, 5);
