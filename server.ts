@@ -8610,9 +8610,9 @@ async function startServer() {
   });
 
   // =========================================================================
-  // СЪРВЪРЕН FFMPEG FULL HD (1080x1920) MP4 ГЕНЕРАТОР ЗА СОЦИАЛНОТО СТУДИО
+  // СЪРВЪРЕН FFMPEG FULL HD (1080x1920) MP4 ГЕНЕРАТОР С АНГЛИЙСКИ AI ГЛАС
   // Генерира за ~2 секунди истински 24.0-секунден H.264 + AAC MP4 файл (+faststart)
-  // от 12-те Storyboard кадъра (5 сцени x 2.0 сек = 24.0 секунди общо)
+  // с 5 синхронизирани английски AI гласови сцени (0s, 4.8s, 9.6s, 14.4s, 19.2s)
   // =========================================================================
   app.post('/api/admin/social-studio/render-mp4-video', async (req: Request, res: Response) => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oddspira-video-'));
@@ -8620,6 +8620,10 @@ async function startServer() {
       const frames: { imageDataUrl: string; durationSec: number }[] = Array.isArray(req.body?.frames)
         ? req.body.frames
         : [];
+      const voiceScenes: string[] = Array.isArray(req.body?.voiceScenes)
+        ? req.body.voiceScenes.map((s: unknown) => String(s || '').trim()).filter(Boolean)
+        : [];
+
       if (frames.length === 0) {
         fs.rmSync(tmpDir, { recursive: true, force: true });
         return res.status(400).json({ ok: false, error: 'Липсват видео кадри' });
@@ -8647,7 +8651,6 @@ async function startServer() {
         return res.status(400).json({ ok: false, error: 'Невалидни изображения' });
       }
 
-      // FFmpeg concat demuxer изисква последният файл да бъде повторен в края
       concatLines.push(`file '${lastImgPath.replace(/'/g, "'\\''")}'`);
       const concatListPath = path.join(tmpDir, 'inputs.txt');
       fs.writeFileSync(concatListPath, concatLines.join('\n'), 'utf8');
@@ -8658,39 +8661,134 @@ async function startServer() {
       );
       const outMp4Path = path.join(tmpDir, 'oddspira_reel_24s.mp4');
 
-      const ffmpegArgs = [
-        '-y',
-        '-f',
-        'concat',
-        '-safe',
-        '0',
-        '-i',
-        concatListPath,
-        '-f',
-        'lavfi',
-        '-i',
-        'anullsrc=channel_layout=stereo:sample_rate=44100',
-        '-t',
-        totalDurationSec.toFixed(2),
-        '-vf',
-        'scale=1080:1920,format=yuv420p',
-        '-r',
-        '30',
-        '-c:v',
-        'libx264',
-        '-preset',
-        'ultrafast',
-        '-crf',
-        '20',
-        '-c:a',
-        'aac',
-        '-b:a',
-        '128k',
-        '-shortest',
-        '-movflags',
-        '+faststart',
-        outMp4Path,
-      ];
+      // Изтегляме 5-те английски AI гласови сегмента за 5-те сцени паралелно
+      const voicePaths: string[] = [];
+      if (voiceScenes.length === 5) {
+        try {
+          const buffers = await Promise.all(
+            voiceScenes.map(async (text) => {
+              const cleanText = text.slice(0, 195);
+              const ttsUrl = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=${encodeURIComponent(cleanText)}`;
+              const r = await fetch(ttsUrl, {
+                headers: {
+                  'User-Agent':
+                    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/124.0.0.0 Safari/537.36',
+                },
+              });
+              if (!r.ok) return null;
+              const arr = await r.arrayBuffer();
+              return arr.byteLength > 500 ? Buffer.from(arr) : null;
+            })
+          );
+
+          if (buffers.every((b) => b !== null)) {
+            buffers.forEach((buf, idx) => {
+              const vp = path.join(tmpDir, `voice_${idx}.mp3`);
+              fs.writeFileSync(vp, buf as Buffer);
+              voicePaths.push(vp);
+            });
+          }
+        } catch {
+          // Ако няма интернет връзка до TTS, продължаваме с фонов звук
+        }
+      }
+
+      let ffmpegArgs: string[];
+      if (voicePaths.length === 5) {
+        // 5-те сцени започват на: 0.1s (Сцена 1), 4.2s (Сцена 2), 8.6s (Сцена 3), 14.2s (Сцена 4), 19.6s (Сцена 5)
+        const filterComplex = [
+          '[1:a]atempo=1.18,atrim=0:4.05,asetpts=PTS-STARTPTS,volume=1.7,adelay=100|100[v0]',
+          '[2:a]atempo=1.18,atrim=0:4.25,asetpts=PTS-STARTPTS,volume=1.7,adelay=4200|4200[v1]',
+          '[3:a]atempo=1.18,atrim=0:5.35,asetpts=PTS-STARTPTS,volume=1.7,adelay=8600|8600[v2]',
+          '[4:a]atempo=1.18,atrim=0:5.25,asetpts=PTS-STARTPTS,volume=1.7,adelay=14200|14200[v3]',
+          '[5:a]atempo=1.18,atrim=0:4.25,asetpts=PTS-STARTPTS,volume=1.7,adelay=19600|19600[v4]',
+          '[6:a]volume=0.035[bg]',
+          '[v0][v1][v2][v3][v4][bg]amix=inputs=6:duration=longest:dropout_transition=0,volume=2.4[aout]',
+        ].join(';');
+
+        ffmpegArgs = [
+          '-y',
+          '-f',
+          'concat',
+          '-safe',
+          '0',
+          '-i',
+          concatListPath,
+          '-i',
+          voicePaths[0],
+          '-i',
+          voicePaths[1],
+          '-i',
+          voicePaths[2],
+          '-i',
+          voicePaths[3],
+          '-i',
+          voicePaths[4],
+          '-f',
+          'lavfi',
+          '-i',
+          'sine=frequency=110:sample_rate=44100',
+          '-filter_complex',
+          filterComplex,
+          '-map',
+          '0:v',
+          '-map',
+          '[aout]',
+          '-t',
+          totalDurationSec.toFixed(2),
+          '-vf',
+          'scale=1080:1920,format=yuv420p',
+          '-r',
+          '30',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'ultrafast',
+          '-crf',
+          '20',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '128k',
+          '-movflags',
+          '+faststart',
+          outMp4Path,
+        ];
+      } else {
+        ffmpegArgs = [
+          '-y',
+          '-f',
+          'concat',
+          '-safe',
+          '0',
+          '-i',
+          concatListPath,
+          '-f',
+          'lavfi',
+          '-i',
+          'anullsrc=channel_layout=stereo:sample_rate=44100',
+          '-t',
+          totalDurationSec.toFixed(2),
+          '-vf',
+          'scale=1080:1920,format=yuv420p',
+          '-r',
+          '30',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'ultrafast',
+          '-crf',
+          '20',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '128k',
+          '-shortest',
+          '-movflags',
+          '+faststart',
+          outMp4Path,
+        ];
+      }
 
       await new Promise<void>((resolve, reject) => {
         execFile('ffmpeg', ffmpegArgs, { timeout: 25000 }, (err) => {

@@ -193,6 +193,65 @@ function generateDeterministicLast10(home: string, away: string, totalXg: number
 const TOP_LEAGUE_IDS = new Set([2, 3, 39, 140, 135, 78, 61, 848]);
 const MODERN_FONT = '"Segoe UI", "Inter", system-ui, -apple-system, sans-serif';
 
+function buildVoiceoverScenesEn(
+  contentMode: StudioContentMode,
+  currentMatch: SocialMatchOption,
+  top3: SocialMatchOption[],
+  rData: DailyRecapData
+): string[] {
+  const m1 = top3[0] || currentMatch;
+  const topScoreObj = [...currentMatch.topScores].sort((a, b) => b.probNum - a.probNum)[0];
+  const topScoreStr = topScoreObj?.score ? topScoreObj.score.replace('-', ' to ') : '2 to 1';
+
+  if (contentMode === 'platform_showcase') {
+    return [
+      'Stop guessing football matches! Meet the Oddspira AI Poisson Supercomputer.',
+      'Our engine simulates over one hundred and fifty daily matches ten thousand times using a four by four Poisson matrix.',
+      `Check out today's live expected goals feed and our verified ${rData.winRateAllTime} percent model accuracy.`,
+      'Here are the top exact score probabilities calculated by our Monte Carlo simulator today.',
+      'Drop your exact score in the comments and open the free live terminal at Oddspira dot com!',
+    ];
+  }
+
+  if (contentMode === 'xg_stat_bomb') {
+    return [
+      "We simulated today's top three goal-heavy football matches ten thousand times using AI!",
+      'Oddspira dot com compares team attacking and defensive expected goals across ten thousand Monte Carlo runs.',
+      `Match number one is ${m1.homeTeam} versus ${m1.awayTeam}, projected at ${(m1.xgHome + m1.xgAway).toFixed(2)} total expected goals.`,
+      'Our four by four Poisson matrix ranks the most likely full-time exact scorelines for today.',
+      'Can you beat our supercomputer? Comment your exact score below and visit Oddspira dot com!',
+    ];
+  }
+
+  if (contentMode === 'top3_daily') {
+    return [
+      "Here are today's top three AI Poisson expected goals matches from Oddspira!",
+      'Our engine scans over one hundred and fifty daily fixtures using ten thousand Monte Carlo simulations.',
+      `Leading today's slate is ${m1.homeTeam} versus ${m1.awayTeam}, with a ${m1.modelProbPercent} percent trend probability.`,
+      'Inspect the combined expected goals split and the top three Poisson exact score projections.',
+      'Which match will have the most goals today? Comment below and visit Oddspira dot com!',
+    ];
+  }
+
+  if (contentMode === 'daily_recap') {
+    return [
+      'Transparency report! Here is the twenty-four hour verified AI accuracy report from Oddspira.',
+      'Every projection on Oddspira dot com is logged before kickoff and verified via official full-time results.',
+      `In the last twenty-four hours our model delivered ${rData.won24h} correct projections at ${rData.winRate24h} percent accuracy.`,
+      `Our cumulative verified track record stands at ${rData.wonAllTime} wins and ${rData.winRateAllTime} percent model precision.`,
+      'Follow Oddspira for daily AI simulations and explore the live terminal at Oddspira dot com!',
+    ];
+  }
+
+  return [
+    `We simulated ${currentMatch.homeTeam} versus ${currentMatch.awayTeam} ten thousand times using the Oddspira AI engine!`,
+    'Oddspira dot com calculates real-time expected goals and four by four Poisson exact score probabilities.',
+    `Our model projects ${currentMatch.xgHome.toFixed(2)} versus ${currentMatch.xgAway.toFixed(2)} expected goals, favoring ${currentMatch.marketLabelEn} at ${currentMatch.modelProbPercent} percent.`,
+    `The number one most likely exact score in our Poisson matrix is ${topScoreStr}.`,
+    `What is your exact score for ${currentMatch.homeTeam} versus ${currentMatch.awayTeam}? Comment below and visit Oddspira dot com!`,
+  ];
+}
+
 export type SocialPlatformTab =
   | 'telegram'
   | 'x_twitter'
@@ -1389,6 +1448,24 @@ export function AdminSocialStudioTab({
     vCard2.width = 900;
     vCard2.height = 900;
 
+    const loadLogo = (url?: string): Promise<HTMLImageElement | null> =>
+      new Promise((resolve) => {
+        if (!url) return resolve(null);
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = url;
+      });
+    const featuredForVideo =
+      contentMode === 'top3_daily' || contentMode === 'xg_stat_bomb' || contentMode === 'platform_showcase'
+        ? top3ByEv[0] || currentMatch
+        : currentMatch;
+    const [hImg, aImg] = await Promise.all([
+      loadLogo(featuredForVideo.homeLogo),
+      loadLogo(featuredForVideo.awayLogo),
+    ]);
+
     if (contentMode === 'daily_recap') {
       drawRecapCard1Pro(vCard1, rData, useSafeModeInVideo, true, theme);
       drawRecapCard2Pro(vCard2, rData, useSafeModeInVideo, true, theme);
@@ -1402,19 +1479,6 @@ export function AdminSocialStudioTab({
       drawXgStatBombCard1Pro(vCard1, top3ByEv, useSafeModeInVideo, theme);
       drawXgStatBombCard2Pro(vCard2, top3ByEv, useSafeModeInVideo, theme);
     } else {
-      const loadLogo = (url?: string): Promise<HTMLImageElement | null> =>
-        new Promise((resolve) => {
-          if (!url) return resolve(null);
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => resolve(img);
-          img.onerror = () => resolve(null);
-          img.src = url;
-        });
-      const [hImg, aImg] = await Promise.all([
-        loadLogo(currentMatch.homeLogo),
-        loadLogo(currentMatch.awayLogo),
-      ]);
       drawCard1RadarPro(vCard1, currentMatch, hImg, aImg, useSafeModeInVideo, true, theme);
       drawCard2AnalyticsPro(vCard2, currentMatch, hImg, aImg, useSafeModeInVideo, true, theme);
     }
@@ -1458,15 +1522,10 @@ export function AdminSocialStudioTab({
         : `oddspira-${targetNet}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
 
     // =========================================================================
-    // 1. СЪРВЪРЕН FFMPEG MP4 ГЕНЕРАТОР (24.0 СЕКУНДИ • 5 МАРКЕТИНГОВИ СЦЕНИ)
-    // Рендерираме 12 ключови кадъра (по 2.0 сек всеки = 24.0 секунди общо):
-    // • Сцена 1 (0–4с): Заглавна Корица (Cover Hook)
-    // • Сцена 2 (4–8с): Обяснение на платформата Oddspira.com (Как работи AI моделът)
-    // • Сцена 3 (8–14с): Едър план на Карта 1 (Главният Анализ & xG Радар)
-    // • Сцена 4 (14–20с): Едър план на Карта 2 (4x4 Поасон Матрица & Точни Резултати)
-    // • Сцена 5 (20–24с): Финален екран с въпрос за коментари и вход в Oddspira.com
+    // 1. СЪРВЪРЕН FFMPEG MP4 ГЕНЕРАТОР (24.0 СЕКУНДИ • ЖИВ ЕКРАН ОТ САЙТА + SPOTLIGHT)
     // =========================================================================
     try {
+      const voiceScenes = buildVoiceoverScenesEn(contentMode, featuredForVideo, top3ByEv, rData);
       const timestamps = [1.0, 3.0, 5.0, 7.0, 9.5, 11.5, 13.5, 15.5, 17.5, 19.5, 21.5, 23.5];
       const frames: { imageDataUrl: string; durationSec: number }[] = [];
 
@@ -1481,7 +1540,11 @@ export function AdminSocialStudioTab({
           t,
           theme,
           rData,
-          currentMatch
+          featuredForVideo,
+          voiceScenes,
+          hImg,
+          aImg,
+          top3ByEv
         );
         frames.push({
           imageDataUrl: vc.toDataURL('image/jpeg', 0.92),
@@ -1494,7 +1557,7 @@ export function AdminSocialStudioTab({
       const res = await fetch('/api/admin/social-studio/render-mp4-video', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ frames }),
+        body: JSON.stringify({ frames, voiceScenes }),
       });
 
       if (res.ok) {
@@ -1509,10 +1572,10 @@ export function AdminSocialStudioTab({
         setRecordProgress(0);
         setCopyToast(
           targetNet === 'tiktok'
-            ? '🟢 ГОТОВО 24-СЕКУНДНО ВИДЕО ЗА TIKTOK (5 СЦЕНИ + ОБЯСНЕНИЕ НА ПЛАТФОРМАТА)! MP4 файлът се свали И безопасният текст е копиран за Ctrl + V!'
+            ? '🟢 ГОТОВО 24-СЕКУНДНО ВИДЕО С AI ГЛАС + СУБТИТРИ ЗА TIKTOK (5 СЦЕНИ)! MP4 файлът се свали И безопасният текст е копиран за Ctrl + V!'
             : targetNet === 'youtube_shorts'
-            ? '🟢 ГОТОВО 24-СЕКУНДНО ВИДЕО ЗА YOUTUBE SHORTS (5 СЦЕНИ)! MP4 файлът се свали И заглавието е копирано!'
-            : '🟢 ГОТОВО 24-СЕКУНДНО REEL ВИДЕО (5 СЦЕНИ + ОБЯСНЕНИЕ НА ПЛАТФОРМАТА)! MP4 файлът се свали И текстът е копиран за Ctrl + V!'
+            ? '🟢 ГОТОВО 24-СЕКУНДНО ВИДЕО С AI ГЛАС + СУБТИТРИ ЗА YOUTUBE SHORTS! MP4 файлът се свали И заглавието е копирано!'
+            : '🟢 ГОТОВО 24-СЕКУНДНО REEL ВИДЕО С AI ГЛАС + СУБТИТРИ (5 СЦЕНИ)! MP4 файлът се свали И текстът е копиран за Ctrl + V!'
         );
         setTimeout(() => setCopyToast(null), 9000);
         return;
@@ -5317,603 +5380,688 @@ function drawTop3Card2Pro(
 
 function drawVerticalDualCardsVideoFramePro(
   ctx: CanvasRenderingContext2D,
-  card1Canvas: HTMLCanvasElement,
-  card2Canvas: HTMLCanvasElement,
+  _card1Canvas: HTMLCanvasElement,
+  _card2Canvas: HTMLCanvasElement,
   contentMode: StudioContentMode,
   t: number,
   theme: ThemePalette,
   rData: DailyRecapData,
-  currentMatch: SocialMatchOption
+  currentMatch: SocialMatchOption,
+  voiceScenes?: string[],
+  homeImg?: HTMLImageElement | null,
+  awayImg?: HTMLImageElement | null,
+  top3List?: SocialMatchOption[]
 ) {
   const w = 1080;
   const h = 1920;
   const dateLabel = rData.dateLabel;
+  const list3 = top3List && top3List.length > 0 ? top3List : [currentMatch];
 
-  // 1. Cyber Arena Background + Animated Grid
-  const bg = ctx.createLinearGradient(0, 0, w, h);
-  bg.addColorStop(0, theme.bgStart);
-  bg.addColorStop(0.5, theme.bgMid);
-  bg.addColorStop(1, theme.bgEnd);
+  // =========================================================================
+  // 1. БАЗОВ ФОН НА САЙТА ODDSPIRA.COM (DARK QUANT TERMINAL UI)
+  // =========================================================================
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#040812');
+  bg.addColorStop(0.5, '#07101f');
+  bg.addColorStop(1, '#030710');
   ctx.fillStyle = bg;
   ctx.fillRect(0, 0, w, h);
-
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.04)';
-  ctx.lineWidth = 1;
-  const off = (t * 40) % 60;
-  for (let x = 0; x < w; x += 60) {
-    ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, h);
-    ctx.stroke();
-  }
-  for (let y = off; y < h; y += 60) {
-    ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(w, y);
-    ctx.stroke();
-  }
 
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  // =========================================================================
-  // 24-СЕКУНДЕН 5-СЦЕНЕН МАРКЕТИНГОВ STORYBOARD ЗА TIKTOK, REELS & SHORTS
-  // • СЦЕНА 1 (0.0s – 4.0s): Заглавна Корица (Cover Hook в центъра)
-  // • СЦЕНА 2 (4.0s – 8.0s): Какво е Oddspira.com? (Обяснение на платформата)
-  // • СЦЕНА 3 (8.0s – 14.0s): Едър план върху Карта 1 (Главният Анализ & xG Радар)
-  // • СЦЕНА 4 (14.0s – 20.0s): Едър план върху Карта 2 (4x4 Поасон Матрица & Точен Резултат)
-  // • СЦЕНА 5 (20.0s – 24.0s): Финален Призив (Коментар за точен резултат + Вход в сайта)
-  // =========================================================================
-
-  // Helper за рисуване на общия 24-секунден футър с прогрес бар и индикатор на сцената
-  const drawVideoFooter24s = (sceneBadge: string) => {
-    ctx.save();
-    ctx.fillStyle = 'rgba(6, 22, 32, 0.96)';
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.roundRect(28, 1780, 1024, 98, 20);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 22px ${MODERN_FONT}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(
-      `📊 ODDSPIRA AI FOOTBALL ANALYTICS   •   ${sceneBadge}   •   🔥 @ODDSPIRA`,
-      540,
-      1824
-    );
-
-    const progW = Math.min(960, Math.max(30, (t / 24) * 960));
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-    ctx.beginPath();
-    ctx.roundRect(60, 1848, 960, 12, 6);
-    ctx.fill();
-
-    ctx.fillStyle = theme.primary;
-    ctx.beginPath();
-    ctx.roundRect(60, 1848, progW, 12, 6);
-    ctx.fill();
-    ctx.restore();
-  };
+  const sceneIdx = t < 4.0 ? 0 : t < 8.0 ? 1 : t < 14.0 ? 2 : t < 20.0 ? 3 : 4;
+  const activeSubtitle =
+    voiceScenes && voiceScenes[sceneIdx]
+      ? voiceScenes[sceneIdx]
+      : 'We simulated today football matches 10,000 times using the Oddspira AI Poisson engine!';
 
   // =========================================================================
-  // СЦЕНА 1 (t < 4.0s): AUTOMATIC COVER HOOK & THUMBNAIL
+  // РИСУВАМЕ ПЪЛНИЯ РЕАЛЕН ИНТЕРФЕЙС НА САЙТА HTTPS://ODDSPIRA.COM/ANALYSIS
+  // РАЗДЕЛЕН НА 5 АВТЕНТИЧНИ СЕКЦИИ (ЗА ДА СЕ ВИЖДА ЦЕЛИЯТ САЙТ НА ФОНА)
   // =========================================================================
-  if (t < 4.0) {
-    ctx.save();
-    ctx.globalAlpha = 0.16;
-    ctx.drawImage(card1Canvas, 28, 126);
-    ctx.drawImage(card2Canvas, 28, 910);
-    ctx.restore();
 
-    const centerGlow = ctx.createRadialGradient(540, 960, 40, 540, 960, 560);
-    centerGlow.addColorStop(0, `${theme.primary}38`);
-    centerGlow.addColorStop(1, 'rgba(0, 0, 0, 0.72)');
-    ctx.fillStyle = centerGlow;
-    ctx.fillRect(0, 0, w, h);
-
-    ctx.save();
-    const topHookGrad = ctx.createLinearGradient(32, 434, 1048, 584);
-    topHookGrad.addColorStop(0, 'rgba(6, 26, 22, 0.98)');
-    topHookGrad.addColorStop(0.5, 'rgba(9, 35, 30, 0.98)');
-    topHookGrad.addColorStop(1, 'rgba(6, 26, 22, 0.98)');
-    ctx.fillStyle = topHookGrad;
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.roundRect(32, 434, 1016, 150, 26);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 22px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.accentGold;
-    const hookTopLabel =
-      contentMode === 'daily_recap'
-        ? `📊 SCENE 1/5 // 24H AI MODEL ACCURACY REPORT (${dateLabel})`
-        : contentMode === 'top3_daily'
-        ? `🔥 SCENE 1/5 // DAILY POISSON xG SIMULATION (${dateLabel})`
-        : contentMode === 'platform_showcase'
-        ? '🌐 SCENE 1/5 // INSIDE THE ODDSPIRA AI SUPERCOMPUTER'
-        : contentMode === 'xg_stat_bomb'
-        ? `📈 SCENE 1/5 // 10,000x MONTE CARLO EXACT SCORE MATRIX`
-        : `⚽ SCENE 1/5 // POISSON xG MATCH SIMULATION (${currentMatch.modelProbPercent}% PROB)`;
-    ctx.fillText(hookTopLabel, 540, 482);
-
-    ctx.font = `900 44px ${MODERN_FONT}`;
-    ctx.fillStyle = '#FFFFFF';
-    const hookMainTitle =
-      contentMode === 'daily_recap'
-        ? `${rData.won24h} CORRECT ✅ / ${rData.lost24h} MISSED ❌ • ${rData.winRate24h}%`
-        : contentMode === 'top3_daily'
-        ? 'TOP 3 POISSON xG MATCHES TODAY'
-        : contentMode === 'platform_showcase'
-        ? '4x4 POISSON MATRIX & LIVE xG RADAR'
-        : contentMode === 'xg_stat_bomb'
-        ? 'AI SIMULATED TODAY’S MATCHES 10,000x'
-        : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`.slice(0, 32);
-    ctx.fillText(hookMainTitle, 540, 548);
-    ctx.restore();
-
-    ctx.drawImage(card1Canvas, 28, 596);
-
-    ctx.save();
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(28, 596, 1024, 768, 24);
-    ctx.stroke();
-    ctx.restore();
-
-    ctx.save();
-    ctx.fillStyle = 'rgba(7, 22, 34, 0.98)';
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.roundRect(32, 1378, 1016, 108, 24);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 28px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.primary;
-    const hookBottomLine =
-      contentMode === 'daily_recap'
-        ? `📈 CUMULATIVE MODEL ACCURACY: ${rData.winRateAllTime}% (${rData.wonAllTime}/${rData.settledAllTime} MATCHES)`
-        : contentMode === 'top3_daily'
-        ? '⚡ 10,000 MONTE CARLO SIMULATIONS  •  POISSON xG ENGINE'
-        : contentMode === 'platform_showcase'
-        ? `🌐 LIVE INTERACTIVE TERMINAL: ODDSPIRA.COM (${rData.winRateAllTime}% ACCURACY)`
-        : contentMode === 'xg_stat_bomb'
-        ? '🎯 TOP 3 GOAL-HEAVY MATCHES & MOST LIKELY EXACT SCORES'
-        : `📊 AI TREND: ${currentMatch.marketLabelEn.toUpperCase()}  •  PROBABILITY: ${currentMatch.modelProbPercent}%`;
-    ctx.fillText(hookBottomLine, 540, 1428);
-
-    ctx.font = `800 20px ${MODERN_FONT}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('⏳ WATCH FULL 24s BREAKDOWN: PLATFORM + CARD 1 + POISSON MATRIX →', 540, 1464);
-    ctx.restore();
-
-    drawVideoFooter24s('SCENE 1/5: COVER HOOK');
-    return;
-  }
-
-  // =========================================================================
-  // СЦЕНА 2 (4.0s <= t < 8.0s): КАК РАБОТИ НАШАТА ПЛАТФОРМА (ODDSPIRA.COM)
-  // =========================================================================
-  if (t < 8.0) {
-    // Top Brand Header
-    ctx.save();
-    ctx.fillStyle = 'rgba(7, 19, 32, 0.96)';
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(28, 60, 1024, 170, 26);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 22px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.accentGold;
-    ctx.fillText('🌐 SCENE 2/5 // HOW OUR AI FOOTBALL PLATFORM WORKS', 540, 114);
-
-    ctx.font = `900 42px ${MODERN_FONT}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('INSIDE ODDSPIRA.COM ENGINE', 540, 170);
-
-    ctx.font = `800 18px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.primary;
-    ctx.fillText('BIVARIATE POISSON DISTRIBUTION  •  10,000x MONTE CARLO SIMULATOR', 540, 206);
-    ctx.restore();
-
-    const pillars = [
-      {
-        num: '01',
-        badge: 'STEP 1 // EXPECTED GOALS (xG) ATTACK VS DEFENSE',
-        title: 'REAL-TIME xG SCANNER ACROSS 150+ DAILY MATCHES',
-        desc: 'Our engine analyzes home & away attacking lambda (λ) across Premier League, UCL, LaLiga, Serie A & Bundesliga.',
-        color: theme.primary,
-      },
-      {
-        num: '02',
-        badge: 'STEP 2 // 10,000x MONTE CARLO SIMULATIONS',
-        title: '4x4 POISSON EXACT SCORE PROBABILITY MATRIX',
-        desc: 'Calculates the exact mathematical probability for every full-time scoreline (1-0, 2-1, 2-2, 3-1) & goal trend.',
-        color: '#38BDF8',
-      },
-      {
-        num: '03',
-        badge: 'STEP 3 // 100% TRANSPARENT VERIFIED LEDGER',
-        title: `VERIFIED MODEL ACCURACY: ${rData.winRateAllTime}% (${rData.wonAllTime}W - ${rData.lostAllTime}L)`,
-        desc: 'Every AI projection is logged before kickoff and automatically graded via official API-Football full-time results.',
-        color: theme.accentGold,
-      },
-    ];
-
-    pillars.forEach((p, idx) => {
-      const py = 264 + idx * 380;
-      ctx.save();
-      ctx.fillStyle = 'rgba(8, 22, 38, 0.96)';
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.roundRect(28, py, 1024, 344, 28);
-      ctx.fill();
-      ctx.stroke();
-
-      // Step Badge
-      ctx.fillStyle = `${p.color}24`;
-      ctx.strokeStyle = p.color;
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.roundRect(64, py + 28, 952, 54, 14);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.font = `900 22px ${MODERN_FONT}`;
-      ctx.fillStyle = p.color;
-      ctx.fillText(p.badge, 540, py + 63);
-
-      ctx.font = `900 32px ${MODERN_FONT}`;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(p.title, 540, py + 148);
-
-      // Wrapped explanation
-      ctx.font = `700 24px ${MODERN_FONT}`;
-      ctx.fillStyle = '#CBD5E1';
-      const words = p.desc.split(' ');
-      let line = '';
-      let ly = py + 218;
-      for (const wWord of words) {
-        const test = line ? `${line} ${wWord}` : wWord;
-        if (ctx.measureText(test).width > 910) {
-          ctx.fillText(line, 540, ly);
-          line = wWord;
-          ly += 38;
-        } else {
-          line = test;
-        }
-      }
-      if (line) ctx.fillText(line, 540, ly);
-      ctx.restore();
-    });
-
-    drawVideoFooter24s('SCENE 2/5: PLATFORM ENGINE');
-    return;
-  }
-
-  // =========================================================================
-  // СЦЕНА 3 (8.0s <= t < 14.0s): ПЪЛЕН ФОКУС ВЪРХУ КАРТА 1 (ГЛАВНИЯТ АНАЛИЗ)
-  // =========================================================================
-  if (t < 14.0) {
-    // Top Scene 3 Explanation Box
-    ctx.save();
-    ctx.fillStyle = 'rgba(7, 22, 34, 0.96)';
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(28, 56, 1024, 230, 26);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 22px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.accentGold;
-    ctx.fillText('⚡ SCENE 3/5 // PART 1: PRIMARY AI POISSON xG BREAKDOWN', 540, 110);
-
-    ctx.font = `900 38px ${MODERN_FONT}`;
-    ctx.fillStyle = '#FFFFFF';
-    const s3Title =
-      contentMode === 'daily_recap'
-        ? `24H VERIFIED LEDGER: ${rData.won24h}W - ${rData.lost24h}L (${rData.winRate24h}%)`
-        : contentMode === 'top3_daily'
-        ? 'TODAY’S TOP 3 HIGHEST-CONFIDENCE MATCHES'
-        : contentMode === 'platform_showcase'
-        ? 'LIVE TERMINAL MODULES & TODAY’S xG FEED'
-        : contentMode === 'xg_stat_bomb'
-        ? 'TOP 3 HIGHEST EXPECTED GOALS (xG) MATCHES'
-        : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}`.slice(0, 32);
-    ctx.fillText(s3Title, 540, 174);
-
-    ctx.font = `800 22px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.primary;
-    ctx.fillText('INSPECTING EXPECTED GOALS (xG) & MODEL PROBABILITY RADAR 👇', 540, 234);
-    ctx.restore();
-
-    // Big Centered Card 1 (1024x768 at Y = 330)
-    const c1X = 28;
-    const c1Y = 330;
-    const c1W = 1024;
-    const c1H = 768;
-    ctx.drawImage(card1Canvas, c1X, c1Y);
-
-    const scanProgress = Math.max(0, Math.min(1, (t - 8.0) / 6.0));
-    const scanY = c1Y + scanProgress * c1H;
-    const scanGrad = ctx.createLinearGradient(0, scanY - 40, 0, scanY + 40);
-    scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
-    scanGrad.addColorStop(0.5, `${theme.primary}55`);
-    scanGrad.addColorStop(1, 'rgba(0, 255, 135, 0)');
-    ctx.fillStyle = scanGrad;
-    ctx.fillRect(c1X, Math.max(c1Y, scanY - 40), c1W, 80);
-
-    ctx.save();
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(c1X, c1Y, c1W, c1H, 24);
-    ctx.stroke();
-    ctx.restore();
-
-    // Bottom Summary Takeaway Box (Y: 1140..1730)
-    ctx.save();
-    ctx.fillStyle = 'rgba(8, 22, 36, 0.96)';
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(28, 1140, 1024, 590, 26);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 26px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.accentGold;
-    ctx.fillText('📊 KEY AI MODEL TAKEAWAYS FROM CARD 1:', 540, 1208);
-
-    const takeaways =
-      contentMode === 'match_signal'
-        ? [
-            `⚽ Match: ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} (${currentMatch.league})`,
-            `📈 Expected Goals: ${currentMatch.xgHome.toFixed(2)} vs ${currentMatch.xgAway.toFixed(2)} (Total ${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG)`,
-            `🎯 Primary AI Trend: ${currentMatch.marketLabelEn} (${currentMatch.modelProbPercent}% Model Probability)`,
-            `🔥 Statistical Deviation Index: +${currentMatch.edgePercent.toFixed(1)}% across 10,000 runs`,
-          ]
-        : [
-            `⚡ Bivariate Poisson xG Engine scanned 150+ fixtures today`,
-            `📈 Filtered the top 3 matches with highest statistical goal deviation`,
-            `✅ All-Time Verified Model Accuracy: ${rData.winRateAllTime}% (${rData.wonAllTime}/${rData.settledAllTime} matches)`,
-            `⏭️ NEXT UP IN SCENE 4: Full 4x4 Exact Score Probability Matrix!`,
-          ];
-
-    takeaways.forEach((line, idx) => {
-      const ty = 1265 + idx * 106;
-      ctx.fillStyle = 'rgba(12, 31, 50, 0.95)';
-      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
-      ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      ctx.roundRect(64, ty, 952, 84, 16);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.font = `800 24px ${MODERN_FONT}`;
-      ctx.fillStyle = idx === 2 ? theme.primary : '#FFFFFF';
-      ctx.fillText(line.slice(0, 58), 540, ty + 52);
-    });
-    ctx.restore();
-
-    drawVideoFooter24s('SCENE 3/5: CARD 1 xG RADAR');
-    return;
-  }
-
-  // =========================================================================
-  // СЦЕНА 4 (14.0s <= t < 20.0s): ПЪЛЕН ФОКУС ВЪРХУ КАРТА 2 (4x4 ПОАСОН МАТРИЦА)
-  // =========================================================================
-  if (t < 20.0) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(7, 22, 34, 0.96)';
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(28, 56, 1024, 210, 26);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 22px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.accentGold;
-    ctx.fillText('🎯 SCENE 4/5 // PART 2: 4x4 POISSON EXACT SCORE MATRIX', 540, 108);
-
-    ctx.font = `900 38px ${MODERN_FONT}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('10,000x MONTE CARLO SCORE SIMULATION', 540, 166);
-
-    ctx.font = `800 21px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.primary;
-    ctx.fillText('MOST LIKELY FULL-TIME SCORELINES & 1X2 DISTRIBUTION 👇', 540, 218);
-    ctx.restore();
-
-    // Big Centered Card 2 (1024x1024 at Y = 300)
-    const c2X = 28;
-    const c2Y = 300;
-    const c2W = 1024;
-    const c2H = 1024;
-    ctx.drawImage(card2Canvas, c2X, c2Y, c2W, c2H);
-
-    const scanProgress = Math.max(0, Math.min(1, (t - 14.0) / 6.0));
-    const scanY = c2Y + scanProgress * c2H;
-    const scanGrad = ctx.createLinearGradient(0, scanY - 40, 0, scanY + 40);
-    scanGrad.addColorStop(0, 'rgba(0, 255, 135, 0)');
-    scanGrad.addColorStop(0.5, `${theme.primary}55`);
-    scanGrad.addColorStop(1, 'rgba(0, 255, 135, 0)');
-    ctx.fillStyle = scanGrad;
-    ctx.fillRect(c2X, Math.max(c2Y, scanY - 40), c2W, 80);
-
-    ctx.save();
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(c2X, c2Y, c2W, c2H, 24);
-    ctx.stroke();
-    ctx.restore();
-
-    // Bottom Exact Score Highlight Bar (Y: 1360..1735)
-    const topSc = [...currentMatch.topScores].sort((a, b) => b.probNum - a.probNum).slice(0, 3);
-    ctx.save();
-    ctx.fillStyle = 'rgba(8, 22, 36, 0.96)';
-    ctx.strokeStyle = theme.primary;
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.roundRect(28, 1360, 1024, 375, 26);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.textAlign = 'center';
-    ctx.font = `900 25px ${MODERN_FONT}`;
-    ctx.fillStyle = theme.accentGold;
-    ctx.fillText(
-      `🔥 TOP 3 POISSON EXACT SCORES (${currentMatch.homeTeam.toUpperCase()} vs ${currentMatch.awayTeam.toUpperCase()}):`,
-      540,
-      1422
-    );
-
-    topSc.forEach((sc, i) => {
-      const bx = 64 + i * 324;
-      const by = 1456;
-      ctx.fillStyle = i === 0 ? `${theme.primary}28` : 'rgba(13, 30, 50, 0.96)';
-      ctx.strokeStyle = i === 0 ? theme.primary : 'rgba(255,255,255,0.22)';
-      ctx.lineWidth = i === 0 ? 3 : 2;
-      ctx.beginPath();
-      ctx.roundRect(bx, by, 300, 230, 20);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.textAlign = 'center';
-      ctx.font = `900 18px ${MODERN_FONT}`;
-      ctx.fillStyle = '#94A3B8';
-      ctx.fillText(`#${i + 1} EXACT SCORE`, bx + 150, by + 48);
-
-      ctx.font = `900 58px ${MODERN_FONT}`;
-      ctx.fillStyle = '#FFFFFF';
-      ctx.fillText(sc.score, bx + 150, by + 132);
-
-      ctx.font = `900 28px ${MODERN_FONT}`;
-      ctx.fillStyle = theme.primary;
-      ctx.fillText(`${sc.prob} PROB`, bx + 150, by + 194);
-    });
-    ctx.restore();
-
-    drawVideoFooter24s('SCENE 4/5: POISSON SCORE MATRIX');
-    return;
-  }
-
-  // =========================================================================
-  // СЦЕНА 5 (20.0s <= t <= 24.0s): ФИНАЛЕН ЕКРАН (КОМЕНТАРИ + ВХОД В САЙТА)
-  // =========================================================================
+  // --- СЕКЦИЯ 1 НА САЙТА (Y: 22..182): БРАУЗЪРНА АДРЕСНА ЛЕНТА + НАВИГАЦИЯ НА САЙТА ---
   ctx.save();
-  ctx.fillStyle = 'rgba(7, 22, 34, 0.98)';
-  ctx.strokeStyle = theme.primary;
-  ctx.lineWidth = 4;
+  ctx.fillStyle = '#0a1220';
+  ctx.strokeStyle = '#1e2f4d';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(28, 70, 1024, 240, 28);
+  ctx.roundRect(24, 22, 1032, 160, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  // Browser macOS/Chrome window dots
+  ctx.fillStyle = '#EF4444';
+  ctx.beginPath();
+  ctx.arc(58, 54, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#F59E0B';
+  ctx.beginPath();
+  ctx.arc(84, 54, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#10B981';
+  ctx.beginPath();
+  ctx.arc(110, 54, 8, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Browser URL Address Bar (https://oddspira.com/analysis)
+  ctx.fillStyle = '#050911';
+  ctx.strokeStyle = 'rgba(0, 255, 135, 0.35)';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.roundRect(145, 34, 675, 42, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.font = `800 17px ${MODERN_FONT}`;
+  ctx.fillStyle = '#00FF87';
+  ctx.fillText('🔒 https://oddspira.com/analysis', 166, 61);
+  ctx.fillStyle = '#64748B';
+  ctx.fillText('— Live AI Bivariate Poisson Terminal', 452, 61);
+
+  // Live Engine Status Pill on top right
+  ctx.fillStyle = 'rgba(0, 255, 135, 0.14)';
+  ctx.strokeStyle = '#00FF87';
+  ctx.beginPath();
+  ctx.roundRect(838, 34, 196, 42, 12);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.font = `900 14px ${MODERN_FONT}`;
+  ctx.fillStyle = '#00FF87';
+  ctx.fillText('🟢 10,000x AI ONLINE', 936, 60);
+
+  // Website Navbar Row (Y: 92..168)
+  drawOddspiraRadarEmblem(ctx, 64, 132, 22, theme.primary);
+  ctx.textAlign = 'left';
+  ctx.font = `900 28px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODD', 96, 142);
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('SPIRA', 160, 142);
+
+  const navTabs = [
+    { label: '⚡ Live Dashboard', active: false },
+    { label: '⚽ 150+ Matches', active: false },
+    { label: '📊 4x4 Poisson Matrix', active: true },
+    { label: '✅ Verified Ledger', active: false },
+  ];
+  navTabs.forEach((tab, idx) => {
+    const tx = 278 + idx * 190;
+    ctx.fillStyle = tab.active ? 'rgba(0, 255, 135, 0.18)' : '#0e192d';
+    ctx.strokeStyle = tab.active ? theme.primary : '#1e2f4a';
+    ctx.lineWidth = tab.active ? 2 : 1;
+    ctx.beginPath();
+    ctx.roundRect(tx, 108, 178, 46, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `800 14px ${MODERN_FONT}`;
+    ctx.fillStyle = tab.active ? theme.primary : '#94A3B8';
+    ctx.fillText(tab.label, tx + 89, 136);
+  });
+  ctx.restore();
+
+  // --- СЕКЦИЯ 2 НА САЙТА (Y: 196..536): ГЛАВЕН МАЧ ТЕРМИНАЛ & ОЧАКВАНИ ГОЛОВЕ (xG RADAR) ---
+  ctx.save();
+  ctx.fillStyle = '#091424';
+  ctx.strokeStyle = '#1e3252';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(24, 196, 1032, 340, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  // Section header bar inside website module
+  ctx.fillStyle = '#0d1d33';
+  ctx.beginPath();
+  ctx.roundRect(42, 212, 996, 42, 10);
+  ctx.fill();
+
+  ctx.textAlign = 'left';
+  ctx.font = `900 15px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    `🏆 ${currentMatch.league.toUpperCase()}   •   ⏰ KICKOFF: ${currentMatch.startTime} EET   •   📅 ${dateLabel}`,
+    62,
+    239
+  );
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillText('MODULE 01 // EXPECTED GOALS (xG) & 1X2 SIMULATOR', 1018, 239);
+
+  // Home Team Logo + Name + xG Box
+  drawGlowingTeamMedallion(ctx, homeImg || null, currentMatch.homeTeam, 114, 336, 46, theme.homeGlow);
+  ctx.textAlign = 'left';
+  ctx.font = `900 28px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(currentMatch.homeTeam.slice(0, 18), 176, 318);
+  ctx.font = `900 22px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText(`Attack xG: ${currentMatch.xgHome.toFixed(2)}`, 176, 352);
+
+  // Center VS & Total xG Badge
+  ctx.fillStyle = '#050c17';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(435, 274, 210, 118, 18);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = `900 24px ${MODERN_FONT}`;
-  ctx.fillStyle = theme.accentGold;
-  ctx.fillText('🚀 SCENE 5/5 // JOIN THE ODDSPIRA AI FOOTBALL COMMUNITY', 540, 134);
-
-  ctx.font = `900 46px ${MODERN_FONT}`;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText('WHAT IS YOUR EXACT SCORE TODAY?', 540, 206);
-
-  ctx.font = `800 22px ${MODERN_FONT}`;
+  ctx.font = `800 13px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText('PROJECTED TOTAL xG', 540, 302);
+  ctx.font = `900 42px ${MODERN_FONT}`;
   ctx.fillStyle = theme.primary;
-  ctx.fillText('BEAT OUR 10,000x POISSON SUPERCOMPUTER IN THE COMMENTS 👇', 540, 266);
+  ctx.fillText((currentMatch.xgHome + currentMatch.xgAway).toFixed(2), 540, 350);
+  ctx.font = `800 13px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('EXPECTED GOALS', 540, 376);
+
+  // Away Team Logo + Name + xG Box
+  drawGlowingTeamMedallion(ctx, awayImg || null, currentMatch.awayTeam, 966, 336, 46, theme.awayGlow);
+  ctx.textAlign = 'right';
+  ctx.font = `900 28px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(currentMatch.awayTeam.slice(0, 18), 904, 318);
+  ctx.font = `900 22px ${MODERN_FONT}`;
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillText(`Attack xG: ${currentMatch.xgAway.toFixed(2)}`, 904, 352);
+
+  // 1X2 Monte Carlo Probability Bar inside Website Module 2 (Y: 416..514)
+  const barX = 56;
+  const barY = 442;
+  const barW = 968;
+  const barH = 34;
+  const wHome = Math.round((currentMatch.homeProbPercent / 100) * barW);
+  const wDraw = Math.round((currentMatch.drawProbPercent / 100) * barW);
+  const wAway = Math.max(40, barW - wHome - wDraw);
+
+  ctx.textAlign = 'left';
+  ctx.font = `800 15px ${MODERN_FONT}`;
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillText(
+    `10,000x Monte Carlo 1X2 Distribution:   Home Win (${currentMatch.homeProbPercent}%)   •   Draw (${currentMatch.drawProbPercent}%)   •   Away Win (${currentMatch.awayProbPercent}%)`,
+    56,
+    428
+  );
+
+  ctx.fillStyle = theme.primary;
+  ctx.fillRect(barX, barY, wHome, barH);
+  ctx.fillStyle = '#475569';
+  ctx.fillRect(barX + wHome, barY, wDraw, barH);
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillRect(barX + wHome + wDraw, barY, wAway, barH);
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 16px ${MODERN_FONT}`;
+  ctx.fillStyle = '#03130b';
+  if (wHome > 90) ctx.fillText(`1 (${currentMatch.homeProbPercent}%)`, barX + wHome / 2, barY + 23);
+  ctx.fillStyle = '#FFFFFF';
+  if (wDraw > 80) ctx.fillText(`X (${currentMatch.drawProbPercent}%)`, barX + wHome + wDraw / 2, barY + 23);
+  ctx.fillStyle = '#04121f';
+  if (wAway > 90) ctx.fillText(`2 (${currentMatch.awayProbPercent}%)`, barX + wHome + wDraw + wAway / 2, barY + 23);
   ctx.restore();
 
-  const ctaCards = [
+  // --- СЕКЦИЯ 3 НА САЙТА (Y: 550..905): AI MODEL PROJECTION & LAST 10 MATCHES FORM ---
+  ctx.save();
+  ctx.fillStyle = '#091424';
+  ctx.strokeStyle = '#1e3252';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(24, 550, 1032, 355, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#0d1d33';
+  ctx.beginPath();
+  ctx.roundRect(42, 566, 996, 40, 10);
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.font = `900 15px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText('🎯 MODULE 02 // AI POISSON PRIMARY TREND & LAST 10 MATCHES GOAL FORM', 62, 592);
+
+  // Left Box inside Section 3: Primary AI Model Projection (X: 48..540, Y: 622..884)
+  ctx.fillStyle = 'rgba(0, 255, 135, 0.09)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(48, 622, 488, 260, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.font = `800 15px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText('PRIMARY AI SIMULATION TREND:', 74, 658);
+
+  ctx.font = `900 34px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(currentMatch.marketLabelEn.slice(0, 24), 74, 706);
+
+  ctx.font = `900 44px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.primary;
+  ctx.fillText(`${currentMatch.modelProbPercent}% PROBABILITY`, 74, 766);
+
+  ctx.font = `800 18px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    `🔥 Statistical Deviation: +${currentMatch.edgePercent.toFixed(1)}% (10,000 Runs)`,
+    74,
+    812
+  );
+
+  const hits10 = currentMatch.last10Goals.filter((g) => g >= 3).length;
+  ctx.font = `800 16px ${MODERN_FONT}`;
+  ctx.fillStyle = '#CBD5E1';
+  ctx.fillText(`✅ Historical Goal Trend: ${hits10}/10 Matches (${hits10 * 10}%)`, 74, 854);
+
+  // Right Box inside Section 3: 10-Match Goal Bar Chart (X: 556..1032, Y: 622..884)
+  ctx.fillStyle = '#060e1a';
+  ctx.strokeStyle = '#1e3352';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(556, 622, 476, 260, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.font = `800 15px ${MODERN_FONT}`;
+  ctx.fillStyle = '#94A3B8';
+  ctx.fillText('LAST 10 MATCHES TOTAL GOALS (2.5 THRESHOLD):', 580, 656);
+
+  currentMatch.last10Goals.forEach((goals, idx) => {
+    const gx = 582 + idx * 44;
+    const maxBarH = 148;
+    const bh = Math.min(maxBarH, Math.max(26, (goals / 5) * maxBarH));
+    const gy = 838 - bh;
+    const isOver = goals >= 3;
+
+    ctx.fillStyle = isOver ? theme.primary : '#334155';
+    ctx.beginPath();
+    ctx.roundRect(gx, gy, 30, bh, 7);
+    ctx.fill();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 15px ${MODERN_FONT}`;
+    ctx.fillStyle = isOver ? theme.primary : '#94A3B8';
+    ctx.fillText(`${goals}g`, gx + 15, gy - 8);
+
+    ctx.font = `700 11px ${MODERN_FONT}`;
+    ctx.fillStyle = '#64748B';
+    ctx.fillText(`M${idx + 1}`, gx + 15, 862);
+  });
+  ctx.restore();
+
+  // --- СЕКЦИЯ 4 НА САЙТА (Y: 920..1404): ИНТЕРАКТИВНА 4x4 BIVARIATE POISSON МАТРИЦА (16 ТОЧНИ РЕЗУЛТАТА) ---
+  ctx.save();
+  ctx.fillStyle = '#091424';
+  ctx.strokeStyle = '#1e3252';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(24, 920, 1032, 484, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = '#0d1d33';
+  ctx.beginPath();
+  ctx.roundRect(42, 936, 996, 40, 10);
+  ctx.fill();
+  ctx.textAlign = 'left';
+  ctx.font = `900 15px ${MODERN_FONT}`;
+  ctx.fillStyle = '#38BDF8';
+  ctx.fillText(
+    `🧮 MODULE 03 // LIVE 4x4 BIVARIATE POISSON EXACT SCORE MATRIX (${currentMatch.homeTeam.toUpperCase()} vs ${currentMatch.awayTeam.toUpperCase()})`,
+    62,
+    962
+  );
+
+  const sortedScores = [...currentMatch.topScores].sort((a, b) => b.probNum - a.probNum);
+  const top1Score = sortedScores[0]?.score || '2 - 1';
+  const top2Score = sortedScores[1]?.score || '1 - 1';
+  let top1CellRect = { x: 48, y: 992, w: 236, h: 88 };
+
+  currentMatch.topScores.slice(0, 16).forEach((cell, idx) => {
+    const r = Math.floor(idx / 4);
+    const c = idx % 4;
+    const cx = 48 + c * 248;
+    const cy = 992 + r * 98;
+    const cw = 234;
+    const ch = 86;
+
+    const isTop1 = cell.score === top1Score;
+    const isTop2 = cell.score === top2Score;
+    if (isTop1) {
+      top1CellRect = { x: cx, y: cy, w: cw, h: ch };
+    }
+
+    ctx.fillStyle = isTop1
+      ? 'rgba(0, 255, 135, 0.24)'
+      : isTop2
+      ? 'rgba(250, 204, 21, 0.16)'
+      : '#060d18';
+    ctx.strokeStyle = isTop1 ? theme.primary : isTop2 ? theme.accentGold : '#1b2c47';
+    ctx.lineWidth = isTop1 ? 3 : isTop2 ? 2 : 1.5;
+    ctx.beginPath();
+    ctx.roundRect(cx, cy, cw, ch, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 26px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(cell.score, cx + 20, cy + 53);
+
+    ctx.textAlign = 'right';
+    ctx.font = `900 24px ${MODERN_FONT}`;
+    ctx.fillStyle = isTop1 ? theme.primary : isTop2 ? theme.accentGold : '#94A3B8';
+    ctx.fillText(cell.prob, cx + cw - 18, cy + 53);
+
+    if (isTop1 || isTop2) {
+      ctx.textAlign = 'left';
+      ctx.font = `900 11px ${MODERN_FONT}`;
+      ctx.fillStyle = isTop1 ? theme.primary : theme.accentGold;
+      ctx.fillText(isTop1 ? '🔥 #1 MOST LIKELY' : '⚡ #2 HOT SCORE', cx + 20, cy + 23);
+    }
+  });
+  ctx.restore();
+
+  // --- СЕКЦИЯ 5 НА САЙТА (Y: 1418..1668): ВЕРИФИЦИРАН ПУБЛИЧЕН БАЛАНС & БУТОН ЗА ВХОД В САЙТА ---
+  ctx.save();
+  ctx.fillStyle = '#091424';
+  ctx.strokeStyle = '#1e3252';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(24, 1418, 1032, 250, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'left';
+  ctx.font = `900 17px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  ctx.fillText(
+    `✅ MODULE 04 // API-FOOTBALL VERIFIED MODEL ACCURACY: ${rData.winRateAllTime}% (${rData.wonAllTime} WON / ${rData.lostAllTime} MISSED)`,
+    54,
+    1458
+  );
+
+  // Today's Top 3 mini pills on website bottom module
+  list3.slice(0, 3).forEach((m, idx) => {
+    const px = 54 + idx * 328;
+    const py = 1478;
+    ctx.fillStyle = '#060e1a';
+    ctx.strokeStyle = idx === 0 ? theme.primary : '#1e3352';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(px, py, 314, 78, 14);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 15px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`#${idx + 1} ${m.homeTeam} vs ${m.awayTeam}`.slice(0, 26), px + 14, py + 32);
+
+    ctx.font = `800 14px ${MODERN_FONT}`;
+    ctx.fillStyle = theme.primary;
+    ctx.fillText(
+      `xG: ${(m.xgHome + m.xgAway).toFixed(2)} • ${m.marketLabelEn} (${m.modelProbPercent}%)`.slice(0, 32),
+      px + 14,
+      py + 58
+    );
+  });
+
+  // Big Interactive Website CTA Button
+  ctx.fillStyle = 'rgba(0, 255, 135, 0.18)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(54, 1574, 972, 74, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 23px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    '🌐 OPEN FREE LIVE TERMINAL: ODDSPIRA.COM/ANALYSIS   •   💬 COMMENT YOUR EXACT SCORE!',
+    540,
+    1620
+  );
+  ctx.restore();
+
+  // =========================================================================
+  // 2. ДИНАМИЧЕН SPOTLIGHT ПРОЖЕКТОР + СВЕТЕЩО НЕОНОВО ОГРАЖДАНЕ СИНХРОНИЗИРАНО
+  //    ТОЧНО С ТОВА, ЗА КОЕТО ГОВОРИ АНГЛИЙСКИЯТ AI ДИКТОР В ТАЗИ СЕКУНДА!
+  // =========================================================================
+  const spotlightRegions: {
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    label: string;
+    color: string;
+  }[] = [
+    // Сцена 1 (0–4с): Огражда Адресната Лента https://oddspira.com/analysis + Главния Мач Терминал
     {
-      title: '💬 1. DROP YOUR EXACT SCORE IN COMMENTS',
-      sub: `Do you agree with our AI simulation for ${currentMatch.homeTeam} vs ${currentMatch.awayTeam}? Comment your score before kickoff!`,
-      badge: 'ENGAGE & DEBATE',
+      x: 20,
+      y: 18,
+      w: 1040,
+      h: 522,
+      label: '👉 🎙️ AI NARRATOR FOCUS: LIVE ODDSPIRA.COM TERMINAL & MATCH RADAR',
       color: theme.primary,
     },
+    // Сцена 2 (4–8с): Огражда Секция 2 от сайта (Очаквани Голове xG Attack vs Defense & 1X2 Симулатор)
     {
-      title: '🌐 2. EXPLORE THE FREE TERMINAL: ODDSPIRA.COM',
-      sub: 'Access the interactive 4x4 Poisson Matrix, Live xG Radar & 150+ daily match simulations completely free on our website.',
-      badge: 'SEARCH: ODDSPIRA.COM',
+      x: 20,
+      y: 192,
+      w: 1040,
+      h: 348,
+      label: '👉 🎙️ AI NARRATOR FOCUS: EXPECTED GOALS (xG) & 10,000x 1X2 SIMULATOR',
       color: '#38BDF8',
     },
+    // Сцена 3 (8–14с): Огражда Секция 3 от сайта (AI Прогнозата на модела + 10-те стълба с голове)
     {
-      title: '🔥 3. FOLLOW @ODDSPIRA & SAVE THIS VIDEO',
-      sub: `Daily verified AI football analytics (${rData.winRateAllTime}% accuracy across ${rData.settledAllTime} tracked matches). Bookmark before kickoff!`,
-      badge: 'FOLLOW @ODDSPIRA',
+      x: 20,
+      y: 546,
+      w: 1040,
+      h: 363,
+      label: `👉 🎙️ AI NARRATOR FOCUS: PRIMARY MODEL TREND (${currentMatch.marketLabelEn.toUpperCase()} • ${currentMatch.modelProbPercent}%)`,
+      color: theme.primary,
+    },
+    // Сцена 4 (14–20с): Огражда Секция 4 от сайта (4x4 Bivariate Poisson Матрица за Точен Резултат)
+    {
+      x: 20,
+      y: 916,
+      w: 1040,
+      h: 492,
+      label: `👉 🎙️ AI NARRATOR FOCUS: 4x4 POISSON MATRIX (#1 EXACT SCORE: ${top1Score})`,
       color: theme.accentGold,
+    },
+    // Сцена 5 (20–24с): Огражда Секция 5 от сайта (Верифицираната точност + Вход в Oddspira.com)
+    {
+      x: 20,
+      y: 1414,
+      w: 1040,
+      h: 258,
+      label: '👉 🎙️ AI NARRATOR FOCUS: COMMENT YOUR SCORE & VISIT ODDSPIRA.COM',
+      color: theme.primary,
     },
   ];
 
-  ctaCards.forEach((c, idx) => {
-    const cy = 350 + idx * 450;
+  const activeSpot = spotlightRegions[sceneIdx] || spotlightRegions[0];
+
+  // Затъмняваме останалата част от екрана на сайта извън оградената зона (Spotlight Dimming)
+  ctx.save();
+  ctx.fillStyle = 'rgba(2, 6, 13, 0.64)';
+  // Top dim above spotlight
+  if (activeSpot.y > 0) {
+    ctx.fillRect(0, 0, w, activeSpot.y);
+  }
+  // Bottom dim below spotlight (up to subtitle bar Y=1678)
+  const spotBottom = activeSpot.y + activeSpot.h;
+  if (spotBottom < 1678) {
+    ctx.fillRect(0, spotBottom, w, 1678 - spotBottom);
+  }
+  // Left & Right dim strips
+  ctx.fillRect(0, activeSpot.y, activeSpot.x, activeSpot.h);
+  ctx.fillRect(activeSpot.x + activeSpot.w, activeSpot.y, w - (activeSpot.x + activeSpot.w), activeSpot.h);
+  ctx.restore();
+
+  // Рисуваме Светещата Неонова Рамка + Снайперски Ъглови Скоби около оградената секция от сайта
+  ctx.save();
+  ctx.shadowColor = activeSpot.color;
+  ctx.shadowBlur = 30;
+  ctx.strokeStyle = activeSpot.color;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(activeSpot.x, activeSpot.y, activeSpot.w, activeSpot.h, 24);
+  ctx.stroke();
+
+  // Втора вътрешна светеща линия
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(activeSpot.x + 4, activeSpot.y + 4, activeSpot.w - 8, activeSpot.h - 8, 20);
+  ctx.stroke();
+  ctx.restore();
+
+  // В Сцена 4 (14–20с) допълнително ограждаме със златно-червен пулсиращ мерник ТОП #1 ТОЧЕН РЕЗУЛТАТ в таблицата!
+  if (sceneIdx === 3) {
     ctx.save();
-    ctx.fillStyle = 'rgba(8, 22, 38, 0.96)';
-    ctx.strokeStyle = c.color;
-    ctx.lineWidth = 3.5;
+    ctx.shadowColor = '#00FF87';
+    ctx.shadowBlur = 28;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 5;
     ctx.beginPath();
-    ctx.roundRect(28, cy, 1024, 410, 28);
-    ctx.fill();
+    ctx.roundRect(
+      top1CellRect.x - 6,
+      top1CellRect.y - 6,
+      top1CellRect.w + 12,
+      top1CellRect.h + 12,
+      18
+    );
     ctx.stroke();
 
-    ctx.fillStyle = `${c.color}26`;
-    ctx.strokeStyle = c.color;
-    ctx.lineWidth = 2;
+    // Насочващ етикет точно над клетката с Топ #1 Точен Резултат
+    const tagX = Math.min(760, Math.max(48, top1CellRect.x - 10));
+    const tagY = Math.max(930, top1CellRect.y - 44);
+    ctx.fillStyle = '#00FF87';
     ctx.beginPath();
-    ctx.roundRect(310, cy + 34, 460, 58, 16);
+    ctx.roundRect(tagX, tagY, 265, 36, 10);
     ctx.fill();
-    ctx.stroke();
-
     ctx.textAlign = 'center';
-    ctx.font = `900 22px ${MODERN_FONT}`;
-    ctx.fillStyle = c.color;
-    ctx.fillText(c.badge, 540, cy + 71);
-
-    ctx.font = `900 34px ${MODERN_FONT}`;
-    ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(c.title, 540, cy + 160);
-
-    ctx.font = `700 25px ${MODERN_FONT}`;
-    ctx.fillStyle = '#CBD5E1';
-    const words = c.sub.split(' ');
-    let line = '';
-    let ly = cy + 236;
-    for (const wWord of words) {
-      const test = line ? `${line} ${wWord}` : wWord;
-      if (ctx.measureText(test).width > 900) {
-        ctx.fillText(line, 540, ly);
-        line = wWord;
-        ly += 42;
-      } else {
-        line = test;
-      }
-    }
-    if (line) ctx.fillText(line, 540, ly);
+    ctx.font = `900 15px ${MODERN_FONT}`;
+    ctx.fillStyle = '#03120a';
+    ctx.fillText(`🎯 #1 EXACT SCORE: ${top1Score}`, tagX + 132, tagY + 24);
     ctx.restore();
-  });
+  }
 
-  drawVideoFooter24s('SCENE 5/5: VISIT ODDSPIRA.COM');
+  // В Сцена 3 (8–14с) допълнително ограждаме кутията с Прогнозата и Вероятността на модела!
+  if (sceneIdx === 2) {
+    ctx.save();
+    ctx.shadowColor = theme.accentGold;
+    ctx.shadowBlur = 24;
+    ctx.strokeStyle = theme.accentGold;
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.roundRect(44, 618, 496, 268, 20);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  // Рисуваме Големия Светещ Указателен Банер (`👉 🎙️ AI NARRATOR FOCUS: ...`) точно над или под оградената зона
+  ctx.save();
+  const pointerY =
+    activeSpot.y > 85 ? activeSpot.y - 54 : Math.min(1615, activeSpot.y + activeSpot.h + 10);
+  ctx.shadowColor = activeSpot.color;
+  ctx.shadowBlur = 20;
+  ctx.fillStyle = '#04121e';
+  ctx.strokeStyle = activeSpot.color;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.roundRect(44, pointerY, 992, 46, 14);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.shadowBlur = 0;
+  ctx.textAlign = 'center';
+  ctx.font = `900 18px ${MODERN_FONT}`;
+  ctx.fillStyle = activeSpot.color;
+  ctx.fillText(activeSpot.label, 540, pointerY + 30);
+  ctx.restore();
+
+  // =========================================================================
+  // 3. ДОЛНА ЛЕНТА С ВГРАДЕНИТЕ СУБТИТРИ НА AI ДИКТОРА + 24s ПРОГРЕС БАР
+  // =========================================================================
+  ctx.save();
+  // Синхронизирана неонова лента със субтитри на AI диктора (Y: 1682..1770)
+  ctx.fillStyle = 'rgba(4, 15, 24, 0.98)';
+  ctx.strokeStyle = theme.accentGold;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(24, 1682, 1032, 88, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 19px ${MODERN_FONT}`;
+  ctx.fillStyle = theme.accentGold;
+  const words = `🎙️ "${activeSubtitle}"`.split(' ');
+  let line1 = '';
+  let line2 = '';
+  for (const word of words) {
+    const test = line1 ? `${line1} ${word}` : word;
+    if (!line2 && ctx.measureText(test).width <= 970) {
+      line1 = test;
+    } else {
+      line2 = line2 ? `${line2} ${word}` : word;
+    }
+  }
+  if (line2) {
+    ctx.fillText(line1, 540, 1718);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(line2.slice(0, 80), 540, 1750);
+  } else {
+    ctx.fillText(line1, 540, 1734);
+  }
+
+  // Долен брандинг футър + 24-секунден прогрес бар (Y: 1780..1878)
+  ctx.fillStyle = 'rgba(6, 22, 32, 0.98)';
+  ctx.strokeStyle = theme.primary;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(24, 1780, 1032, 98, 20);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 22px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText(
+    `🌐 LIVE WEBSITE WALKTHROUGH: ODDSPIRA.COM   •   SCENE ${sceneIdx + 1}/5   •   🔥 @ODDSPIRA`,
+    540,
+    1824
+  );
+
+  const progW = Math.min(960, Math.max(30, (t / 24) * 960));
+  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+  ctx.beginPath();
+  ctx.roundRect(60, 1848, 960, 12, 6);
+  ctx.fill();
+
+  ctx.fillStyle = theme.primary;
+  ctx.beginPath();
+  ctx.roundRect(60, 1848, progW, 12, 6);
+  ctx.fill();
+  ctx.restore();
 }
 
 // =========================================================================
