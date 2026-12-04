@@ -2,7 +2,9 @@ import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import crypto from 'crypto';
+import { execFile } from 'child_process';
 // @ts-ignore - Built-in Node.js 22+ SQLite module
 import { DatabaseSync } from 'node:sqlite';
 import { createServer as createViteServer } from 'vite';
@@ -8603,6 +8605,115 @@ async function startServer() {
         monthPageViews: 0,
         bySource: [],
         recentVisits: [],
+      });
+    }
+  });
+
+  // =========================================================================
+  // СЪРВЪРЕН FFMPEG FULL HD (1080x1920) MP4 ГЕНЕРАТОР ЗА СОЦИАЛНОТО СТУДИО
+  // Генерира за ~2 секунди истински 24.0-секунден H.264 + AAC MP4 файл (+faststart)
+  // от 12-те Storyboard кадъра (5 сцени x 2.0 сек = 24.0 секунди общо)
+  // =========================================================================
+  app.post('/api/admin/social-studio/render-mp4-video', async (req: Request, res: Response) => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oddspira-video-'));
+    try {
+      const frames: { imageDataUrl: string; durationSec: number }[] = Array.isArray(req.body?.frames)
+        ? req.body.frames
+        : [];
+      if (frames.length === 0) {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        return res.status(400).json({ ok: false, error: 'Липсват видео кадри' });
+      }
+
+      const concatLines: string[] = [];
+      let lastImgPath = '';
+
+      for (let i = 0; i < frames.length; i++) {
+        const item = frames[i];
+        const rawDataUrl = String(item?.imageDataUrl || '');
+        const base64Data = rawDataUrl.replace(/^data:image\/\w+;base64,/, '');
+        if (!base64Data) continue;
+
+        const imgPath = path.join(tmpDir, `frame_${String(i).padStart(3, '0')}.jpg`);
+        fs.writeFileSync(imgPath, Buffer.from(base64Data, 'base64'));
+        const dur = Math.max(0.5, Math.min(10, Number(item?.durationSec || 2.0)));
+        concatLines.push(`file '${imgPath.replace(/'/g, "'\\''")}'`);
+        concatLines.push(`duration ${dur.toFixed(2)}`);
+        lastImgPath = imgPath;
+      }
+
+      if (!lastImgPath) {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+        return res.status(400).json({ ok: false, error: 'Невалидни изображения' });
+      }
+
+      // FFmpeg concat demuxer изисква последният файл да бъде повторен в края
+      concatLines.push(`file '${lastImgPath.replace(/'/g, "'\\''")}'`);
+      const concatListPath = path.join(tmpDir, 'inputs.txt');
+      fs.writeFileSync(concatListPath, concatLines.join('\n'), 'utf8');
+
+      const totalDurationSec = frames.reduce(
+        (acc, f) => acc + Math.max(0.5, Math.min(10, Number(f?.durationSec || 2.0))),
+        0
+      );
+      const outMp4Path = path.join(tmpDir, 'oddspira_reel_24s.mp4');
+
+      const ffmpegArgs = [
+        '-y',
+        '-f',
+        'concat',
+        '-safe',
+        '0',
+        '-i',
+        concatListPath,
+        '-f',
+        'lavfi',
+        '-i',
+        'anullsrc=channel_layout=stereo:sample_rate=44100',
+        '-t',
+        totalDurationSec.toFixed(2),
+        '-vf',
+        'scale=1080:1920,format=yuv420p',
+        '-r',
+        '30',
+        '-c:v',
+        'libx264',
+        '-preset',
+        'ultrafast',
+        '-crf',
+        '20',
+        '-c:a',
+        'aac',
+        '-b:a',
+        '128k',
+        '-shortest',
+        '-movflags',
+        '+faststart',
+        outMp4Path,
+      ];
+
+      await new Promise<void>((resolve, reject) => {
+        execFile('ffmpeg', ffmpegArgs, { timeout: 25000 }, (err) => {
+          if (err) return reject(err);
+          resolve();
+        });
+      });
+
+      const videoBuffer = fs.readFileSync(outMp4Path);
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader('Content-Length', String(videoBuffer.length));
+      return res.send(videoBuffer);
+    } catch (err) {
+      try {
+        fs.rmSync(tmpDir, { recursive: true, force: true });
+      } catch {
+        // ignore
+      }
+      return res.status(500).json({
+        ok: false,
+        error: err instanceof Error ? err.message : 'FFmpeg render failed',
       });
     }
   });
