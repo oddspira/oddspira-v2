@@ -8751,15 +8751,15 @@ async function startServer() {
 
       let ffmpegArgs: string[];
       if (voicePaths.length === 5) {
-        // Всеки глас се конвертира в 44100 Hz Stereo и се позиционира точно в своята сцена (0.1s, 4.2s, 8.6s, 14.2s, 19.6s)
+        // Всяка от 5-те сцени е точно 4.80 секунди (5 x 4.80s = 24.00s).
+        // Използваме concat=n=5:v=0:a=1 вместо amix, за да няма никакво заглушаване (100% силен и ясен глас във всяка сцена!)
         const filterComplex = [
-          '[1:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.16,atrim=0:4.05,asetpts=PTS-STARTPTS,volume=2.2,adelay=100|100[v0]',
-          '[2:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.16,atrim=0:4.25,asetpts=PTS-STARTPTS,volume=2.2,adelay=4200|4200[v1]',
-          '[3:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.16,atrim=0:5.35,asetpts=PTS-STARTPTS,volume=2.2,adelay=8600|8600[v2]',
-          '[4:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.16,atrim=0:5.25,asetpts=PTS-STARTPTS,volume=2.2,adelay=14200|14200[v3]',
-          '[5:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.16,atrim=0:4.25,asetpts=PTS-STARTPTS,volume=2.2,adelay=19600|19600[v4]',
-          '[6:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,volume=0.025[bg]',
-          '[v0][v1][v2][v3][v4][bg]amix=inputs=6:duration=longest:dropout_transition=0,volume=2.8[aout]',
+          '[1:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v0]',
+          '[2:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v1]',
+          '[3:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v2]',
+          '[4:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v3]',
+          '[5:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v4]',
+          '[v0][v1][v2][v3][v4]concat=n=5:v=0:a=1,volume=2.4[aout]',
         ].join(';');
 
         ffmpegArgs = [
@@ -8780,10 +8780,6 @@ async function startServer() {
           voicePaths[3],
           '-i',
           voicePaths[4],
-          '-f',
-          'lavfi',
-          '-i',
-          'sine=frequency=110:sample_rate=44100',
           '-filter_complex',
           filterComplex,
           '-map',
