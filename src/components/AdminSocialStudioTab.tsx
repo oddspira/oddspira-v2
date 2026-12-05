@@ -200,7 +200,13 @@ function buildVoiceoverScenesEn(
   rData: DailyRecapData
 ): string[] {
   const m1 = top3[0] || currentMatch;
-  const topScoreObj = [...currentMatch.topScores].sort((a, b) => b.probNum - a.probNum)[0];
+  const m2 = top3[1] || currentMatch;
+  const m3 = top3[2] || m2;
+  const activeM =
+    contentMode === 'top3_daily' || contentMode === 'xg_stat_bomb' || contentMode === 'platform_showcase'
+      ? m1
+      : currentMatch;
+  const topScoreObj = [...activeM.topScores].sort((a, b) => b.probNum - a.probNum)[0];
   const topScoreStr = topScoreObj?.score ? topScoreObj.score.replace('-', ' to ') : '2 to 1';
 
   if (contentMode === 'platform_showcase') {
@@ -213,6 +219,45 @@ function buildVoiceoverScenesEn(
       `Below the pitch, our ninety minute momentum wave and Poisson matrix reveal ${topScoreStr} as the number one exact score.`,
       'Switch tabs to compare squad market values in euros, no vig market margins, and our pro Kelly stake calculators.',
       `With ${rData.winRateAllTime} percent verified model accuracy, visit Oddspira dot com for free today.`,
+    ];
+  }
+
+  if (contentMode === 'daily_recap') {
+    return [
+      'Welcome to the Oddspira dot com twenty four hour verified transparency report inside our live analysis arena.',
+      `In the last twenty four hours, our supercomputer delivered ${rData.won24h} verified wins at ${rData.winRate24h} percent accuracy.`,
+      `Featured on our live terminal today is ${activeM.homeTeam} versus ${activeM.awayTeam}, projecting ${(activeM.xgHome + activeM.xgAway).toFixed(2)} total expected goals.`,
+      `Our primary positive expected value pick is ${activeM.marketLabelEn}, backed by true no vig fair odds of ${activeM.fairLine.toFixed(2)}.`,
+      'On the interactive two D tactical pitch and five axis radar, inspect every shot danger zone and team power metric.',
+      `In the bivariate Poisson matrix below, the number one most likely exact score today is ${topScoreStr}.`,
+      'Switch tabs to compare squad market values in euros, no vig market margins, and our pro Kelly stake calculators.',
+      `With ${rData.wonAllTime} all time verified wins and ${rData.winRateAllTime} percent precision, visit Oddspira dot com for free today.`,
+    ];
+  }
+
+  if (contentMode === 'top3_daily') {
+    return [
+      "Here are today's top three positive expected value football projections inside the Oddspira dot com analysis arena.",
+      `In our live match cards above, we highlight ${m1.homeTeam} versus ${m1.awayTeam}, ${m2.homeTeam} versus ${m2.awayTeam}, and ${m3.homeTeam} versus ${m3.awayTeam}.`,
+      `Signal number one features ${m1.homeTeam} versus ${m1.awayTeam}, projecting ${m1.xgHome.toFixed(2)} versus ${m1.xgAway.toFixed(2)} expected goals.`,
+      `Our top mathematical edge is on ${m1.marketLabelEn} at ${m1.modelProbPercent} percent probability and fair odds of ${m1.fairLine.toFixed(2)}.`,
+      'Below, the two D tactical shot map pitch and five axis power radar break down attacking pressure and pressing.',
+      `Inside the ninety minute momentum wave and Poisson matrix, the number one exact score projection is ${topScoreStr}.`,
+      'Switch tabs for squad market values in euros, multi market no vig scanners, and our Kelly Criterion stake calculator.',
+      'Explore all three top signals and one hundred and fifty daily matches for free at Oddspira dot com.',
+    ];
+  }
+
+  if (contentMode === 'xg_stat_bomb') {
+    return [
+      "Welcome inside Oddspira dot com! Our ten thousand run Monte Carlo engine just flagged today's highest expected goals fixtures.",
+      `Leading today's goal heavy cards are ${m1.homeTeam} versus ${m1.awayTeam} and ${m2.homeTeam} versus ${m2.awayTeam}.`,
+      `In the confrontation hub, ${m1.homeTeam} versus ${m1.awayTeam} projects ${(m1.xgHome + m1.xgAway).toFixed(2)} combined expected goals.`,
+      `Our positive expected value scanner highlights ${m1.marketLabelEn} with a plus ${m1.edgePercent.toFixed(1)} percent mathematical edge.`,
+      'On the two D tactical pitch and five axis radar, watch how penalty box shot zones drive attacking dominance.',
+      `In the bivariate Poisson exact score matrix below, the number one projected scoreline is ${topScoreStr}.`,
+      'Switch tabs to inspect squad market values in euros, no vig fair odds, and our live Poisson goal simulator.',
+      'Which match will see the most goals today? Comment below and open the free terminal at Oddspira dot com.',
     ];
   }
 
@@ -2711,11 +2756,11 @@ export function AdminSocialStudioTab({
                   type="button"
                   onClick={handlePublishCardToX}
                   disabled={isSendingX}
-                  className="md:col-span-2 py-3.5 px-4 rounded-xl bg-white hover:bg-neutral-200 text-[#040812] font-black text-sm cursor-pointer shadow-lg disabled:opacity-60"
+                  className="py-3.5 px-4 rounded-xl bg-white hover:bg-neutral-200 text-[#040812] font-black text-xs sm:text-sm cursor-pointer shadow-lg disabled:opacity-60"
                 >
                   {isSendingX
                     ? '𝕏 Подготовка за X...'
-                    : '𝕏 1-КЛИК: ПУСНИ В X (КОПИРА КАРТИТЕ ЗА Ctrl+V + ОТВАРЯ X + МАРКИРА 🟢)'}
+                    : '𝕏 1-КЛИК: ПУСНИ В X (КОПИРА КАРТА ЗА Ctrl+V + ОТВАРЯ X)'}
                 </button>
                 <button
                   type="button"
@@ -2729,6 +2774,16 @@ export function AdminSocialStudioTab({
                   className="py-3.5 px-4 rounded-xl bg-[#132238] hover:bg-[#1b304f] text-cyan-300 border border-cyan-500/40 font-black text-xs cursor-pointer"
                 >
                   📸 Свали 2-те Карти (PNG) + Копирай Туита
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDownload916VideoForPlatform('x_twitter')}
+                  disabled={isRecordingVideo}
+                  className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs cursor-pointer shadow-lg disabled:opacity-60"
+                >
+                  {isRecordingVideo
+                    ? `🎬 Генериране на Видео... (${recordProgress}%)`
+                    : '🎬 Свали 56-сек Видео с Британски Коментатор + Туит'}
                 </button>
               </div>
             </div>
