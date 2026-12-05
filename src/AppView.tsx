@@ -47,12 +47,14 @@ export default function AppView() {
   });
 
   useEffect(() => {
+    const isOwnerFlag = localStorage.getItem('oddspira_is_owner_device') === '1';
     fetch('/api/traffic/hit', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         path: window.location.pathname + window.location.search,
         referrer: document.referrer || '',
+        isOwner: isOwnerFlag,
       }),
     }).catch(() => {});
   }, []);
@@ -109,6 +111,16 @@ export default function AppView() {
         (currentUser.role === 'admin' ||
           OWNER_EMAILS.includes(currentUser.email.trim().toLowerCase()))
     );
+
+  useEffect(() => {
+    if (isOwnerAdmin) {
+      try {
+        localStorage.setItem('oddspira_is_owner_device', '1');
+      } catch {
+        // ignore
+      }
+    }
+  }, [isOwnerAdmin]);
 
   // Secret Owner Keyboard Shortcut: Ctrl + Shift + A opens Admin Panel
   useEffect(() => {

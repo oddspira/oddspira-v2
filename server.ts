@@ -8552,7 +8552,24 @@ async function startServer() {
       device_type TEXT NOT NULL,
       created_at TEXT NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS site_owner_hashes (
+      visitor_hash TEXT PRIMARY KEY,
+      updated_at TEXT NOT NULL
+    );
   `);
+
+  const computeVisitorHash = (req: Request): string => {
+    const ua = String(req.headers['user-agent'] || '');
+    const rawIp =
+      String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '0.0.0.0')
+        .split(',')[0]
+        .trim();
+    return crypto
+      .createHash('sha256')
+      .update(`${rawIp}__${ua.slice(0, 48)}`)
+      .digest('hex')
+      .slice(0, 12);
+  };
 
   app.post('/api/traffic/hit', (req: Request, res: Response) => {
     try {
@@ -8561,15 +8578,24 @@ async function startServer() {
         res.json({ ok: true, ignored: true });
         return;
       }
-      const rawIp =
-        String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '0.0.0.0')
-          .split(',')[0]
-          .trim();
-      const visitorHash = crypto
-        .createHash('sha256')
-        .update(`${rawIp}__${ua.slice(0, 48)}`)
-        .digest('hex')
-        .slice(0, 12);
+      const visitorHash = computeVisitorHash(req);
+
+      if (req.body?.isOwner) {
+        db.prepare(
+          `INSERT OR REPLACE INTO site_owner_hashes (visitor_hash, updated_at) VALUES (?, ?)`
+        ).run(visitorHash, new Date().toISOString());
+        db.prepare(`DELETE FROM site_visitor_hits WHERE visitor_hash = ?`).run(visitorHash);
+        res.json({ ok: true, ignoredOwner: true });
+        return;
+      }
+
+      const isKnownOwner = db
+        .prepare(`SELECT visitor_hash FROM site_owner_hashes WHERE visitor_hash = ?`)
+        .get(visitorHash);
+      if (isKnownOwner) {
+        res.json({ ok: true, ignoredOwner: true });
+        return;
+      }
 
       const ref = String(req.body?.referrer || req.headers['referer'] || '').toLowerCase();
       const pagePath = String(req.body?.path || '/').slice(0, 120);
@@ -8603,8 +8629,16 @@ async function startServer() {
     }
   });
 
-  app.get('/api/admin/traffic-stats', (_req: Request, res: Response) => {
+  app.get('/api/admin/traffic-stats', (req: Request, res: Response) => {
     try {
+      // Когато администраторът отвори Админ Панела, автоматично маркираме неговото устройство
+      // и изчистваме собствените му влизания, за да се броят само външни посетители
+      const adminVisitorHash = computeVisitorHash(req);
+      db.prepare(
+        `INSERT OR REPLACE INTO site_owner_hashes (visitor_hash, updated_at) VALUES (?, ?)`
+      ).run(adminVisitorHash, new Date().toISOString());
+      db.prepare(`DELETE FROM site_visitor_hits WHERE visitor_hash = ?`).run(adminVisitorHash);
+
       const todaySofia = new Date().toLocaleDateString('en-CA', { timeZone: 'Europe/Sofia' });
       const todayRow = db
         .prepare(
