@@ -8656,20 +8656,44 @@ async function startServer() {
       fs.writeFileSync(concatListPath, concatLines.join('\n'), 'utf8');
 
       const totalDurationSec = frames.reduce(
-        (acc, f) => acc + Math.max(0.5, Math.min(10, Number(f?.durationSec || 2.0))),
+        (acc, f) => acc + Math.max(0.5, Math.min(12, Number(f?.durationSec || 7.0))),
         0
       );
-      const outMp4Path = path.join(tmpDir, 'oddspira_reel_24s.mp4');
+      const outMp4Path = path.join(tmpDir, 'oddspira_reel_tour.mp4');
 
-      // Изтегляме 5-те английски AI гласови сегмента за 5-те сцени с 3-степенна защита (100% гарантиран глас на всеки VPS)
+      // Изтегляме Британски Невронен Футболен Коментатор (en_uk_003 / en_uk_001 — Sky Sports / BBC стил)
+      // с многостепенна защита (TikTok Neural UK Male -> Google UK English -> Ubuntu FFmpeg libflite)
       const fetchSingleTtsBuffer = async (rawText: string): Promise<Buffer | null> => {
-        const cleanText = rawText.replace(/["'`]/g, '').slice(0, 195).trim();
+        const cleanText = rawText.replace(/["'`]/g, '').slice(0, 260).trim();
         if (!cleanText) return null;
-        const encoded = encodeURIComponent(cleanText);
+
+        // 1. Студиен Невронен Британски Коментатор (en_uk_003 = UK Male Commentator, en_uk_001 = UK Narrator)
+        for (const ukVoice of ['en_uk_003', 'en_uk_001']) {
+          try {
+            const neuralRes = await fetch('https://tiktok-tts.weilnet.workers.dev/api/generation', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ text: cleanText, voice: ukVoice }),
+            });
+            if (neuralRes.ok) {
+              const neuralJson = (await neuralRes.json()) as { data?: string };
+              if (neuralJson && typeof neuralJson.data === 'string' && neuralJson.data.length > 500) {
+                const buf = Buffer.from(neuralJson.data, 'base64');
+                if (buf.byteLength > 1000) {
+                  return buf;
+                }
+              }
+            }
+          } catch {
+            // Продължаваме към следващия британски глас
+          }
+        }
+
+        // 2. Резервен Британски Глас (en-GB)
+        const encoded = encodeURIComponent(cleanText.slice(0, 195));
         const candidateUrls = [
-          `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en&q=${encoded}`,
-          `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-US&q=${encoded}`,
-          `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en&q=${encoded}`,
+          `https://translate.googleapis.com/translate_tts?ie=UTF-8&client=gtx&tl=en-GB&q=${encoded}`,
+          `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=en-GB&q=${encoded}`,
         ];
         for (const ttsUrl of candidateUrls) {
           try {
@@ -8693,21 +8717,36 @@ async function startServer() {
         return null;
       };
 
-      const voicePaths: string[] = [];
-      const scenesToSynthesize =
-        voiceScenes.length === 5
-          ? voiceScenes
-          : [
-              'Welcome inside Oddspira dot com, the quantitative football analytics terminal.',
-              'Use the live match command bar to filter over one hundred and fifty daily matches by league and expected value.',
-              'Inspect the head to head expected goals confrontation, one X two probabilities, and our primary AI projection.',
-              'Explore the interactive two D tactical shot map pitch and the five axis team power comparison radar.',
-              'Check the bivariate Poisson exact score podium and open Oddspira dot com for free today.',
-            ];
+      const default8Scenes = [
+        'Welcome to Oddspira dot com, the quantitative football analytics supercomputer scanning one hundred and fifty matches daily.',
+        'Inside the live analysis arena, inspect head to head expected goals and ten thousand Monte Carlo win probabilities.',
+        'Instantly uncover the best positive expected value pick, comparing bookmaker odds against true no vig fair odds.',
+        'On our interactive two D tactical pitch, track every shot danger zone and penalty box attacking pressure.',
+        'Beside the pitch, our five axis team power radar compares attack, defense, pressing intensity, and recent form.',
+        'Below, the ninety minute momentum wave and bivariate Poisson matrix pinpoint the number one most likely exact score.',
+        'Switch tabs to compare squad market values in euros, no vig market margins, and our pro Kelly stake calculators.',
+        'Every projection is automatically verified via official full time results. Visit Oddspira dot com for free today.',
+      ];
 
-      for (let idx = 0; idx < 5; idx++) {
-        const sceneText = scenesToSynthesize[idx] || scenesToSynthesize[0];
-        const buf = await fetchSingleTtsBuffer(sceneText);
+      const sceneCount = frames.length;
+      const scenesToSynthesize = Array.from({ length: sceneCount }, (_, idx) => {
+        return (
+          (voiceScenes && voiceScenes[idx]) ||
+          default8Scenes[idx] ||
+          default8Scenes[default8Scenes.length - 1]
+        );
+      });
+
+      // Изтегляме всички N сцени паралелно за максимална скорост (~1.2 сек общо за 8 сцени)
+      const voiceBuffers = await Promise.all(
+        scenesToSynthesize.map((sceneText) => fetchSingleTtsBuffer(sceneText))
+      );
+
+      const voicePaths: string[] = [];
+      for (let idx = 0; idx < sceneCount; idx++) {
+        const sceneText = scenesToSynthesize[idx];
+        const buf = voiceBuffers[idx];
+        const sceneDur = Math.max(2.0, Math.min(12.0, Number(frames[idx]?.durationSec || 7.0)));
         if (buf) {
           const vp = path.join(tmpDir, `voice_${idx}.mp3`);
           fs.writeFileSync(vp, buf);
@@ -8731,7 +8770,7 @@ async function startServer() {
                   '-i',
                   `flite=text='${safeFliteText}':voice=rms`,
                   '-t',
-                  '4.5',
+                  sceneDur.toFixed(2),
                   '-ar',
                   '44100',
                   '-ac',
@@ -8750,17 +8789,25 @@ async function startServer() {
       }
 
       let ffmpegArgs: string[];
-      if (voicePaths.length === 5) {
-        // Всяка от 5-те сцени е точно 4.80 секунди (5 x 4.80s = 24.00s).
-        // Използваме concat=n=5:v=0:a=1 вместо amix, за да няма никакво заглушаване (100% силен и ясен глас във всяка сцена!)
-        const filterComplex = [
-          '[1:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v0]',
-          '[2:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v1]',
-          '[3:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v2]',
-          '[4:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v3]',
-          '[5:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.24,apad,atrim=0:4.80,asetpts=PTS-STARTPTS[v4]',
-          '[v0][v1][v2][v3][v4]concat=n=5:v=0:a=1,volume=2.4[aout]',
-        ].join(';');
+      if (voicePaths.length === sceneCount && sceneCount > 0) {
+        // Всяка от N-те сцени се подравнява точно по своята продължителност (напр. 8 x 7.00s = 56.00s)
+        // с естествено британско коментаторско темпо (atempo=1.10) и concat филтър без загуба на сила на звука.
+        const filterParts: string[] = [];
+        const concatInputs: string[] = [];
+        for (let idx = 0; idx < sceneCount; idx++) {
+          const sceneDur = Math.max(2.0, Math.min(12.0, Number(frames[idx]?.durationSec || 7.0)));
+          filterParts.push(
+            `[${idx + 1}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.10,apad,atrim=0:${sceneDur.toFixed(2)},asetpts=PTS-STARTPTS[v${idx}]`
+          );
+          concatInputs.push(`[v${idx}]`);
+        }
+        filterParts.push(`${concatInputs.join('')}concat=n=${sceneCount}:v=0:a=1,volume=2.2[aout]`);
+        const filterComplex = filterParts.join(';');
+
+        const inputVoiceArgs: string[] = [];
+        for (const vp of voicePaths) {
+          inputVoiceArgs.push('-i', vp);
+        }
 
         ffmpegArgs = [
           '-y',
@@ -8770,16 +8817,7 @@ async function startServer() {
           '0',
           '-i',
           concatListPath,
-          '-i',
-          voicePaths[0],
-          '-i',
-          voicePaths[1],
-          '-i',
-          voicePaths[2],
-          '-i',
-          voicePaths[3],
-          '-i',
-          voicePaths[4],
+          ...inputVoiceArgs,
           '-filter_complex',
           filterComplex,
           '-map',

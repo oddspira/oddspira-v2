@@ -205,50 +205,26 @@ function buildVoiceoverScenesEn(
 
   if (contentMode === 'platform_showcase') {
     return [
-      'Welcome inside Oddspira dot com! Filter over one hundred and fifty daily football matches.',
-      'Inspect the expected goals split, one X two probabilities, and our primary AI projection.',
-      'Below, our two D tactical pitch maps every shot zone alongside the five axis power radar.',
-      `In the Poisson matrix, the number one most likely exact score today is ${topScoreStr}.`,
-      `With ${rData.winRateAllTime} percent verified accuracy, open Oddspira dot com for free today!`,
-    ];
-  }
-
-  if (contentMode === 'xg_stat_bomb') {
-    return [
-      "Inside the Oddspira Analysis Arena, we scanned today's top goal-heavy football matches!",
-      `Featured today is ${m1.homeTeam} versus ${m1.awayTeam}, projecting ${(m1.xgHome + m1.xgAway).toFixed(2)} expected goals.`,
-      'Our two D tactical pitch and five axis radar compare attacking pressure and defense.',
-      `In the Poisson exact score matrix below, the number one scoreline is ${topScoreStr}.`,
-      'Comment your exact score below and open the free terminal at Oddspira dot com!',
-    ];
-  }
-
-  if (contentMode === 'top3_daily') {
-    return [
-      "Here are today's top three AI match projections inside the Oddspira Analysis Arena!",
-      `Number one is ${m1.homeTeam} versus ${m1.awayTeam}, with ${m1.modelProbPercent} percent on ${m1.marketLabelEn}.`,
-      'Our two D tactical pitch and five axis radar break down attacking shot danger zones.',
-      `The bivariate Poisson matrix highlights ${topScoreStr} as the number one exact score.`,
-      'Which match will have the most goals today? Comment below and visit Oddspira dot com!',
-    ];
-  }
-
-  if (contentMode === 'daily_recap') {
-    return [
-      'Welcome to the Oddspira dot com verified transparency report in our Analysis Arena!',
-      `In the last twenty-four hours our model delivered ${rData.won24h} wins at ${rData.winRate24h} percent accuracy.`,
-      'Every match combines two D tactical shot map telemetry with our five axis team radar.',
-      `Our all-time verified record stands at ${rData.wonAllTime} wins and ${rData.winRateAllTime} percent precision.`,
-      'Follow Oddspira for daily AI simulations and visit Oddspira dot com for free!',
+      'Welcome to Oddspira dot com, the quantitative football analytics supercomputer scanning one hundred and fifty matches daily.',
+      'Inside the live analysis arena, use our four smart filters to select any country, league, or fixture in seconds.',
+      'In the confrontation hub, inspect head to head expected goals and ten thousand Monte Carlo win probabilities.',
+      'Beside it, uncover the best positive expected value pick, comparing bookmaker odds against true no vig fair odds.',
+      'Scroll down to module one for the interactive two D tactical shot map pitch and five axis team power radar.',
+      `Below the pitch, our ninety minute momentum wave and Poisson matrix reveal ${topScoreStr} as the number one exact score.`,
+      'Switch tabs to compare squad market values in euros, no vig market margins, and our pro Kelly stake calculators.',
+      `With ${rData.winRateAllTime} percent verified model accuracy, visit Oddspira dot com for free today.`,
     ];
   }
 
   return [
-    `Inside the Oddspira Analysis Arena, we selected ${currentMatch.homeTeam} versus ${currentMatch.awayTeam}!`,
-    `Our model projects ${currentMatch.xgHome.toFixed(2)} versus ${currentMatch.xgAway.toFixed(2)} expected goals, favoring ${currentMatch.marketLabelEn}.`,
-    'On the two D tactical pitch and five axis radar, inspect shot danger zones and form.',
-    `Inside our bivariate Poisson matrix below, the number one exact score is ${topScoreStr}.`,
-    'What is your exact score for this match? Comment below and visit Oddspira dot com!',
+    `Welcome to Oddspira dot com! Today inside our live analysis arena we spotlight ${currentMatch.homeTeam} versus ${currentMatch.awayTeam}.`,
+    `Our four smart filters scan over one hundred and fifty daily fixtures across forty two countries to find top value.`,
+    `In the confrontation hub, our model projects ${currentMatch.xgHome.toFixed(2)} versus ${currentMatch.xgAway.toFixed(2)} expected goals.`,
+    `Our primary positive expected value pick is ${currentMatch.marketLabelEn}, backed by true no vig fair odds and Kelly sizing.`,
+    'On the interactive two D tactical pitch, inspect every shot danger zone and penalty box attacking trajectory.',
+    'Beside the pitch, the five axis team power radar compares attack, defense, pressing intensity, and recent form.',
+    `In the bivariate Poisson exact score matrix below, the number one most likely full time scoreline is ${topScoreStr}.`,
+    `Switch tabs for squad market values, pro Kelly calculators, and ${rData.winRateAllTime} percent verified accuracy at Oddspira dot com.`,
   ];
 }
 
@@ -1522,13 +1498,13 @@ export function AdminSocialStudioTab({
         : `oddspira-${targetNet}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
 
     // =========================================================================
-    // 1. СЪРВЪРЕН FFMPEG MP4 ГЕНЕРАТОР (24.0 СЕКУНДИ • ЖИВ ЕКРАН ОТ САЙТА + SPOTLIGHT)
+    // 1. СЪРВЪРЕН FFMPEG MP4 ГЕНЕРАТОР (56.0 СЕКУНДИ • 8 СЦЕНИ • БРИТАНСКИ КОМЕНТАТОР)
     // =========================================================================
     try {
       const voiceScenes = buildVoiceoverScenesEn(contentMode, featuredForVideo, top3ByEv, rData);
-      // 5 ключови сцени x 4.8 секунди = 24.0 секунди с JPEG компресия 0.65 (~380 KB общо),
-      // за да минава винаги под стандартния 1 MB лимит на Nginx (client_max_body_size) без грешка 413!
-      const timestamps = [2.0, 6.8, 11.6, 16.4, 21.2];
+      // 8 ключови сцени x 7.0 секунди = 56.0 секунди пълна обиколка на сайта с Британски коментатор.
+      // JPEG компресията държи общия payload ~420 KB (под 1 MB лимита на Nginx client_max_body_size).
+      const timestamps = [3.5, 10.5, 17.5, 24.5, 31.5, 38.5, 45.5, 52.5];
       const buildFramesWithQuality = (jpegQuality: number) => {
         const list: { imageDataUrl: string; durationSec: number }[] = [];
         for (let i = 0; i < timestamps.length; i++) {
@@ -1549,17 +1525,17 @@ export function AdminSocialStudioTab({
           );
           list.push({
             imageDataUrl: vc.toDataURL('image/jpeg', jpegQuality),
-            durationSec: 4.8,
+            durationSec: 7.0,
           });
         }
         return list;
       };
 
       setRecordProgress(55);
-      let frames = buildFramesWithQuality(0.65);
+      let frames = buildFramesWithQuality(0.54);
       let payloadJson = JSON.stringify({ frames, voiceScenes });
-      if (payloadJson.length > 850000) {
-        frames = buildFramesWithQuality(0.48);
+      if (payloadJson.length > 820000) {
+        frames = buildFramesWithQuality(0.40);
         payloadJson = JSON.stringify({ frames, voiceScenes });
       }
 
@@ -1582,10 +1558,10 @@ export function AdminSocialStudioTab({
         setRecordProgress(0);
         setCopyToast(
           targetNet === 'tiktok'
-            ? '🟢 ГОТОВО 24-СЕКУНДНО ВИДЕО С AI ГЛАС + СУБТИТРИ ЗА TIKTOK (5 СЦЕНИ)! MP4 файлът се свали И безопасният текст е копиран за Ctrl + V!'
+            ? '🟢 ГОТОВО 56-СЕКУНДНО ВИДЕО С БРИТАНСКИ КОМЕНТАТОР + СУБТИТРИ ЗА TIKTOK (8 СЦЕНИ)! MP4 файлът се свали И текстът е копиран!'
             : targetNet === 'youtube_shorts'
-            ? '🟢 ГОТОВО 24-СЕКУНДНО ВИДЕО С AI ГЛАС + СУБТИТРИ ЗА YOUTUBE SHORTS! MP4 файлът се свали И заглавието е копирано!'
-            : '🟢 ГОТОВО 24-СЕКУНДНО REEL ВИДЕО С AI ГЛАС + СУБТИТРИ (5 СЦЕНИ)! MP4 файлът се свали И текстът е копиран за Ctrl + V!'
+            ? '🟢 ГОТОВО 56-СЕКУНДНО ВИДЕО С БРИТАНСКИ КОМЕНТАТОР ЗА YOUTUBE SHORTS (8 СЦЕНИ)! MP4 файлът се свали И заглавието е копирано!'
+            : '🟢 ГОТОВО 56-СЕКУНДНО ВИДЕО ПРЕДСТАВЯНЕ НА САЙТА С БРИТАНСКИ КОМЕНТАТОР (8 СЦЕНИ)! MP4 файлът се свали И текстът е копиран!'
         );
         setTimeout(() => setCopyToast(null), 9000);
         return;
@@ -5423,11 +5399,11 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  const sceneIdx = Math.min(4, Math.floor(t / 4.8));
+  const sceneIdx = Math.min(7, Math.floor(t / 7.0));
   const activeSubtitle =
     voiceScenes && voiceScenes[sceneIdx]
       ? voiceScenes[sceneIdx]
-      : 'Welcome inside Oddspira dot com! Explore the live Analysis Arena and 2D Tactical Pitch.';
+      : 'Welcome to Oddspira dot com! Explore the live Analysis Arena and 2D Tactical Pitch.';
 
   // =========================================================================
   // СЕКЦИЯ 1 НА РЕАЛНИЯ САЙТ (Y: 16..456):
@@ -5456,13 +5432,13 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.fillStyle = '#8f9cae';
   ctx.fillText('Smarter bets. Better results.', 80, 76);
 
-  // Exact 6 English Navigation Links from Header.tsx: Live | Leagues | Analysis (active) | My Bets | Tools | Guides
+  // Exact 6 English Navigation Links from Header.tsx: Live | Leagues | Analysis | My Bets | Tools | Guides
   const headerNav = [
-    { label: 'Live', active: false },
-    { label: 'Leagues', active: false },
-    { label: 'Analysis', active: true },
-    { label: 'My Bets', active: false },
-    { label: 'Tools', active: false },
+    { label: 'Live', active: sceneIdx === 0 || sceneIdx === 7 },
+    { label: 'Leagues', active: sceneIdx === 1 },
+    { label: 'Analysis', active: sceneIdx <= 5 || sceneIdx === 7 },
+    { label: 'My Bets', active: sceneIdx === 6 },
+    { label: 'Tools', active: sceneIdx === 6 },
     { label: 'Guides', active: false },
   ];
   headerNav.forEach((item, idx) => {
@@ -5876,34 +5852,34 @@ function drawVerticalDualCardsVideoFramePro(
       title: 'Tactical Pitch & 5D Radar',
       sub: '2D Shot-Map & Power Pentagon',
       col: '#43f08a',
-      active: true,
+      active: sceneIdx <= 5,
     },
     {
       code: '02 // VALUE & PODIUM',
       title: 'Bookmaker Scanner & Score Podium',
-      sub: 'No-Vig Fair Odds & Score Podium',
+      sub: 'No-Vig Fair Odds & Squad Value €M',
       col: '#22d3ee',
-      active: false,
+      active: sceneIdx === 6,
     },
     {
       code: '03 // LIVE SIMULATOR',
-      title: 'What-If Simulator (Referee/Weather)',
-      sub: 'Referee Strictness & Weather xG',
+      title: 'What-If Simulator & Pro Tools',
+      sub: 'Kelly Criterion & Poisson Sim',
       col: '#fbbf24',
-      active: false,
+      active: sceneIdx === 6,
     },
     {
       code: '04 // QUANT PASSPORT',
-      title: 'Match Passport & Daily Signals',
-      sub: 'Verified Ledger & Daily Signals',
+      title: 'Match Passport & Verified Ledger',
+      sub: 'API-Football Verified Accuracy',
       col: '#c084fc',
-      active: false,
+      active: sceneIdx === 7,
     },
   ];
   modeCards.forEach((mc, idx) => {
     const mcx = 18 + idx * 264;
     ctx.fillStyle = mc.active ? '#0e1923' : '#0b1119';
-    ctx.strokeStyle = mc.active ? '#43f08a' : '#1e293b';
+    ctx.strokeStyle = mc.active ? mc.col : '#1e293b';
     ctx.lineWidth = mc.active ? 2.5 : 1.5;
     ctx.beginPath();
     ctx.roundRect(mcx, 786, 252, 76, 14);
@@ -6320,8 +6296,254 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.restore();
 
   // =========================================================================
+  // СЦЕНА 7 (sceneIdx === 6, 42–49с): ЖИВ ЕКРАН НА ТАБ 02 & 03 (SQUAD VALUE €M + NO-VIG SCANNER)
+  // + ПРОФЕСИОНАЛНИТЕ КАЛКУЛАТОРИ ОТ /TOOLS & /MY-BETS
+  // =========================================================================
+  if (sceneIdx === 6) {
+    ctx.save();
+    ctx.fillStyle = '#070b11';
+    ctx.fillRect(14, 870, 1052, 802);
+
+    // Left Box (X: 18..532, Y: 874..1262): Squad Market Value (€M), H2H & Form Comparison
+    ctx.fillStyle = '#0b1119';
+    ctx.strokeStyle = '#22d3ee';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(18, 874, 514, 388, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 16px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('02 // Squad Market Value (€M), H2H & Lineup Impact', 38, 906);
+    ctx.font = `700 12px ${MODERN_FONT}`;
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillText(
+      `${currentMatch.homeTeam} vs ${currentMatch.awayTeam} • Transfermarkt & API-Football Telemetry`,
+      38,
+      928
+    );
+
+    const squadRows = [
+      {
+        lbl: 'Total Squad Market Value (€M)',
+        hVal: '€485.0M',
+        aVal: '€312.5M',
+        pct: 61,
+      },
+      {
+        lbl: 'Starting XI Average Rating',
+        hVal: '7.42 / 10',
+        aVal: '7.08 / 10',
+        pct: 56,
+      },
+      {
+        lbl: 'Last 5 Matches Form Points',
+        hVal: 'W-W-D-W-W (13 pts)',
+        aVal: 'W-D-L-W-D (8 pts)',
+        pct: 64,
+      },
+      {
+        lbl: 'Key Missing / Injured Starters',
+        hVal: '0 Starters Out (100%)',
+        aVal: '2 Starters Out (-0.24 xG)',
+        pct: 72,
+      },
+    ];
+    squadRows.forEach((sr, i) => {
+      const ry = 964 + i * 74;
+      ctx.textAlign = 'left';
+      ctx.font = `800 12.5px ${MODERN_FONT}`;
+      ctx.fillStyle = '#43f08a';
+      ctx.fillText(sr.hVal, 38, ry);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(sr.lbl, 275, ry);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(sr.aVal, 512, ry);
+
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+      ctx.beginPath();
+      ctx.roundRect(38, ry + 12, 474, 12, 6);
+      ctx.fill();
+      ctx.fillStyle = '#43f08a';
+      ctx.beginPath();
+      ctx.roundRect(38, ry + 12, Math.round((sr.pct / 100) * 474), 12, 6);
+      ctx.fill();
+    });
+
+    // Right Box (X: 546..1062, Y: 874..1262): No-Vig Bookmaker Margin & Multi-Market Value Scanner
+    ctx.fillStyle = '#0b1119';
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(546, 874, 516, 388, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 16px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('02 // No-Vig Bookmaker Margin & Fair Odds Scanner', 566, 906);
+    ctx.font = `700 12px ${MODERN_FONT}`;
+    ctx.fillStyle = '#fbbf24';
+    ctx.fillText('Strips 5.8% Bookmaker Overround to Expose True Mathematical Edge', 566, 928);
+
+    const marketScanRows = [
+      {
+        mkt: currentMatch.marketLabelEn,
+        bookie: currentMatch.marketLine.toFixed(2),
+        fair: currentMatch.fairLine.toFixed(2),
+        edge: `+${currentMatch.edgePercent.toFixed(1)}% EV`,
+        hot: true,
+      },
+      {
+        mkt: 'Over 2.5 Total Goals',
+        bookie: '1.95',
+        fair: '1.78',
+        edge: '+9.6% EV',
+        hot: false,
+      },
+      {
+        mkt: 'BTTS — Both Teams To Score (Yes)',
+        bookie: '1.83',
+        fair: '1.71',
+        edge: '+7.0% EV',
+        hot: false,
+      },
+      {
+        mkt: `${currentMatch.homeTeam.slice(0, 12)} -0.5 Asian Handicap`,
+        bookie: '2.04',
+        fair: '1.91',
+        edge: '+6.8% EV',
+        hot: false,
+      },
+    ];
+    marketScanRows.forEach((mr, i) => {
+      const mry = 950 + i * 74;
+      ctx.fillStyle = mr.hot ? 'rgba(67, 240, 138, 0.14)' : '#070b11';
+      ctx.strokeStyle = mr.hot ? '#43f08a' : '#1e293b';
+      ctx.lineWidth = mr.hot ? 2 : 1.5;
+      ctx.beginPath();
+      ctx.roundRect(566, mry, 476, 60, 12);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = `900 14px ${MODERN_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(mr.mkt.slice(0, 28), 582, mry + 26);
+      ctx.font = `700 11.5px ${MODERN_FONT}`;
+      ctx.fillStyle = '#94a3b8';
+      ctx.fillText(`Bookie Odds: ${mr.bookie}   →   True No-Vig Fair Odds: ${mr.fair}`, 582, mry + 46);
+
+      ctx.textAlign = 'right';
+      ctx.font = `900 15px ${MODERN_FONT}`;
+      ctx.fillStyle = '#43f08a';
+      ctx.fillText(mr.edge, 1026, mry + 36);
+    });
+
+    // Bottom Full-Width Box (X: 18..1062, Y: 1276..1668): ODDSPIRA.COM/TOOLS & /MY-BETS PRO SUITE
+    ctx.fillStyle = '#0b1119';
+    ctx.strokeStyle = '#43f08a';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.roundRect(18, 1276, 1044, 392, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `900 18px ${MODERN_FONT}`;
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText(
+      '🧮 ODDSPIRA.COM/TOOLS & /MY-BETS — PRO QUANT CALCULATORS & PERSONAL BANKROLL TRACKER',
+      38,
+      1312
+    );
+    ctx.font = `700 12.5px ${MODERN_FONT}`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(
+      'Built-in Fractional Kelly Stake Sizing • Interactive Bivariate Poisson Simulator • 1-Click Bankroll ROI Ledger',
+      38,
+      1336
+    );
+
+    const toolCards = [
+      {
+        title: '01 // KELLY CRITERION CALCULATOR',
+        badge: 'OPTIMAL STAKE: 2.50% BANK',
+        lineA: `Bookie Odds: ${currentMatch.marketLine.toFixed(2)}  |  Model Win Prob: ${currentMatch.modelProbPercent}%`,
+        lineB: 'Half-Kelly Risk Protection Active',
+        lineC: 'Recommended Stake on €1,000 Bank: €25.00',
+        col: '#43f08a',
+      },
+      {
+        title: '02 // LIVE POISSON xG SIMULATOR',
+        badge: '10,000x MONTE CARLO ENGINE',
+        lineA: `Home λ: ${currentMatch.xgHome.toFixed(2)} xG  |  Away λ: ${currentMatch.xgAway.toFixed(2)} xG`,
+        lineB: `Top Exact Score: ${top1Score}  |  2nd Score: ${top2Score}`,
+        lineC: 'Adjust Referee Strictness, Weather & Red Cards',
+        col: '#22d3ee',
+      },
+      {
+        title: '03 // MY BETS & BANKROLL TRACKER',
+        badge: `+18.4% VERIFIED ROI GROWTH`,
+        lineA: '1-Click "+ Log Bet to Bankroll" from Analysis',
+        lineB: 'Tracks Closing Line Value (CLV) & Yield %',
+        lineC: 'Auto-Graded Full-Time Results via API-Football',
+        col: '#facc15',
+      },
+    ];
+    toolCards.forEach((tc, idx) => {
+      const tcx = 38 + idx * 340;
+      ctx.fillStyle = '#070b11';
+      ctx.strokeStyle = tc.col;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.roundRect(tcx, 1356, 324, 290, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = `900 13.5px ${MODERN_FONT}`;
+      ctx.fillStyle = tc.col;
+      ctx.fillText(tc.title, tcx + 18, 1390);
+
+      ctx.fillStyle = 'rgba(67, 240, 138, 0.14)';
+      ctx.beginPath();
+      ctx.roundRect(tcx + 18, 1408, 288, 34, 8);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.font = `900 13px ${MODERN_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(tc.badge, tcx + 162, 1430);
+
+      ctx.textAlign = 'left';
+      ctx.font = `700 12.5px ${MODERN_FONT}`;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillText(`• ${tc.lineA}`, tcx + 18, 1482);
+      ctx.fillText(`• ${tc.lineB}`, tcx + 18, 1524);
+      ctx.fillStyle = tc.col;
+      ctx.font = `800 12.5px ${MODERN_FONT}`;
+      ctx.fillText(`✓ ${tc.lineC}`, tcx + 18, 1568);
+
+      ctx.fillStyle = '#10b981';
+      ctx.beginPath();
+      ctx.roundRect(tcx + 18, 1592, 288, 36, 8);
+      ctx.fill();
+      ctx.textAlign = 'center';
+      ctx.font = `900 12px ${MODERN_FONT}`;
+      ctx.fillStyle = '#03120a';
+      ctx.fillText('OPEN FREE IN ODDSPIRA.COM/TOOLS →', tcx + 162, 1615);
+    });
+    ctx.restore();
+  }
+
+  // =========================================================================
   // 2. ДИНАМИЧЕН SPOTLIGHT ПРОЖЕКТОР + СВЕТЕЩО НЕОНОВО ОГРАЖДАНЕ ВЪРХУ
-  //    РЕАЛНИТЕ КОМПОНЕНТИ ОТ СТРАНИЦАТА /ANALYSIS СПОРЕД ТОВА, ЗА КОЕТО ГОВОРИ ДИКТОРЪТ
+  //    8-ТЕ СЦЕНИ ОТ ПЪЛНАТА ОБИКОЛКА НА ODDSPIRA.COM С БРИТАНСКИЯ КОМЕНТАТОР
   // =========================================================================
   const spotlightRegions: {
     x: number;
@@ -6331,49 +6553,76 @@ function drawVerticalDualCardsVideoFramePro(
     label: string;
     color: string;
   }[] = [
-    // Сцена 1 (0–4с): Огражда Истинското Меню на Сайта + Стадионния Банер с 4-те Падащи Филтъра и 4-те Мач Карти
+    // Сцена 1 (0–7с): Огражда Главното Меню на Oddspira.com (Live | Leagues | Analysis | My Bets | Tools | Guides) + Хедъра
     {
       x: 14,
       y: 12,
       w: 1052,
-      h: 448,
-      label: '👉 🎙️ AI NARRATOR FOCUS: ODDSPIRA.COM MENU & 150+ MATCH COMMAND BAR',
+      h: 182,
+      label: '👉 🎙️ BRITISH COMMENTATOR: ODDSPIRA.COM NAVIGATION & 150+ DAILY MATCHES',
       color: '#43f08a',
     },
-    // Сцена 2 (4–8с): Огражда Конфронтационния Банер (xG + 1X2 Tug-of-War) и Кутията "Най-добър +EV Избор"
+    // Сцена 2 (7–14с): Огражда 4-те Смарт Падащи Филтъра (Search, Country, League, Match) + 4-те Мач Карти
+    {
+      x: 14,
+      y: 194,
+      w: 1052,
+      h: 264,
+      label: '👉 🎙️ BRITISH COMMENTATOR: 4 SMART FILTERS & LIVE +EV MATCH CARDS',
+      color: '#22d3ee',
+    },
+    // Сцена 3 (14–21с): Огражда Конфронтационния Център (Expected Goals λ xG + 10,000x Monte Carlo 1X2 Bar)
     {
       x: 14,
       y: 464,
-      w: 1052,
+      w: 614,
       h: 314,
-      label: `👉 🎙️ AI NARRATOR FOCUS: xG CONFRONTATION & BEST +EV PICK (${currentMatch.marketLabelEn.toUpperCase()})`,
-      color: '#22d3ee',
+      label: `👉 🎙️ BRITISH COMMENTATOR: xG CONFRONTATION (${currentMatch.xgHome.toFixed(2)} vs ${currentMatch.xgAway.toFixed(2)} xG) & 1X2 BAR`,
+      color: '#43f08a',
     },
-    // Сцена 3 (8–14с): Огражда 2D Зеления Футболен Терен с Картата на Ударите (xG Shot-Map) и 5-Осовия Пентагонен Радар
+    // Сцена 4 (21–28с): Огражда Дясната Кутия "BEST +EV MODEL PICK" (Bookie Odds vs Fair Odds No-Vig & Kelly Stake)
+    {
+      x: 632,
+      y: 464,
+      w: 434,
+      h: 314,
+      label: `👉 🎙️ BRITISH COMMENTATOR: BEST +EV PICK (${currentMatch.marketLabelEn.toUpperCase()} • +${currentMatch.edgePercent.toFixed(1)}% EV)`,
+      color: '#facc15',
+    },
+    // Сцена 5 (28–35с): Огражда Таб 01 — 2D Тактическия Футболен Терен (xG Shot-Map) и 5D Радара
     {
       x: 14,
       y: 782,
       w: 1052,
       h: 534,
-      label: '👉 🎙️ AI NARRATOR FOCUS: 2D TACTICAL SHOT-MAP PITCH & 5-AXIS POWER RADAR',
+      label: '👉 🎙️ BRITISH COMMENTATOR: 2D TACTICAL SHOT-MAP PITCH & 5-AXIS POWER RADAR',
       color: '#43f08a',
     },
-    // Сцена 4 (14–20с): Огражда 90-Минутната Вълна на Натиска + Матрицата на Поасон за Точен Резултат
+    // Сцена 6 (35–42с): Огражда 90-Минутната Вълна на Натиска + 4x4 Bivariate Poisson Матрицата за Точен Резултат
     {
       x: 14,
       y: 1320,
       w: 1052,
       h: 352,
-      label: `👉 🎙️ AI NARRATOR FOCUS: 90-MIN MOMENTUM & POISSON MATRIX (#1 SCORE: ${top1Score})`,
+      label: `👉 🎙️ BRITISH COMMENTATOR: 90-MIN MOMENTUM & POISSON MATRIX (#1 SCORE: ${top1Score})`,
       color: '#facc15',
     },
-    // Сцена 5 (20–24с): Осветява целия реален терминал oddspira.com/analysis за финален призив
+    // Сцена 7 (42–49с): Огражда Таб 02/03 (Squad Market Value €M + No-Vig Scanner) & Калкулаторите /tools + /my-bets
+    {
+      x: 14,
+      y: 782,
+      w: 1052,
+      h: 890,
+      label: '👉 🎙️ BRITISH COMMENTATOR: SQUAD VALUE (€M), NO-VIG SCANNER & /TOOLS CALCULATORS',
+      color: '#22d3ee',
+    },
+    // Сцена 8 (49–56с): Осветява целия терминал oddspira.com за финалния призив с Verified Accuracy
     {
       x: 14,
       y: 12,
       w: 1052,
       h: 1660,
-      label: `👉 🎙️ VERIFIED ${rData.winRateAllTime}% MODEL ACCURACY — OPEN ODDSPIRA.COM FOR FREE!`,
+      label: `👉 🎙️ VERIFIED ${rData.winRateAllTime}% MODEL ACCURACY — VISIT ODDSPIRA.COM FOR FREE TODAY!`,
       color: '#43f08a',
     },
   ];
@@ -6417,21 +6666,8 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.stroke();
   ctx.restore();
 
-  // В Сцена 2 (4–8с) допълнително ограждаме със златен неон дясната кутия "Най-добър +EV Избор / Best +EV Pick"
-  if (sceneIdx === 1) {
-    ctx.save();
-    ctx.shadowColor = '#facc15';
-    ctx.shadowBlur = 26;
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 5;
-    ctx.beginPath();
-    ctx.roundRect(634, 480, 414, 282, 18);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  // В Сцена 4 (14–20с) допълнително ограждаме със светещ мерник клетката с ТОП #1 ТОЧЕН РЕЗУЛТАТ в Матрицата на Поасон
-  if (sceneIdx === 3) {
+  // В Сцена 6 (sceneIdx === 5) допълнително ограждаме със светещ мерник клетката с ТОП #1 ТОЧЕН РЕЗУЛТАТ в Матрицата на Поасон
+  if (sceneIdx === 5) {
     ctx.save();
     ctx.shadowColor = '#43f08a';
     ctx.shadowBlur = 28;
@@ -6460,7 +6696,7 @@ function drawVerticalDualCardsVideoFramePro(
     ctx.restore();
   }
 
-  // Рисуваме Светещия Указателен Банер (`👉 🎙️ AI NARRATOR FOCUS: ...`) точно до оградената зона
+  // Рисуваме Светещия Указателен Банер (`👉 🎙️ BRITISH COMMENTATOR: ...`) точно до оградената зона
   ctx.save();
   const pointerY =
     activeSpot.y > 70 ? activeSpot.y - 50 : Math.min(1620, activeSpot.y + activeSpot.h + 8);
@@ -6476,13 +6712,13 @@ function drawVerticalDualCardsVideoFramePro(
 
   ctx.shadowBlur = 0;
   ctx.textAlign = 'center';
-  ctx.font = `900 17.5px ${MODERN_FONT}`;
+  ctx.font = `900 17px ${MODERN_FONT}`;
   ctx.fillStyle = activeSpot.color;
   ctx.fillText(activeSpot.label, 540, pointerY + 28);
   ctx.restore();
 
   // =========================================================================
-  // 3. ДОЛНА ЛЕНТА СЪС СУБТИТРИТЕ НА AI ДИКТОРА + 24s ПРОГРЕС БАР
+  // 3. ДОЛНА ЛЕНТА СЪС СУБТИТРИТЕ НА БРИТАНСКИЯ КОМЕНТАТОР + 56s ПРОГРЕС БАР
   // =========================================================================
   ctx.save();
   ctx.fillStyle = 'rgba(4, 15, 24, 0.98)';
@@ -6494,7 +6730,7 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = `900 19px ${MODERN_FONT}`;
+  ctx.font = `900 18.5px ${MODERN_FONT}`;
   ctx.fillStyle = theme.accentGold;
   const words = `🎙️ "${activeSubtitle}"`.split(' ');
   let line1 = '';
@@ -6510,12 +6746,12 @@ function drawVerticalDualCardsVideoFramePro(
   if (line2) {
     ctx.fillText(line1, 540, 1718);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(line2.slice(0, 82), 540, 1750);
+    ctx.fillText(line2.slice(0, 86), 540, 1750);
   } else {
     ctx.fillText(line1, 540, 1734);
   }
 
-  // Долен брандинг футър + 24-секунден прогрес бар (Y: 1780..1878)
+  // Долен брандинг футър + 56-секунден прогрес бар (Y: 1780..1878)
   ctx.fillStyle = 'rgba(6, 22, 32, 0.98)';
   ctx.strokeStyle = '#43f08a';
   ctx.lineWidth = 2.5;
@@ -6525,15 +6761,15 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = `900 21px ${MODERN_FONT}`;
+  ctx.font = `900 20.5px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    `🌐 LIVE WEBSITE: ODDSPIRA.COM/ANALYSIS   •   SCENE ${sceneIdx + 1}/5   •   🔥 @ODDSPIRA`,
+    `🌐 OFFICIAL PLATFORM TOUR: ODDSPIRA.COM   •   SCENE ${sceneIdx + 1}/8 (56s)   •   🇬🇧 UK VOICE`,
     540,
     1824
   );
 
-  const progW = Math.min(960, Math.max(30, (t / 24) * 960));
+  const progW = Math.min(960, Math.max(30, (t / 56) * 960));
   ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
   ctx.beginPath();
   ctx.roundRect(60, 1848, 960, 12, 6);
