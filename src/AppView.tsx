@@ -409,7 +409,7 @@ export default function AppView() {
     };
 
     loadLiveFootballFeed();
-    const timer = setInterval(loadLiveFootballFeed, 180 * 1000);
+    const timer = setInterval(loadLiveFootballFeed, 60 * 1000);
     return () => {
       active = false;
       clearInterval(timer);

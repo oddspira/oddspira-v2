@@ -2356,7 +2356,9 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
   useEffect(() => {
     let cancelled = false;
     setLiveIntel(null);
-    if (isApiMatch) {
+
+    const fetchMatchIntel = () => {
+      if (!isApiMatch) return;
       fetch(`/api/football/match-intel/${encodeURIComponent(match.id)}`)
         .then((r) => r.json())
         .then((data: LiveMatchIntel) => {
@@ -2409,9 +2411,15 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
           }
         })
         .catch(() => {});
-    }
+    };
+
+    fetchMatchIntel();
+    // Auto-refresh live score, minute, timeline events, stats & in-play odds every 45 seconds
+    const livePollTimer = setInterval(fetchMatchIntel, 45 * 1000);
+
     return () => {
       cancelled = true;
+      clearInterval(livePollTimer);
     };
   }, [match.id, isApiMatch]);
 

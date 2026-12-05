@@ -2514,7 +2514,7 @@ async function startServer() {
     }
 
     const cacheKey = 'football:normalized_live_feed_v17';
-    const ttlMs = 2 * 60 * 1000; // 2 minutes SQLite cache
+    const ttlMs = 60 * 1000; // 60 seconds SQLite cache for live scores & minutes
 
     const getFeedSubCached = async (subKey: string, subTtlMs: number, url: string) => {
       try {
