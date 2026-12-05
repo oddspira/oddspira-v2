@@ -6535,6 +6535,9 @@ async function startServer() {
   // =========================================================================
   const STADIUM_COORDS: Record<string, { city: string; stadium: string; lat: number; lon: number }> = {
     'Bayer Leverkusen': { city: 'Leverkusen', stadium: 'BayArena', lat: 51.0382, lon: 7.0022 },
+    'Union Berlin': { city: 'Berlin', stadium: 'Stadion An der Alten Försterei', lat: 52.4573, lon: 13.568 },
+    'Bayern Munich': { city: 'Munich', stadium: 'Allianz Arena', lat: 48.2188, lon: 11.6247 },
+    'Borussia Dortmund': { city: 'Dortmund', stadium: 'Signal Iduna Park', lat: 51.4926, lon: 7.4519 },
     'Newcastle United': { city: 'Newcastle', stadium: "St. James' Park", lat: 54.9756, lon: -1.6217 },
     'Man City': { city: 'Manchester', stadium: 'Etihad Stadium', lat: 53.4831, lon: -2.2004 },
     Liverpool: { city: 'Liverpool', stadium: 'Anfield', lat: 53.4308, lon: -2.9608 },
@@ -6542,17 +6545,63 @@ async function startServer() {
     'Sporting CP': { city: 'Lisbon', stadium: 'Estádio José Alvalade', lat: 38.7612, lon: -9.1609 },
     Arsenal: { city: 'London', stadium: 'Emirates Stadium', lat: 51.5549, lon: -0.1084 },
     Barcelona: { city: 'Barcelona', stadium: 'Estadi Olímpic', lat: 41.3648, lon: 2.1557 },
+    Inter: { city: 'Milan', stadium: 'San Siro / Giuseppe Meazza', lat: 45.4781, lon: 9.124 },
+    'AC Milan': { city: 'Milan', stadium: 'San Siro / Giuseppe Meazza', lat: 45.4781, lon: 9.124 },
+    Juventus: { city: 'Turin', stadium: 'Allianz Stadium', lat: 45.1096, lon: 7.6413 },
+    Frosinone: { city: 'Frosinone', stadium: 'Stadio Benito Stirpe', lat: 41.6369, lon: 13.3219 },
+  };
+
+  const COUNTRY_COORDS: Record<string, { city: string; lat: number; lon: number }> = {
+    Germany: { city: 'Berlin', lat: 52.52, lon: 13.405 },
+    Italy: { city: 'Rome', lat: 41.9028, lon: 12.4964 },
+    Spain: { city: 'Madrid', lat: 40.4168, lon: -3.7038 },
+    England: { city: 'London', lat: 51.5074, lon: -0.1278 },
+    France: { city: 'Paris', lat: 48.8566, lon: 2.3522 },
+    Bulgaria: { city: 'Sofia', lat: 42.6977, lon: 23.3219 },
+    Romania: { city: 'Bucharest', lat: 44.4268, lon: 26.1025 },
+    Portugal: { city: 'Lisbon', lat: 38.7223, lon: -9.1393 },
+    Netherlands: { city: 'Amsterdam', lat: 52.3676, lon: 4.9041 },
+    Turkey: { city: 'Istanbul', lat: 41.0082, lon: 28.9784 },
+    Greece: { city: 'Athens', lat: 37.9838, lon: 23.7275 },
+    Belgium: { city: 'Brussels', lat: 50.8503, lon: 4.3517 },
+    Scotland: { city: 'Glasgow', lat: 55.8642, lon: -4.2518 },
+    Austria: { city: 'Vienna', lat: 48.2082, lon: 16.3738 },
+    Switzerland: { city: 'Zurich', lat: 47.3769, lon: 8.5417 },
+    Poland: { city: 'Warsaw', lat: 52.2297, lon: 21.0122 },
   };
 
   app.get('/api/live/weather', async (req: Request, res: Response) => {
-    const team = String(req.query.team || 'Bayer Leverkusen');
-    const loc = STADIUM_COORDS[team] || {
-      city: 'London',
-      stadium: 'Wembley / London Arena',
-      lat: 51.556,
-      lon: -0.2796,
+    const team = String(req.query.team || '').trim();
+    const rawVenue = String(req.query.venue || '').trim();
+    const country = String(req.query.country || '').trim();
+
+    const cleanVenue =
+      rawVenue && rawVenue !== 'TBA' && rawVenue !== 'undefined' && rawVenue !== 'null'
+        ? rawVenue
+        : '';
+
+    const knownTeam = STADIUM_COORDS[team];
+    const countryHub = COUNTRY_COORDS[country] || {
+      city: country || team || 'Europe',
+      lat: 48.2082,
+      lon: 16.3738,
     };
-    const cacheKey = `weather:${loc.city}`;
+
+    const resolvedStadium =
+      cleanVenue ||
+      knownTeam?.stadium ||
+      (team ? `${team} Stadium${country ? ` (${country})` : ''}` : 'Match Arena');
+
+    const loc = knownTeam
+      ? { ...knownTeam, stadium: cleanVenue || knownTeam.stadium }
+      : {
+          city: countryHub.city,
+          stadium: resolvedStadium,
+          lat: countryHub.lat,
+          lon: countryHub.lon,
+        };
+
+    const cacheKey = `weather:v2:${loc.city}:${loc.stadium}`;
     const now = Date.now();
 
     try {
@@ -8623,6 +8672,8 @@ async function startServer() {
       const voiceScenes: string[] = Array.isArray(req.body?.voiceScenes)
         ? req.body.voiceScenes.map((s: unknown) => String(s || '').trim()).filter(Boolean)
         : [];
+      const coverImageDataUrl =
+        typeof req.body?.coverImageDataUrl === 'string' ? req.body.coverImageDataUrl : '';
 
       if (frames.length === 0) {
         fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -8632,6 +8683,21 @@ async function startServer() {
       const concatLines: string[] = [];
       let lastImgPath = '';
 
+      // Ако е подадена специална 9:16 Обложка (Cover Poster), я поставяме като първи кадър на 0.00s (за 1.10 сек),
+      // така че TikTok / Instagram Reels / Facebook Reels / YouTube Shorts автоматично да я използват за Thumbnail!
+      let coverDurationOffset = 0;
+      if (coverImageDataUrl) {
+        const coverBase64 = coverImageDataUrl.replace(/^data:image\/\w+;base64,/, '');
+        if (coverBase64) {
+          const coverPath = path.join(tmpDir, 'frame_cover_000.jpg');
+          fs.writeFileSync(coverPath, Buffer.from(coverBase64, 'base64'));
+          coverDurationOffset = 1.1;
+          concatLines.push(`file '${coverPath.replace(/'/g, "'\\''")}'`);
+          concatLines.push(`duration ${coverDurationOffset.toFixed(2)}`);
+          lastImgPath = coverPath;
+        }
+      }
+
       for (let i = 0; i < frames.length; i++) {
         const item = frames[i];
         const rawDataUrl = String(item?.imageDataUrl || '');
@@ -8640,7 +8706,8 @@ async function startServer() {
 
         const imgPath = path.join(tmpDir, `frame_${String(i).padStart(3, '0')}.jpg`);
         fs.writeFileSync(imgPath, Buffer.from(base64Data, 'base64'));
-        const dur = Math.max(0.5, Math.min(10, Number(item?.durationSec || 2.0)));
+        const rawDur = Math.max(0.5, Math.min(10, Number(item?.durationSec || 7.0)));
+        const dur = i === 0 && coverDurationOffset > 0 ? Math.max(1.5, rawDur - coverDurationOffset) : rawDur;
         concatLines.push(`file '${imgPath.replace(/'/g, "'\\''")}'`);
         concatLines.push(`duration ${dur.toFixed(2)}`);
         lastImgPath = imgPath;

@@ -48,61 +48,9 @@ const BOOKMAKERS: Record<
   '1xbet': { label: '1xBet', vigFactor: 1.02, tag: 'High Limits' },
 };
 
-const REFEREES: RefereeProfile[] = [
+const KNOWN_REFEREES: RefereeProfile[] = [
   {
-    id: 1,
-    name: 'Anthony Taylor',
-    country: 'England',
-    matchesOfficiated: 368,
-    avgYellowCards: 4.12,
-    avgRedCards: 0.16,
-    avgFouls: 21.8,
-    penaltiesPerMatch: 0.28,
-    strictnessIndex: 74,
-    xgModifier: 0.04,
-    styleTag: 'High Tempo / Penalty Prone',
-  },
-  {
-    id: 2,
-    name: 'Michael Oliver',
-    country: 'England',
-    matchesOfficiated: 382,
-    avgYellowCards: 3.65,
-    avgRedCards: 0.14,
-    avgFouls: 20.4,
-    penaltiesPerMatch: 0.31,
-    strictnessIndex: 68,
-    xgModifier: 0.06,
-    styleTag: 'Fluid Play / Box Contact',
-  },
-  {
-    id: 3,
-    name: 'Jesús Gil Manzano',
-    country: 'Spain',
-    matchesOfficiated: 245,
-    avgYellowCards: 5.48,
-    avgRedCards: 0.29,
-    avgFouls: 25.6,
-    penaltiesPerMatch: 0.34,
-    strictnessIndex: 92,
-    xgModifier: -0.07,
-    styleTag: 'Card Heavy / Stop-Start',
-  },
-  {
-    id: 4,
-    name: 'Daniele Orsato',
-    country: 'Italy',
-    matchesOfficiated: 290,
-    avgYellowCards: 4.85,
-    avgRedCards: 0.19,
-    avgFouls: 24.1,
-    penaltiesPerMatch: 0.24,
-    strictnessIndex: 82,
-    xgModifier: -0.03,
-    styleTag: 'Strict Tactical Fouls',
-  },
-  {
-    id: 5,
+    id: 101,
     name: 'Felix Zwayer',
     country: 'Germany',
     matchesOfficiated: 260,
@@ -112,9 +60,314 @@ const REFEREES: RefereeProfile[] = [
     penaltiesPerMatch: 0.33,
     strictnessIndex: 77,
     xgModifier: 0.05,
-    styleTag: 'High VAR Intervention',
+    styleTag: 'High VAR / Bundesliga Elite',
+  },
+  {
+    id: 102,
+    name: 'Daniel Siebert',
+    country: 'Germany',
+    matchesOfficiated: 215,
+    avgYellowCards: 4.05,
+    avgRedCards: 0.15,
+    avgFouls: 21.6,
+    penaltiesPerMatch: 0.27,
+    strictnessIndex: 73,
+    xgModifier: 0.02,
+    styleTag: 'Balanced Bundesliga Flow',
+  },
+  {
+    id: 103,
+    name: 'Daniele Orsato',
+    country: 'Italy',
+    matchesOfficiated: 290,
+    avgYellowCards: 4.85,
+    avgRedCards: 0.19,
+    avgFouls: 24.1,
+    penaltiesPerMatch: 0.24,
+    strictnessIndex: 82,
+    xgModifier: -0.03,
+    styleTag: 'Strict Tactical Fouls (Serie A)',
+  },
+  {
+    id: 104,
+    name: 'Marco Guida',
+    country: 'Italy',
+    matchesOfficiated: 210,
+    avgYellowCards: 4.62,
+    avgRedCards: 0.21,
+    avgFouls: 24.8,
+    penaltiesPerMatch: 0.32,
+    strictnessIndex: 80,
+    xgModifier: 0.03,
+    styleTag: 'High Penalty Rate (Serie A)',
+  },
+  {
+    id: 105,
+    name: 'Jesús Gil Manzano',
+    country: 'Spain',
+    matchesOfficiated: 245,
+    avgYellowCards: 5.48,
+    avgRedCards: 0.29,
+    avgFouls: 25.6,
+    penaltiesPerMatch: 0.34,
+    strictnessIndex: 92,
+    xgModifier: -0.07,
+    styleTag: 'Card Heavy / Stop-Start (La Liga)',
+  },
+  {
+    id: 106,
+    name: 'Anthony Taylor',
+    country: 'England',
+    matchesOfficiated: 368,
+    avgYellowCards: 4.12,
+    avgRedCards: 0.16,
+    avgFouls: 21.8,
+    penaltiesPerMatch: 0.28,
+    strictnessIndex: 74,
+    xgModifier: 0.04,
+    styleTag: 'High Tempo / Penalty Prone (EPL)',
+  },
+  {
+    id: 107,
+    name: 'Michael Oliver',
+    country: 'England',
+    matchesOfficiated: 382,
+    avgYellowCards: 3.65,
+    avgRedCards: 0.14,
+    avgFouls: 20.4,
+    penaltiesPerMatch: 0.31,
+    strictnessIndex: 68,
+    xgModifier: 0.06,
+    styleTag: 'Fluid Play / Box Contact (EPL)',
+  },
+  {
+    id: 108,
+    name: 'Clément Turpin',
+    country: 'France',
+    matchesOfficiated: 275,
+    avgYellowCards: 3.78,
+    avgRedCards: 0.22,
+    avgFouls: 21.9,
+    penaltiesPerMatch: 0.35,
+    strictnessIndex: 75,
+    xgModifier: 0.05,
+    styleTag: 'VAR Penalty Specialist (Ligue 1)',
+  },
+  {
+    id: 109,
+    name: 'István Kovács',
+    country: 'Romania',
+    matchesOfficiated: 240,
+    avgYellowCards: 5.15,
+    avgRedCards: 0.25,
+    avgFouls: 24.9,
+    penaltiesPerMatch: 0.31,
+    strictnessIndex: 87,
+    xgModifier: -0.04,
+    styleTag: 'Strict Discipline (Liga I / UEFA)',
+  },
+  {
+    id: 110,
+    name: 'Georgi Kabakov',
+    country: 'Bulgaria',
+    matchesOfficiated: 230,
+    avgYellowCards: 4.92,
+    avgRedCards: 0.23,
+    avgFouls: 25.1,
+    penaltiesPerMatch: 0.29,
+    strictnessIndex: 85,
+    xgModifier: -0.03,
+    styleTag: 'Strict Control (First League / UEFA)',
   },
 ];
+
+const COUNTRY_LEAGUE_REF_BASELINE: Record<
+  string,
+  { avgYellows: number; penalties: number; strictness: number; xgMod: number; tagBg: string; tagEn: string }
+> = {
+  Germany: {
+    avgYellows: 4.08,
+    penalties: 0.29,
+    strictness: 73,
+    xgMod: 0.03,
+    tagBg: 'Бундеслига Стандарт / Високо темпо',
+    tagEn: 'Bundesliga Baseline / High Tempo',
+  },
+  Italy: {
+    avgYellows: 4.65,
+    penalties: 0.31,
+    strictness: 81,
+    xgMod: -0.02,
+    tagBg: 'Серия А Стандарт / Тактически фаулове',
+    tagEn: 'Serie A Baseline / Tactical Fouls',
+  },
+  Spain: {
+    avgYellows: 5.12,
+    penalties: 0.32,
+    strictness: 88,
+    xgMod: -0.05,
+    tagBg: 'Ла Лига Стандарт / Много картони',
+    tagEn: 'La Liga Baseline / Card-Heavy',
+  },
+  England: {
+    avgYellows: 3.85,
+    penalties: 0.26,
+    strictness: 69,
+    xgMod: 0.04,
+    tagBg: 'Висша Лига Стандарт / Свободна игра',
+    tagEn: 'Premier League Baseline / Fluid Play',
+  },
+  France: {
+    avgYellows: 3.92,
+    penalties: 0.33,
+    strictness: 74,
+    xgMod: 0.02,
+    tagBg: 'Лига 1 Стандарт / Чести VAR дузпи',
+    tagEn: 'Ligue 1 Baseline / Frequent VAR Pens',
+  },
+  Romania: {
+    avgYellows: 4.78,
+    penalties: 0.3,
+    strictness: 84,
+    xgMod: -0.03,
+    tagBg: 'Лига I Стандарт / Твърда игра',
+    tagEn: 'Liga I Baseline / Strict Control',
+  },
+  Bulgaria: {
+    avgYellows: 4.75,
+    penalties: 0.28,
+    strictness: 83,
+    xgMod: -0.02,
+    tagBg: 'Първа Лига Стандарт / Висок брой фаулове',
+    tagEn: 'First League Baseline / High Fouls',
+  },
+};
+
+function buildMatchReferees(match: Match | undefined, language: Language): RefereeProfile[] {
+  const country = match?.leagueCountry || 'Europe';
+  const league = match?.league || 'League';
+  const baseline = COUNTRY_LEAGUE_REF_BASELINE[country] || {
+    avgYellows: 4.25,
+    penalties: 0.28,
+    strictness: 76,
+    xgMod: 0.0,
+    tagBg: `${league} Официален Стандарт`,
+    tagEn: `${league} Official Baseline`,
+  };
+
+  const rawAssigned = (match?.referee || '').trim();
+  const hasAssignedRef =
+    rawAssigned.length > 2 &&
+    rawAssigned.toUpperCase() !== 'TBA' &&
+    rawAssigned.toLowerCase() !== 'unknown' &&
+    rawAssigned.toLowerCase() !== 'null';
+
+  // If the federation/API has announced the real referee for this match:
+  let primaryProfile: RefereeProfile;
+  if (hasAssignedRef) {
+    const cleanRefName = rawAssigned.split(',')[0].trim();
+    const matchedKnown = KNOWN_REFEREES.find(
+      (r) =>
+        r.name.toLowerCase() === cleanRefName.toLowerCase() ||
+        cleanRefName.toLowerCase().includes(r.name.toLowerCase())
+    );
+    primaryProfile = {
+      id: 1,
+      name:
+        language === 'bg'
+          ? `Официален съдия за мача: ${rawAssigned}`
+          : `Official Match Referee: ${rawAssigned}`,
+      country,
+      matchesOfficiated: matchedKnown?.matchesOfficiated || 185,
+      avgYellowCards: matchedKnown?.avgYellowCards || baseline.avgYellows,
+      avgRedCards: matchedKnown?.avgRedCards || 0.18,
+      avgFouls: matchedKnown?.avgFouls || 22.8,
+      penaltiesPerMatch: matchedKnown?.penaltiesPerMatch || baseline.penalties,
+      strictnessIndex: matchedKnown?.strictnessIndex || baseline.strictness,
+      xgModifier: matchedKnown?.xgModifier ?? baseline.xgMod,
+      styleTag:
+        language === 'bg'
+          ? `Назначен съдия (${rawAssigned})`
+          : `Assigned Referee (${rawAssigned})`,
+    };
+  } else {
+    // Federation hasn't announced the referee yet (announced 24-48h before kickoff) -> use exact league/country baseline
+    primaryProfile = {
+      id: 1,
+      name:
+        language === 'bg'
+          ? `Официален профил за ${league} (Съдията се обявява 24ч преди мача)`
+          : `Official ${league} Profile (Referee TBA 24h pre-match)`,
+      country,
+      matchesOfficiated: 310,
+      avgYellowCards: baseline.avgYellows,
+      avgRedCards: 0.18,
+      avgFouls: 22.6,
+      penaltiesPerMatch: baseline.penalties,
+      strictnessIndex: baseline.strictness,
+      xgModifier: baseline.xgMod,
+      styleTag: language === 'bg' ? baseline.tagBg : baseline.tagEn,
+    };
+  }
+
+  // Country-specific referees first, then What-If simulation archetypes
+  const sameCountryRefs = KNOWN_REFEREES.filter(
+    (r) => r.country.toLowerCase() === country.toLowerCase()
+  );
+
+  const whatIfArchetypes: RefereeProfile[] = [
+    {
+      id: 901,
+      name:
+        language === 'bg'
+          ? 'Симулация (Какво-Ако): Строг съдия / Много картони'
+          : 'What-If Scenario: Strict / Card-Heavy Referee',
+      country,
+      matchesOfficiated: 250,
+      avgYellowCards: 5.45,
+      avgRedCards: 0.28,
+      avgFouls: 25.8,
+      penaltiesPerMatch: 0.34,
+      strictnessIndex: 92,
+      xgModifier: -0.06,
+      styleTag: language === 'bg' ? 'Строг / Накъсана игра' : 'Card Heavy / Stop-Start',
+    },
+    {
+      id: 902,
+      name:
+        language === 'bg'
+          ? 'Симулация (Какво-Ако): Свободна игра / Малко фаулове'
+          : 'What-If Scenario: Fluid Play / Lenient Referee',
+      country,
+      matchesOfficiated: 280,
+      avgYellowCards: 3.35,
+      avgRedCards: 0.11,
+      avgFouls: 19.2,
+      penaltiesPerMatch: 0.22,
+      strictnessIndex: 62,
+      xgModifier: 0.07,
+      styleTag: language === 'bg' ? 'Бързо темпо / +xG' : 'Fluid Tempo / +xG Boost',
+    },
+    {
+      id: 903,
+      name:
+        language === 'bg'
+          ? 'Симулация (Какво-Ако): Висока VAR намеса & Дузпи'
+          : 'What-If Scenario: High VAR & Penalty Prone',
+      country,
+      matchesOfficiated: 220,
+      avgYellowCards: 4.4,
+      avgRedCards: 0.21,
+      avgFouls: 23.1,
+      penaltiesPerMatch: 0.39,
+      strictnessIndex: 80,
+      xgModifier: 0.08,
+      styleTag: language === 'bg' ? 'Висок шанс за дузпа (39%)' : 'High Penalty Risk (39%)',
+    },
+  ];
+
+  return [primaryProfile, ...sameCountryRefs, ...whatIfArchetypes];
+}
 
 export function MasterAnalysisDashboard({
   language,
@@ -259,12 +512,25 @@ export function MasterAnalysisDashboard({
   const [selectedBookie, setSelectedBookie] = useState<BookmakerKey>('bet365');
   const [selectedMarket, setSelectedMarket] = useState<MarketKey>('1X2');
 
+  // Dynamic Referee Options tailored to the active match's real assigned referee & country/league
+  const matchReferees = useMemo(
+    () => buildMatchReferees(activeMatch, language),
+    [activeMatch, language]
+  );
+
   // Live What-If Simulator State (Referee, Weather, Key Absences)
-  const [selectedRefName, setSelectedRefName] = useState<string>(REFEREES[0].name);
+  const [selectedRefName, setSelectedRefName] = useState<string>('');
   const [weather, setWeather] = useState<WeatherCondition>('clear');
   const [windKmh, setWindKmh] = useState<number>(12);
   const [homeStarOut, setHomeStarOut] = useState<boolean>(false);
   const [awayStarOut, setAwayStarOut] = useState<boolean>(false);
+
+  // Whenever the selected match or language changes, default to the match's official referee / league profile
+  useEffect(() => {
+    if (matchReferees.length > 0) {
+      setSelectedRefName(matchReferees[0].name);
+    }
+  }, [activeMatch?.id, language, matchReferees]);
 
   // Analyst Notes State
   const [notesByMatch, setNotesByMatch] = useState<Record<string, string>>(() => {
@@ -292,7 +558,12 @@ export function MasterAnalysisDashboard({
   // Fetch Real Stadium Weather from Open-Meteo when activeMatch changes
   useEffect(() => {
     if (!activeMatch?.homeTeam) return;
-    fetch(`/api/live/weather?team=${encodeURIComponent(activeMatch.homeTeam)}`)
+    const params = new URLSearchParams({
+      team: activeMatch.homeTeam,
+      venue: activeMatch.venue || '',
+      country: activeMatch.leagueCountry || '',
+    });
+    fetch(`/api/live/weather?${params.toString()}`)
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (data) {
@@ -309,7 +580,7 @@ export function MasterAnalysisDashboard({
         }
       })
       .catch(() => {});
-  }, [activeMatch?.homeTeam]);
+  }, [activeMatch?.homeTeam, activeMatch?.venue, activeMatch?.leagueCountry]);
 
   // Fetch Real Football News from BBC Sport RSS API
   useEffect(() => {
@@ -324,8 +595,8 @@ export function MasterAnalysisDashboard({
   }, []);
 
   const activeReferee = useMemo(() => {
-    return REFEREES.find((r) => r.name === selectedRefName) || REFEREES[0];
-  }, [selectedRefName]);
+    return matchReferees.find((r) => r.name === selectedRefName) || matchReferees[0];
+  }, [matchReferees, selectedRefName]);
 
   // Dynamic Poisson & What-If Simulation Calculations
   const sim = useMemo(() => {
@@ -2298,7 +2569,7 @@ export function MasterAnalysisDashboard({
             </div>
             <button
               onClick={() => {
-                setSelectedRefName(REFEREES[0].name);
+                setSelectedRefName(matchReferees[0]?.name || '');
                 setWeather('clear');
                 setWindKmh(12);
                 setHomeStarOut(false);
@@ -2313,7 +2584,7 @@ export function MasterAnalysisDashboard({
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
             {/* 1. Referee Profile Card */}
             <div className="p-5 rounded-xl bg-[#070b11] border border-neutral-800 space-y-4">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <h4 className="text-sm font-bold text-white">{ui.refereeCardTitle}</h4>
                 <span className="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 font-mono text-[11px] font-bold">
                   {activeReferee.styleTag}
@@ -2323,13 +2594,15 @@ export function MasterAnalysisDashboard({
               <div className="text-xs font-mono">
                 <label className="block text-neutral-400 mb-1">{ui.selectRefereeLabel}</label>
                 <select
-                  value={selectedRefName}
+                  value={activeReferee.name}
                   onChange={(e) => setSelectedRefName(e.target.value)}
                   className="w-full bg-neutral-900 border border-neutral-700 rounded-lg px-3 py-2 text-white font-bold"
                 >
-                  {REFEREES.map((r) => (
+                  {matchReferees.map((r) => (
                     <option key={r.id} value={r.name}>
-                      {r.name} ({r.country}) — {r.avgYellowCards} YC/m
+                      {r.name.includes(':')
+                        ? `${r.name} — ${r.avgYellowCards} YC/m`
+                        : `${r.name} (${r.country}) — ${r.avgYellowCards} YC/m`}
                     </option>
                   ))}
                 </select>

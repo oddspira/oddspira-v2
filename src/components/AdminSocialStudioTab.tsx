@@ -455,6 +455,7 @@ export function AdminSocialStudioTab({
 
   const card1CanvasRef = useRef<HTMLCanvasElement | null>(null);
   const card2CanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const videoCoverCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const loadRecapLedger = () => {
     fetch('/api/telegram/signals-ledger')
@@ -670,6 +671,24 @@ export function AdminSocialStudioTab({
 
   useEffect(() => {
     const theme = STUDIO_THEMES[themeId];
+    const rDataForCover: DailyRecapData = recapData || {
+      dateLabel: new Date().toISOString().slice(0, 10),
+      totalSignalsAllTime: 18,
+      settledAllTime: 18,
+      wonAllTime: 12,
+      lostAllTime: 6,
+      pendingCount: 0,
+      winRateAllTime: 66.7,
+      netUnitsAllTime: 3.34,
+      roiAllTime: 14.5,
+      signals24hCount: 7,
+      won24h: 5,
+      lost24h: 2,
+      winRate24h: 71.4,
+      netUnits24h: 1.72,
+      settledList: [],
+      equityPoints: [0, 0.7, 1.4, 0.6, 1.38, 2.12, 2.64, 3.34],
+    };
     if (contentMode === 'daily_recap' && recapData) {
       if (card1CanvasRef.current) {
         drawRecapCard1Pro(
@@ -686,6 +705,19 @@ export function AdminSocialStudioTab({
           recapData,
           isSafeGraphicsActive,
           isEnglishGraphicsActive,
+          theme
+        );
+      }
+      if (videoCoverCanvasRef.current && currentMatch) {
+        drawVideoCover916Pro(
+          videoCoverCanvasRef.current,
+          contentMode,
+          currentMatch,
+          top3ByEv,
+          recapData,
+          null,
+          null,
+          isSafeGraphicsActive,
           theme
         );
       }
@@ -711,6 +743,19 @@ export function AdminSocialStudioTab({
           theme
         );
       }
+      if (videoCoverCanvasRef.current && currentMatch) {
+        drawVideoCover916Pro(
+          videoCoverCanvasRef.current,
+          contentMode,
+          currentMatch,
+          top3ByEv,
+          rDataForCover,
+          null,
+          null,
+          isSafeGraphicsActive,
+          theme
+        );
+      }
       return;
     }
 
@@ -733,6 +778,19 @@ export function AdminSocialStudioTab({
           theme
         );
       }
+      if (videoCoverCanvasRef.current && currentMatch) {
+        drawVideoCover916Pro(
+          videoCoverCanvasRef.current,
+          contentMode,
+          currentMatch,
+          top3ByEv,
+          rDataForCover,
+          null,
+          null,
+          isSafeGraphicsActive,
+          theme
+        );
+      }
       return;
     }
 
@@ -749,6 +807,19 @@ export function AdminSocialStudioTab({
         drawXgStatBombCard2Pro(
           card2CanvasRef.current,
           top3ByEv,
+          isSafeGraphicsActive,
+          theme
+        );
+      }
+      if (videoCoverCanvasRef.current && currentMatch) {
+        drawVideoCover916Pro(
+          videoCoverCanvasRef.current,
+          contentMode,
+          currentMatch,
+          top3ByEv,
+          rDataForCover,
+          null,
+          null,
           isSafeGraphicsActive,
           theme
         );
@@ -791,6 +862,19 @@ export function AdminSocialStudioTab({
             awayImg,
             isSafeGraphicsActive,
             isEnglishGraphicsActive,
+            theme
+          );
+        }
+        if (videoCoverCanvasRef.current) {
+          drawVideoCover916Pro(
+            videoCoverCanvasRef.current,
+            contentMode,
+            currentMatch,
+            top3ByEv,
+            rDataForCover,
+            homeImg,
+            awayImg,
+            isSafeGraphicsActive,
             theme
           );
         }
@@ -1137,7 +1221,7 @@ export function AdminSocialStudioTab({
     `Compares true mathematical probabilities against market lines to detect +EV anomalies automatically.`,
     ``,
     `✅ 3. 100% VERIFIED PUBLIC LEDGER (${rData.winRateAllTime}% WIN RATE)`,
-    `Every signal is tracked and settled automatically via API-Football (${rData.wonAllTime}W - ${rData.lostAllTime}L • +${rData.netUnitsAllTime}u Net Profit).`,
+    `Every signal is tracked and settled automatically in real time (${rData.wonAllTime}W - ${rData.lostAllTime}L • +${rData.netUnitsAllTime}u Net Profit).`,
     ``,
     `🔥 Featured Today on the Terminal:`,
     ...top3ByEv.map(
@@ -1313,8 +1397,34 @@ export function AdminSocialStudioTab({
     }, 350);
   };
 
-  const copySingleCardToClipboard = async (cardNumber: 1 | 2) => {
-    const targetCanvas = cardNumber === 1 ? card1CanvasRef.current : card2CanvasRef.current;
+  const downloadVideoCoverPng = () => {
+    const prefix =
+      contentMode === 'daily_recap'
+        ? `oddspira-24h-recap-${rData.dateLabel}`
+        : contentMode === 'top3_daily'
+        ? `oddspira-top3-daily-${todaySofiaDateKey}`
+        : contentMode === 'platform_showcase'
+        ? `oddspira-inside-platform-${todaySofiaDateKey}`
+        : contentMode === 'xg_stat_bomb'
+        ? `oddspira-xg-stat-bomb-${todaySofiaDateKey}`
+        : `oddspira-match-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
+    if (videoCoverCanvasRef.current) {
+      const aCover = document.createElement('a');
+      aCover.download = `${prefix}-COVER-9x16.png`;
+      aCover.href = videoCoverCanvasRef.current.toDataURL('image/png', 1.0);
+      aCover.click();
+      setCopyToast('🖼️ Свалена е 9:16 HD Обложката за видеото (1080×1920 Cover PNG)!');
+      setTimeout(() => setCopyToast(null), 5000);
+    }
+  };
+
+  const copySingleCardToClipboard = async (cardNumber: 1 | 2 | 3) => {
+    const targetCanvas =
+      cardNumber === 1
+        ? card1CanvasRef.current
+        : cardNumber === 2
+        ? card2CanvasRef.current
+        : videoCoverCanvasRef.current;
     if (!targetCanvas) return;
     try {
       const blob = await new Promise<Blob | null>((resolve) =>
@@ -1323,7 +1433,9 @@ export function AdminSocialStudioTab({
       if (blob && typeof ClipboardItem !== 'undefined' && navigator.clipboard?.write) {
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         setCopyToast(
-          `✅ КАРТА ${cardNumber} е копирана като снимка в клипборда за директно поставяне (Ctrl + V)!`
+          cardNumber === 3
+            ? '✅ 9:16 ОБЛОЖКАТА НА ВИДЕОТО е копирана като снимка в клипборда (Ctrl + V)!'
+            : `✅ КАРТА ${cardNumber} е копирана като снимка в клипборда за директно поставяне (Ctrl + V)!`
         );
         setTimeout(() => setCopyToast(null), 5000);
       }
@@ -1543,12 +1655,28 @@ export function AdminSocialStudioTab({
         : `oddspira-${targetNet}-${currentMatch.homeTeam.toLowerCase().replace(/\s+/g, '-')}`;
 
     // =========================================================================
-    // 1. СЪРВЪРЕН FFMPEG MP4 ГЕНЕРАТОР (56.0 СЕКУНДИ • 8 СЦЕНИ • БРИТАНСКИ КОМЕНТАТОР)
+    // 1. СЪРВЪРЕН FFMPEG MP4 ГЕНЕРАТОР (56.0 СЕКУНДИ • ОБЛОЖКА + 8 СЦЕНИ • БРИТАНСКИ КОМЕНТАТОР)
     // =========================================================================
     try {
+      // Генерираме специалната 9:16 Обложка (1080x1920) за конкретното видео
+      const coverCanvas = document.createElement('canvas');
+      coverCanvas.width = 1080;
+      coverCanvas.height = 1920;
+      drawVideoCover916Pro(
+        coverCanvas,
+        contentMode,
+        featuredForVideo,
+        top3ByEv,
+        rData,
+        hImg,
+        aImg,
+        useSafeModeInVideo,
+        theme
+      );
+
       const voiceScenes = buildVoiceoverScenesEn(contentMode, featuredForVideo, top3ByEv, rData);
       // 8 ключови сцени x 7.0 секунди = 56.0 секунди пълна обиколка на сайта с Британски коментатор.
-      // JPEG компресията държи общия payload ~420 KB (под 1 MB лимита на Nginx client_max_body_size).
+      // Първите 1.1 секунди от Сцена 1 показват ярката 9:16 Обложка (за автоматичен Thumbnail в TikTok/Reels/Shorts).
       const timestamps = [3.5, 10.5, 17.5, 24.5, 31.5, 38.5, 45.5, 52.5];
       const buildFramesWithQuality = (jpegQuality: number) => {
         const list: { imageDataUrl: string; durationSec: number }[] = [];
@@ -1577,11 +1705,13 @@ export function AdminSocialStudioTab({
       };
 
       setRecordProgress(55);
-      let frames = buildFramesWithQuality(0.54);
-      let payloadJson = JSON.stringify({ frames, voiceScenes });
-      if (payloadJson.length > 820000) {
-        frames = buildFramesWithQuality(0.40);
-        payloadJson = JSON.stringify({ frames, voiceScenes });
+      let frames = buildFramesWithQuality(0.52);
+      let coverImageDataUrl = coverCanvas.toDataURL('image/jpeg', 0.56);
+      let payloadJson = JSON.stringify({ frames, voiceScenes, coverImageDataUrl });
+      if (payloadJson.length > 840000) {
+        frames = buildFramesWithQuality(0.38);
+        coverImageDataUrl = coverCanvas.toDataURL('image/jpeg', 0.42);
+        payloadJson = JSON.stringify({ frames, voiceScenes, coverImageDataUrl });
       }
 
       setRecordProgress(88);
@@ -1598,17 +1728,26 @@ export function AdminSocialStudioTab({
         a.href = URL.createObjectURL(videoBlob);
         a.download = `${fileSlug}.mp4`;
         a.click();
+
+        // Автоматично сваляме и отделната HD 9:16 Обложка (Cover PNG), за да я имаш и като отделен файл!
+        setTimeout(() => {
+          const aCover = document.createElement('a');
+          aCover.href = coverCanvas.toDataURL('image/png', 1.0);
+          aCover.download = `${fileSlug}-COVER.png`;
+          aCover.click();
+        }, 450);
+
         navigator.clipboard?.writeText(textToCopy).catch(() => {});
         setIsRecordingVideo(false);
         setRecordProgress(0);
         setCopyToast(
           targetNet === 'tiktok'
-            ? '🟢 ГОТОВО 56-СЕКУНДНО ВИДЕО С БРИТАНСКИ КОМЕНТАТОР + СУБТИТРИ ЗА TIKTOK (8 СЦЕНИ)! MP4 файлът се свали И текстът е копиран!'
+            ? '🟢 ГОТОВО! Свали се 56-сек Видео с вградена Обложка + отделен файл с 9:16 Обложката (-COVER.png) + копиран TikTok текст!'
             : targetNet === 'youtube_shorts'
-            ? '🟢 ГОТОВО 56-СЕКУНДНО ВИДЕО С БРИТАНСКИ КОМЕНТАТОР ЗА YOUTUBE SHORTS (8 СЦЕНИ)! MP4 файлът се свали И заглавието е копирано!'
-            : '🟢 ГОТОВО 56-СЕКУНДНО ВИДЕО ПРЕДСТАВЯНЕ НА САЙТА С БРИТАНСКИ КОМЕНТАТОР (8 СЦЕНИ)! MP4 файлът се свали И текстът е копиран!'
+            ? '🟢 ГОТОВО! Свали се 56-сек Shorts Видео с вградена Обложка + отделен файл с 9:16 Обложката (-COVER.png) + копирано заглавие!'
+            : '🟢 ГОТОВО! Свали се 56-сек Видео с вградена Обложка + отделен файл с 9:16 Обложката (-COVER.png) + копиран текст!'
         );
-        setTimeout(() => setCopyToast(null), 9000);
+        setTimeout(() => setCopyToast(null), 9500);
         return;
       }
     } catch {
@@ -2995,24 +3134,24 @@ export function AdminSocialStudioTab({
           )}
 
           {/* ===================================================================== */}
-          {/* 3. ПРЕГЛЕД НА КАРТА 1 + КАРТА 2 И ТЕКСТА ЗА ТЕКУЩАТА МРЕЖА            */}
+          {/* 3. ПРЕГЛЕД НА КАРТА 1 + КАРТА 2 + 9:16 ОБЛОЖКА НА ВИДЕОТО (COVER)     */}
           {/* ===================================================================== */}
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-            <div className="lg:col-span-7 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-[#43f08a]">
+            <div className="lg:col-span-5 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-bold text-[#43f08a] truncate">
                   {contentMode === 'daily_recap'
-                    ? 'КАРТА 1: 24H DAILY RECAP & VERIFIED LEDGER (1200×900 HD)'
+                    ? 'КАРТА 1: 24H DAILY RECAP (1200×900)'
                     : contentMode === 'top3_daily'
-                    ? 'КАРТА 1: TOP 3 +EV SIGNALS OF THE DAY (1200×900 HD)'
-                    : 'КАРТА 1: ODDSPIRA PRO ARENA RADAR (1200×900 HD)'}
+                    ? 'КАРТА 1: TOP 3 +EV SIGNALS (1200×900)'
+                    : 'КАРТА 1: ODDSPIRA ARENA RADAR (1200×900)'}
                 </span>
                 <button
                   type="button"
                   onClick={() => copySingleCardToClipboard(1)}
-                  className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
+                  className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] shrink-0 cursor-pointer"
                 >
-                  📋 Копирай Карта 1 (Ctrl+V)
+                  📋 Копирай Карта 1
                 </button>
               </div>
               <canvas
@@ -3023,21 +3162,21 @@ export function AdminSocialStudioTab({
               />
             </div>
 
-            <div className="lg:col-span-5 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-[#43f08a]">
+            <div className="lg:col-span-4 p-3 rounded-xl bg-[#0a101c] border border-[#1e2c44] space-y-2">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-[11px] font-bold text-[#43f08a] truncate">
                   {contentMode === 'daily_recap'
-                    ? 'КАРТА 2: КРИВА НА ПЕЧАЛБАТА & ОТЧЕТЕНИ МАЧОВЕ (900×900 HD)'
+                    ? 'КАРТА 2: КРИВА НА ПЕЧАЛБАТА (900×900)'
                     : contentMode === 'top3_daily'
-                    ? 'КАРТА 2: TOP 3 PORTFOLIO MATRIX & xG RADAR (900×900 HD)'
-                    : 'КАРТА 2: ГОЛОВА ВЪЛНА & ПОАСОН HEATMAP (900×900 HD)'}
+                    ? 'КАРТА 2: TOP 3 MATRIX & xG (900×900)'
+                    : 'КАРТА 2: ГОЛОВА ВЪЛНА & ПОАСОН (900×900)'}
                 </span>
                 <button
                   type="button"
                   onClick={() => copySingleCardToClipboard(2)}
-                  className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
+                  className="px-2.5 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] shrink-0 cursor-pointer"
                 >
-                  📋 Копирай Карта 2 (Ctrl+V)
+                  📋 Копирай Карта 2
                 </button>
               </div>
               <canvas
@@ -3046,6 +3185,39 @@ export function AdminSocialStudioTab({
                 height={900}
                 className="w-full h-auto rounded-lg border border-[#1f2e47] shadow-2xl"
               />
+            </div>
+
+            <div className="lg:col-span-3 p-3 rounded-xl bg-[#0b1524] border-2 border-[#43f08a]/60 space-y-2 shadow-[0_0_24px_rgba(67,240,138,0.15)]">
+              <div className="flex flex-wrap items-center justify-between gap-1">
+                <span className="text-[11px] font-black text-[#43f08a]">
+                  🖼️ 9:16 ОБЛОЖКА НА ВИДЕОТО (COVER)
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={downloadVideoCoverPng}
+                    className="px-2 py-1 rounded bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-[10px] cursor-pointer"
+                  >
+                    ⬇️ Свали PNG
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => copySingleCardToClipboard(3)}
+                    className="px-2 py-1 rounded bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[10px] cursor-pointer"
+                  >
+                    📋
+                  </button>
+                </div>
+              </div>
+              <canvas
+                ref={videoCoverCanvasRef}
+                width={1080}
+                height={1920}
+                className="w-full max-h-[340px] object-contain mx-auto rounded-lg border border-[#43f08a]/40 shadow-2xl bg-[#070b11]"
+              />
+              <p className="text-[10px] text-[#94a3b8] leading-snug text-center">
+                Автоматично се вгражда в началото на MP4 видеото И се сваля като отделен <b>-COVER.png</b> файл!
+              </p>
             </div>
           </div>
 
@@ -3531,19 +3703,6 @@ function drawRecapCard1Pro(
   ctx.roundRect(barX + barW * winShare + 4, barY, barW * (1 - winShare), barH, 10);
   ctx.fill();
 
-  ctx.textAlign = 'left';
-  ctx.font = `700 15px ${MODERN_FONT}`;
-  ctx.fillStyle = '#94A3B8';
-  ctx.fillText(
-    isTikTokSafe
-      ? 'All match projections auto-verified via official API-Football Full-Time (FT) feed • 10,000 Monte Carlo Runs'
-      : isEn
-      ? `All signals auto-graded via official API-Football Full-Time (FT) feed • 0.25x Quarter-Kelly Sizing`
-      : `Всички сигнали се отчитат автоматично чрез API-Football при краен резултат (FT)`,
-    barX,
-    barY + 46
-  );
-
   // =========================================================================
   // 4 ALL-TIME CHANNEL LEDGER KPI CARDS (Y: 380 to 580)
   // =========================================================================
@@ -3878,7 +4037,7 @@ function drawRecapCard2Pro(
     isTikTokSafe
       ? '📋 RECENT VERIFIED MATCH PROJECTIONS (OFFICIAL FT):'
       : isEn
-      ? '📋 RECENT SETTLED SIGNALS LOG (API-FOOTBALL VERIFIED FT):'
+      ? '📋 RECENT SETTLED SIGNALS LOG (VERIFIED FT):'
       : '📋 ПОСЛЕДНИ ОТЧЕТЕНИ МАЧОВЕ ОТ ТЕЛЕГРАМ КАНАЛА:',
     70,
     448
@@ -5926,7 +6085,7 @@ function drawVerticalDualCardsVideoFramePro(
     {
       code: '04 // QUANT PASSPORT',
       title: 'Match Passport & Verified Ledger',
-      sub: 'API-Football Verified Accuracy',
+      sub: '100% Verified Model Accuracy',
       col: '#c084fc',
       active: sceneIdx === 7,
     },
@@ -6375,7 +6534,7 @@ function drawVerticalDualCardsVideoFramePro(
     ctx.font = `700 12px ${MODERN_FONT}`;
     ctx.fillStyle = '#22d3ee';
     ctx.fillText(
-      `${currentMatch.homeTeam} vs ${currentMatch.awayTeam} • Transfermarkt & API-Football Telemetry`,
+      `${currentMatch.homeTeam} vs ${currentMatch.awayTeam} • Oddspira Live Quant Telemetry`,
       38,
       928
     );
@@ -6547,7 +6706,7 @@ function drawVerticalDualCardsVideoFramePro(
         badge: `+18.4% VERIFIED ROI GROWTH`,
         lineA: '1-Click "+ Log Bet to Bankroll" from Analysis',
         lineB: 'Tracks Closing Line Value (CLV) & Yield %',
-        lineC: 'Auto-Graded Full-Time Results via API-Football',
+        lineC: '100% Transparent Full-Time Result Tracking',
         col: '#facc15',
       },
     ];
@@ -6867,7 +7026,7 @@ function drawPlatformShowcaseCard1Pro(
     {
       badge: 'MODULE 03 // VERIFIED LEDGER',
       title: '100% TRANSPARENT MODEL ACCURACY',
-      desc: 'Every AI projection is logged and automatically graded via official API-Football full-time match results.',
+      desc: 'Every AI projection is logged and tracked in real time across official full-time match results.',
       kpi: `${winRate}% ACCURACY`,
       sub: `${won}/${settled} Verified Matches`,
       color: theme.accentGold,
@@ -7339,5 +7498,481 @@ function drawXgStatBombCard2Pro(
   // Reuse the detailed 1X2 + Top 3 Poisson Exact Score Matrix layout
   drawTop3Card2Pro(canvas, top3, isSafeMode, true, theme);
 }
+
+// =============================================================================
+// СПЕЦИАЛНА 9:16 FULL HD ВИДЕО ОБЛОЖКА (1080×1920 THUMBNAIL / COVER POSTER)
+// Създадена с огромни, кристално четливи букви и емблеми за всяко от 8-те видеа,
+// така че в TikTok, Instagram Reels, Facebook Reels и YouTube Shorts от 1 поглед
+// да се разбира за кой мач или за коя тема е видеото!
+// =============================================================================
+function drawVideoCover916Pro(
+  canvas: HTMLCanvasElement,
+  contentMode: StudioContentMode,
+  currentMatch: SocialMatchOption,
+  top3List: SocialMatchOption[],
+  rData: DailyRecapData,
+  homeImg: HTMLImageElement | null,
+  awayImg: HTMLImageElement | null,
+  isSafeMode: boolean,
+  theme: ThemePalette
+) {
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  const w = 1080;
+  const h = 1920;
+
+  // 1. Тъмен кибер-стадионен фон с мощен неонов прожектор в центъра
+  const bg = ctx.createLinearGradient(0, 0, 0, h);
+  bg.addColorStop(0, '#040812');
+  bg.addColorStop(0.5, '#071220');
+  bg.addColorStop(1, '#04070e');
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  const glow = ctx.createRadialGradient(w / 2, h * 0.46, 40, w / 2, h * 0.46, 680);
+  glow.addColorStop(0, 'rgba(67, 240, 138, 0.24)');
+  glow.addColorStop(0.6, 'rgba(14, 165, 233, 0.08)');
+  glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, w, h);
+
+  // Външна светеща рамка (безопасна зона за 9:16 и 3:4 профилна решетка)
+  ctx.save();
+  ctx.strokeStyle = '#43f08a';
+  ctx.lineWidth = 5;
+  ctx.shadowColor = '#43f08a';
+  ctx.shadowBlur = 22;
+  ctx.beginPath();
+  ctx.roundRect(36, 70, w - 72, h - 140, 38);
+  ctx.stroke();
+  ctx.restore();
+
+  // 2. Горен Бранд Хедър: ODDSPIRA.COM (Y: 115..225)
+  ctx.save();
+  ctx.fillStyle = 'rgba(9, 20, 34, 0.94)';
+  ctx.strokeStyle = 'rgba(67, 240, 138, 0.55)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(84, 118, w - 168, 108, 28);
+  ctx.fill();
+  ctx.stroke();
+
+  drawOddspiraRadarEmblem(ctx, 152, 172, 34, '#43f08a');
+  ctx.textAlign = 'left';
+  ctx.font = `900 44px ${MODERN_FONT}`;
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fillText('ODD', 202, 187);
+  ctx.fillStyle = '#43f08a';
+  ctx.fillText('SPIRA.COM', 302, 187);
+
+  // Десен бадж за британски коментатор
+  ctx.fillStyle = '#09281a';
+  ctx.strokeStyle = '#43f08a';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.roundRect(650, 138, 316, 68, 18);
+  ctx.fill();
+  ctx.stroke();
+  ctx.textAlign = 'center';
+  ctx.font = `900 22px ${MODERN_FONT}`;
+  ctx.fillStyle = '#43f08a';
+  ctx.fillText('🎙️ UK COMMENTARY', 808, 180);
+  ctx.restore();
+
+  const list3 =
+    top3List && top3List.length >= 3
+      ? top3List.slice(0, 3)
+      : [currentMatch, currentMatch, currentMatch];
+
+  // =========================================================================
+  // РЕЖИМ 1: 24H DAILY RECAP (ОТЧЕТ ЗА ПЕЧАЛБАТА И РЕЗУЛТАТИТЕ)
+  // =========================================================================
+  if (contentMode === 'daily_recap') {
+    ctx.save();
+    // Горен златен бадж с датата
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(140, 270, w - 280, 78, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = `900 32px ${MODERN_FONT}`;
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(`📊 VERIFIED 24H REPORT • ${rData.dateLabel}`, w / 2, 320);
+
+    // ОГРОМНО ЗАГЛАВИЕ
+    ctx.font = `900 96px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('24H DAILY', w / 2, 455);
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText('RESULTS', w / 2, 560);
+
+    // Огромен централен блок с +UNITS и WIN RATE
+    ctx.fillStyle = 'rgba(7, 30, 20, 0.95)';
+    ctx.strokeStyle = '#43f08a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(84, 610, w - 168, 370, 34);
+    ctx.fill();
+    ctx.stroke();
+
+    const netStr = `${rData.netUnits24h >= 0 ? '+' : ''}${rData.netUnits24h.toFixed(2)}u`;
+    ctx.font = `900 118px ${MODERN_FONT}`;
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText(netStr, w / 2, 760);
+
+    ctx.font = `900 42px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(
+      `${rData.won24h} WON  -  ${rData.lost24h} LOST   (${rData.winRate24h.toFixed(1)}%)`,
+      w / 2,
+      845
+    );
+
+    ctx.font = `800 28px ${MODERN_FONT}`;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(
+      `ALL-TIME RECORD: ${rData.wonAllTime}W - ${rData.lostAllTime}L (${rData.winRateAllTime.toFixed(1)}%)`,
+      w / 2,
+      925
+    );
+
+    // 3 големи реда със завършили мачове
+    const sampleItems = rData.settledList.slice(0, 3);
+    sampleItems.forEach((it, idx) => {
+      const ry = 1025 + idx * 175;
+      const isWon = it.status === 'WON';
+      ctx.fillStyle = isWon ? 'rgba(9, 36, 24, 0.92)' : 'rgba(36, 12, 18, 0.92)';
+      ctx.strokeStyle = isWon ? '#43f08a' : '#f43f5e';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.roundRect(84, ry, w - 168, 150, 24);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = `900 34px ${MODERN_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(it.fixture.slice(0, 26), 120, ry + 64);
+
+      ctx.font = `800 26px ${MODERN_FONT}`;
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillText(`${it.selectionLabel} @${it.bookmakerOdds.toFixed(2)}`, 120, ry + 115);
+
+      ctx.textAlign = 'right';
+      ctx.font = `900 36px ${MODERN_FONT}`;
+      ctx.fillStyle = isWon ? '#43f08a' : '#fb7185';
+      ctx.fillText(isWon ? `✅ WON ${it.finalScore ? `[${it.finalScore}]` : ''}` : '❌ LOST', w - 120, ry + 92);
+    });
+    ctx.restore();
+  }
+  // =========================================================================
+  // РЕЖИМ 2: TOP 3 +EV SIGNALS OF THE DAY
+  // =========================================================================
+  else if (contentMode === 'top3_daily') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(67, 240, 138, 0.16)';
+    ctx.strokeStyle = '#43f08a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(140, 270, w - 280, 78, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = `900 32px ${MODERN_FONT}`;
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText(`🔥 DAILY AI PORTFOLIO • ${rData.dateLabel}`, w / 2, 320);
+
+    ctx.font = `900 96px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('TOP 3 AI', w / 2, 455);
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText(isSafeMode ? 'MATCH PICKS' : '+EV SIGNALS', w / 2, 560);
+
+    list3.forEach((m, idx) => {
+      const cy = 625 + idx * 310;
+      ctx.fillStyle = idx === 0 ? 'rgba(9, 34, 24, 0.96)' : 'rgba(10, 20, 34, 0.94)';
+      ctx.strokeStyle = idx === 0 ? '#43f08a' : '#38bdf8';
+      ctx.lineWidth = idx === 0 ? 4 : 3;
+      ctx.beginPath();
+      ctx.roundRect(84, cy, w - 168, 278, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = `900 26px ${MODERN_FONT}`;
+      ctx.fillStyle = '#f59e0b';
+      ctx.fillText(`#${idx + 1} ${m.league.toUpperCase()} • ${m.startTime} EET`, 124, cy + 56);
+
+      ctx.font = `900 42px ${MODERN_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(`${m.homeTeam} vs ${m.awayTeam}`.slice(0, 27), 124, cy + 122);
+
+      ctx.font = `900 34px ${MODERN_FONT}`;
+      ctx.fillStyle = '#43f08a';
+      ctx.fillText(
+        isSafeMode
+          ? `🎯 AI PROJECTION: ${m.marketLabelEn.toUpperCase()}`
+          : `🎯 PICK: ${m.marketLabelEn.toUpperCase()} @${m.marketLine.toFixed(2)}`,
+        124,
+        cy + 184
+      );
+
+      ctx.font = `800 26px ${MODERN_FONT}`;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(
+        `📊 xG: ${m.xgHome.toFixed(2)} vs ${m.xgAway.toFixed(2)}   •   EDGE: +${m.edgePercent.toFixed(1)}%`,
+        124,
+        cy + 236
+      );
+    });
+    ctx.restore();
+  }
+  // =========================================================================
+  // РЕЖИМ 3: INSIDE ODDSPIRA.COM — PLATFORM TOUR
+  // =========================================================================
+  else if (contentMode === 'platform_showcase') {
+    ctx.save();
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
+    ctx.strokeStyle = '#38bdf8';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(140, 270, w - 280, 78, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = `900 32px ${MODERN_FONT}`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText('🌐 OFFICIAL LIVE PLATFORM TOUR', w / 2, 320);
+
+    ctx.font = `900 94px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('INSIDE', w / 2, 455);
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText('ODDSPIRA.COM', w / 2, 560);
+
+    const features = [
+      { icon: '⚽', title: '2D TACTICAL PITCH', sub: 'Live xG Shot-Map & Penalty Box Pressure' },
+      { icon: '📡', title: '5D POWER RADAR', sub: 'Attack • Defense • Pressing • Possession • Form' },
+      { icon: '🎲', title: '10,000x POISSON SIM', sub: 'Bivariate 4x4 Exact Score Probability Matrix' },
+      { icon: '⚡', title: '150+ DAILY MATCHES', sub: 'Real-Time Fair Odds & Kelly Bankroll Tools' },
+    ];
+
+    features.forEach((f, idx) => {
+      const fy = 625 + idx * 230;
+      ctx.fillStyle = idx % 2 === 0 ? 'rgba(9, 32, 23, 0.95)' : 'rgba(10, 22, 38, 0.95)';
+      ctx.strokeStyle = idx % 2 === 0 ? '#43f08a' : '#38bdf8';
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(84, fy, w - 168, 200, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = `900 44px ${MODERN_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(`${f.icon}  ${f.title}`, 128, fy + 88);
+
+      ctx.font = `800 28px ${MODERN_FONT}`;
+      ctx.fillStyle = '#43f08a';
+      ctx.fillText(f.sub, 128, fy + 146);
+    });
+    ctx.restore();
+  }
+  // =========================================================================
+  // РЕЖИМ 4: VIRAL xG STAT BOMB — 10,000x SIMULATIONS
+  // =========================================================================
+  else if (contentMode === 'xg_stat_bomb') {
+    const byXg = [...list3].sort((a, b) => b.xgHome + b.xgAway - (a.xgHome + a.xgAway));
+    ctx.save();
+    ctx.fillStyle = 'rgba(245, 158, 11, 0.18)';
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(120, 270, w - 240, 78, 22);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = `900 31px ${MODERN_FONT}`;
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('💣 10,000x MONTE CARLO SIMULATIONS', w / 2, 320);
+
+    ctx.font = `900 94px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('HIGHEST xG', w / 2, 455);
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText('GOAL BOMBS', w / 2, 560);
+
+    byXg.forEach((m, idx) => {
+      const cy = 625 + idx * 310;
+      const totXg = (m.xgHome + m.xgAway).toFixed(2);
+      const topScore = m.topScores[0]?.score || '2 - 1';
+      const topProb = m.topScores[0]?.prob || '13.4%';
+
+      ctx.fillStyle = idx === 0 ? 'rgba(9, 34, 24, 0.96)' : 'rgba(10, 20, 34, 0.94)';
+      ctx.strokeStyle = idx === 0 ? '#43f08a' : '#f59e0b';
+      ctx.lineWidth = idx === 0 ? 4 : 3;
+      ctx.beginPath();
+      ctx.roundRect(84, cy, w - 168, 278, 28);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = 'left';
+      ctx.font = `900 26px ${MODERN_FONT}`;
+      ctx.fillStyle = '#fde68a';
+      ctx.fillText(`🔥 #${idx + 1} GOAL ALERT • ${m.league.toUpperCase()}`, 120, cy + 58);
+
+      ctx.font = `900 40px ${MODERN_FONT}`;
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(`${m.homeTeam} vs ${m.awayTeam}`.slice(0, 25), 120, cy + 124);
+
+      ctx.font = `900 32px ${MODERN_FONT}`;
+      ctx.fillStyle = '#43f08a';
+      ctx.fillText(`⚡ COMBINED xG: ${totXg} GOALS`, 120, cy + 184);
+
+      ctx.font = `800 26px ${MODERN_FONT}`;
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillText(`🎯 #1 POISSON SCORE: [${topScore}] (${topProb})`, 120, cy + 236);
+    });
+    ctx.restore();
+  }
+  // =========================================================================
+  // РЕЖИМ 5 (СЛОТОВЕ 5, 6, 7 И 8): ИНДИВИДУАЛЕН МАЧ С ОГРОМНИ ЕМБЛЕМИ И ИМЕНА
+  // =========================================================================
+  else {
+    ctx.save();
+    // 1. Горен бадж с Лигата и Часа на мача
+    ctx.fillStyle = 'rgba(67, 240, 138, 0.16)';
+    ctx.strokeStyle = '#43f08a';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(110, 265, w - 220, 82, 24);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.textAlign = 'center';
+    ctx.font = `900 32px ${MODERN_FONT}`;
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText(
+      `🏆 ${currentMatch.league.toUpperCase()}  •  ⏰ ${currentMatch.startTime} EET`,
+      w / 2,
+      317
+    );
+
+    // 2. Огромно заглавие
+    ctx.font = `900 84px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('AI MATCH', w / 2, 435);
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText('BREAKDOWN', w / 2, 525);
+
+    // 3. Централна Арена с ОГРОМНИ ЕМБЛЕМИ (210x210) и ИМЕНА НА ОТБОРИТЕ
+    ctx.fillStyle = 'rgba(9, 19, 32, 0.96)';
+    ctx.strokeStyle = '#43f08a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(76, 570, w - 152, 540, 36);
+    ctx.fill();
+    ctx.stroke();
+
+    // Емблема Домакин (вляво) и Емблема Гост (вдясно)
+    drawGlowingTeamMedallion(ctx, homeImg, currentMatch.homeTeam, 275, 745, 96, '#43f08a');
+    drawGlowingTeamMedallion(ctx, awayImg, currentMatch.awayTeam, 805, 745, 96, '#38bdf8');
+
+    // VS кръг в центъра
+    ctx.fillStyle = '#091e16';
+    ctx.strokeStyle = '#f59e0b';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(w / 2, 745, 58, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.font = `900 40px ${MODERN_FONT}`;
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText('VS', w / 2, 760);
+
+    // Огромни имена на двата отбора (100% четливи от всяка миниатюра!)
+    ctx.font = `900 54px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(currentMatch.homeTeam.toUpperCase().slice(0, 18), w / 2, 935);
+
+    ctx.font = `900 34px ${MODERN_FONT}`;
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText('VERSUS', w / 2, 985);
+
+    ctx.font = `900 54px ${MODERN_FONT}`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(currentMatch.awayTeam.toUpperCase().slice(0, 18), w / 2, 1045);
+
+    // 4. Огромен Блок с Прогнозата / xG и Точния Резултат (Y: 1140..1535)
+    ctx.fillStyle = 'rgba(7, 30, 20, 0.96)';
+    ctx.strokeStyle = '#43f08a';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(76, 1140, w - 152, 395, 36);
+    ctx.fill();
+    ctx.stroke();
+
+    const topExact = currentMatch.topScores[0]?.score || '2 - 1';
+    const topExactProb = currentMatch.topScores[0]?.prob || '12.4%';
+
+    ctx.font = `900 30px ${MODERN_FONT}`;
+    ctx.fillStyle = '#fde68a';
+    ctx.fillText(
+      isSafeMode
+        ? '🎲 10,000x BIVARIATE POISSON SIMULATION'
+        : '⚡ PRIME MATHEMATICAL +EV MODEL PICK',
+      w / 2,
+      1205
+    );
+
+    ctx.font = `900 66px ${MODERN_FONT}`;
+    ctx.fillStyle = '#43f08a';
+    ctx.fillText(currentMatch.marketLabelEn.toUpperCase(), w / 2, 1295);
+
+    ctx.font = `900 42px ${MODERN_FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(
+      `xG: ${currentMatch.xgHome.toFixed(2)}  vs  ${currentMatch.xgAway.toFixed(2)}   •   +${currentMatch.edgePercent.toFixed(1)}% EDGE`,
+      w / 2,
+      1375
+    );
+
+    ctx.font = `900 36px ${MODERN_FONT}`;
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillText(`🎯 #1 EXACT SCORE: [ ${topExact} ] (${topExactProb})`, w / 2, 1455);
+
+    ctx.font = `800 25px ${MODERN_FONT}`;
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(
+      `1X2 WIN PROB:  1 (${currentMatch.homeProbPercent}%)  •  X (${currentMatch.drawProbPercent}%)  •  2 (${currentMatch.awayProbPercent}%)`,
+      w / 2,
+      1508
+    );
+    ctx.restore();
+  }
+
+  // 3. Долен Неонов Банер (Y: 1605..1795)
+  ctx.save();
+  ctx.fillStyle = '#43f08a';
+  ctx.beginPath();
+  ctx.roundRect(84, 1620, w - 168, 150, 30);
+  ctx.fill();
+
+  ctx.textAlign = 'center';
+  ctx.font = `900 42px ${MODERN_FONT}`;
+  ctx.fillStyle = '#04130a';
+  ctx.fillText('🌐 FULL ANALYSIS: ODDSPIRA.COM', w / 2, 1688);
+
+  ctx.font = `900 27px ${MODERN_FONT}`;
+  ctx.fillStyle = '#062e18';
+  ctx.fillText('2D TACTICAL PITCH  •  5D RADAR  •  4x4 POISSON MATRIX', w / 2, 1740);
+  ctx.restore();
+}
+
 
 
