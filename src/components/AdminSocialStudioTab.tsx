@@ -347,6 +347,112 @@ interface LiveTrafficStats {
   }[];
 }
 
+function buildInitialFallbackMatches(): SocialMatchOption[] {
+  try {
+    const cachedRaw = localStorage.getItem('oddspira_social_matches_cache_v1');
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      if (Array.isArray(parsed) && parsed.length > 0 && parsed[0]?.homeTeam && Array.isArray(parsed[0]?.topScores)) {
+        return parsed;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+
+  const seeds = [
+    {
+      id: 'init-1',
+      leagueId: 39,
+      league: 'Premier League',
+      homeTeam: 'Chelsea',
+      awayTeam: 'Liverpool',
+      startTime: '20:00',
+      xgHome: 1.99,
+      xgAway: 1.15,
+      homeProbPercent: 52,
+      drawProbPercent: 25,
+      awayProbPercent: 23,
+      marketLine: 1.85,
+      fairLine: 1.76,
+      edgePercent: 5.7,
+    },
+    {
+      id: 'init-2',
+      leagueId: 78,
+      league: 'Bundesliga',
+      homeTeam: 'Union Berlin',
+      awayTeam: 'Hamburger SV',
+      startTime: '18:30',
+      xgHome: 1.90,
+      xgAway: 0.99,
+      homeProbPercent: 53,
+      drawProbPercent: 24,
+      awayProbPercent: 23,
+      marketLine: 1.85,
+      fairLine: 1.80,
+      edgePercent: 2.8,
+    },
+    {
+      id: 'init-3',
+      leagueId: 135,
+      league: 'Serie A',
+      homeTeam: 'Frosinone',
+      awayTeam: 'Inter',
+      startTime: '19:00',
+      xgHome: 1.12,
+      xgAway: 1.77,
+      homeProbPercent: 24,
+      drawProbPercent: 25,
+      awayProbPercent: 51,
+      marketLine: 1.88,
+      fairLine: 1.81,
+      edgePercent: 2.5,
+    },
+    {
+      id: 'init-4',
+      leagueId: 39,
+      league: 'Premier League',
+      homeTeam: 'Bournemouth',
+      awayTeam: 'Hull City',
+      startTime: '21:00',
+      xgHome: 1.82,
+      xgAway: 1.07,
+      homeProbPercent: 51,
+      drawProbPercent: 25,
+      awayProbPercent: 24,
+      marketLine: 1.85,
+      fairLine: 1.81,
+      edgePercent: 2.1,
+    },
+  ];
+
+  return seeds.map((s) => ({
+    id: s.id,
+    leagueId: s.leagueId,
+    league: s.league,
+    homeTeam: s.homeTeam,
+    awayTeam: s.awayTeam,
+    startTime: s.startTime,
+    xgHome: s.xgHome,
+    xgAway: s.xgAway,
+    homeProbPercent: s.homeProbPercent,
+    drawProbPercent: s.drawProbPercent,
+    awayProbPercent: s.awayProbPercent,
+    marketKey: 'over25',
+    marketLabelBg: 'Над 2.5 Гола',
+    marketLabelEn: 'Over 2.5 Goals',
+    marketLabelSafe: 'Над 2.5 Гола (xG Проекция)',
+    marketLine: s.marketLine,
+    fairLine: s.fairLine,
+    modelProbPercent: 56.5,
+    edgePercent: s.edgePercent,
+    kellyPercent: 1.8,
+    last10Goals: generateDeterministicLast10(s.homeTeam, s.awayTeam, s.xgHome + s.xgAway),
+    topScores: buildPoissonMatrix4x4(s.xgHome, s.xgAway),
+  }));
+}
+
 export function AdminSocialStudioTab({
   initialPlatformTab = 'x_twitter',
 }: {
@@ -354,8 +460,11 @@ export function AdminSocialStudioTab({
 }) {
   const [platformTab, setPlatformTab] = useState<SocialPlatformTab>(initialPlatformTab);
   const [contentMode, setContentMode] = useState<StudioContentMode>('daily_recap');
-  const [matches, setMatches] = useState<SocialMatchOption[]>([]);
-  const [selectedId, setSelectedId] = useState<string>('');
+  const [matches, setMatches] = useState<SocialMatchOption[]>(() => buildInitialFallbackMatches());
+  const [selectedId, setSelectedId] = useState<string>(() => {
+    const init = buildInitialFallbackMatches();
+    return init[0]?.id || '';
+  });
   const [recapData, setRecapData] = useState<DailyRecapData | null>(null);
   const [themeId, setThemeId] = useState<StudioThemeId>('cyber_arena');
   const [captionLang, setCaptionLang] = useState<'en' | 'bg'>('en');
@@ -540,6 +649,8 @@ export function AdminSocialStudioTab({
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         const allRaw: Match[] = Array.isArray(data?.matches) ? data.matches : [];
+        if (allRaw.length === 0) return;
+
         const nowSofia = new Date().toLocaleTimeString('bg-BG', {
           hour: '2-digit',
           minute: '2-digit',
@@ -560,8 +671,17 @@ export function AdminSocialStudioTab({
           }
           return true;
         });
+
+        const allScheduled = allRaw.filter((m) => m.status === 'SCHEDULED');
+        const allLive = allRaw.filter((m) => m.status === 'LIVE');
         const rawList: Match[] =
-          upcomingOnly.length > 0 ? upcomingOnly : allRaw.filter((m) => m.status === 'SCHEDULED');
+          upcomingOnly.length >= 4
+            ? upcomingOnly
+            : allScheduled.length >= 4
+              ? allScheduled
+              : [...upcomingOnly, ...allLive, ...allScheduled, ...allRaw].filter(
+                  (m, idx, arr) => arr.findIndex((x) => x.id === m.id) === idx
+                );
 
         const mapped: SocialMatchOption[] = rawList.map((m) => {
           const xgH = Number(m.fairOdds?.expectedGoalsHome || 1.65);
@@ -652,8 +772,13 @@ export function AdminSocialStudioTab({
 
         mapped.sort((a, b) => b.edgePercent - a.edgePercent);
 
-        setMatches(mapped);
         if (mapped.length > 0) {
+          try {
+            localStorage.setItem('oddspira_social_matches_cache_v1', JSON.stringify(mapped.slice(0, 25)));
+          } catch {
+            // ignore
+          }
+          setMatches(mapped);
           setSelectedId(mapped[0].id);
         }
       })
