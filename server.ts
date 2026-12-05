@@ -8667,8 +8667,9 @@ async function startServer() {
         const cleanText = rawText.replace(/["'`]/g, '').slice(0, 260).trim();
         if (!cleanText) return null;
 
-        // 1. Студиен Невронен Британски Коментатор (en_uk_003 = UK Male Commentator, en_uk_001 = UK Narrator)
-        for (const ukVoice of ['en_uk_003', 'en_uk_001']) {
+        // 1. ОФИЦИАЛЕН ПОСТОЯНЕН ГЛАС НА ODDSPIRA: Студиен Невронен Британски Коментатор (en_uk_003)
+        // Правим до 2 опита с en_uk_003, за да гарантираме винаги един и същ глас във всяко видео!
+        for (const ukVoice of ['en_uk_003', 'en_uk_003', 'en_uk_001']) {
           try {
             const neuralRes = await fetch('https://tiktok-tts.weilnet.workers.dev/api/generation', {
               method: 'POST',
@@ -8685,7 +8686,7 @@ async function startServer() {
               }
             }
           } catch {
-            // Продължаваме към следващия британски глас
+            // Повторен опит със същия британски коментатор
           }
         }
 
@@ -8790,14 +8791,16 @@ async function startServer() {
 
       let ffmpegArgs: string[];
       if (voicePaths.length === sceneCount && sceneCount > 0) {
-        // Всяка от N-те сцени се подравнява точно по своята продължителност (напр. 8 x 7.00s = 56.00s)
-        // с естествено британско коментаторско темпо (atempo=1.10) и concat филтър без загуба на сила на звука.
+        // Всяка от N-те сцени се подравнява точно по своята продължителност (напр. 8 x 7.00s = 56.00s).
+        // При превключване на всяка нова сцена/таб (idx > 0) добавяме кратка дикторска пауза (adelay=280|280ms)
+        // и atempo=1.22, така че между края на предния таб и началото на следващия да има естествено ~0.6s вдишване/пауза.
         const filterParts: string[] = [];
         const concatInputs: string[] = [];
         for (let idx = 0; idx < sceneCount; idx++) {
           const sceneDur = Math.max(2.0, Math.min(12.0, Number(frames[idx]?.durationSec || 7.0)));
+          const transitionPause = idx > 0 ? ',adelay=280|280' : '';
           filterParts.push(
-            `[${idx + 1}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.10,apad,atrim=0:${sceneDur.toFixed(2)},asetpts=PTS-STARTPTS[v${idx}]`
+            `[${idx + 1}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.22${transitionPause},apad,atrim=0:${sceneDur.toFixed(2)},asetpts=PTS-STARTPTS[v${idx}]`
           );
           concatInputs.push(`[v${idx}]`);
         }

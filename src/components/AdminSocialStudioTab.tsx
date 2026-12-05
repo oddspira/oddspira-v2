@@ -6696,29 +6696,8 @@ function drawVerticalDualCardsVideoFramePro(
     ctx.restore();
   }
 
-  // Рисуваме Светещия Указателен Банер (`👉 🎙️ BRITISH COMMENTATOR: ...`) точно до оградената зона
-  ctx.save();
-  const pointerY =
-    activeSpot.y > 70 ? activeSpot.y - 50 : Math.min(1620, activeSpot.y + activeSpot.h + 8);
-  ctx.shadowColor = activeSpot.color;
-  ctx.shadowBlur = 20;
-  ctx.fillStyle = '#04121e';
-  ctx.strokeStyle = activeSpot.color;
-  ctx.lineWidth = 3.5;
-  ctx.beginPath();
-  ctx.roundRect(40, pointerY, 1000, 44, 14);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.shadowBlur = 0;
-  ctx.textAlign = 'center';
-  ctx.font = `900 17px ${MODERN_FONT}`;
-  ctx.fillStyle = activeSpot.color;
-  ctx.fillText(activeSpot.label, 540, pointerY + 28);
-  ctx.restore();
-
   // =========================================================================
-  // 3. ДОЛНА ЛЕНТА СЪС СУБТИТРИТЕ НА БРИТАНСКИЯ КОМЕНТАТОР + 56s ПРОГРЕС БАР
+  // 3. ДОЛНА ЛЕНТА СЪС СУБТИТРИТЕ НА КОМЕНТАТОРА + 56s ПРОГРЕС БАР
   // =========================================================================
   ctx.save();
   ctx.fillStyle = 'rgba(4, 15, 24, 0.98)';
@@ -6764,7 +6743,7 @@ function drawVerticalDualCardsVideoFramePro(
   ctx.font = `900 20.5px ${MODERN_FONT}`;
   ctx.fillStyle = '#FFFFFF';
   ctx.fillText(
-    `🌐 OFFICIAL PLATFORM TOUR: ODDSPIRA.COM   •   SCENE ${sceneIdx + 1}/8 (56s)   •   🇬🇧 UK VOICE`,
+    `🌐 LIVE WEBSITE: ODDSPIRA.COM   •   SCENE ${sceneIdx + 1}/8   •   🔥 @ODDSPIRA`,
     540,
     1824
   );
