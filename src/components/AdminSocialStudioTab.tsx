@@ -2774,14 +2774,14 @@ export function AdminSocialStudioTab({
                   <div>
                     <div>
                       {isRecordingVideo
-                        ? `🎬 Записване на Facebook Reel... (${recordProgress}%)`
-                        : '🎬 2. ФЕЙСБУК REELS (СВАЛИ 9:16 ВИДЕО + КОПИРАЙ ТЕКСТА)'}
+                        ? `🎬 Генериране на 56-сек Видео с Британски Коментатор... (${recordProgress}%)`
+                        : '🎬 2. ФЕЙСБУК REELS (СВАЛИ 56-СЕК ВИДЕО С БРИТАНСКИ КОМЕНТАТОР + ТЕКСТ)'}
                     </div>
                     <div className="text-[10px] text-[#062e18] font-bold mt-0.5">
-                      Сваля 12-сек 9:16 HD Видео с обложка, копира текста и маркира 🟢 ПУСНАТО
+                      Сваля 56-сек 9:16 HD Видео (8 сцени от сайта + Британски диктор), копира текста и маркира 🟢
                     </div>
                   </div>
-                  <span className="px-2 py-1 rounded bg-black/15 text-[10px]">9:16 REEL</span>
+                  <span className="px-2 py-1 rounded bg-black/15 text-[10px]">56s UK VOICE</span>
                 </button>
               </div>
             </div>
@@ -2799,7 +2799,7 @@ export function AdminSocialStudioTab({
                     Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
                   </h4>
                   <p className="text-[11px] text-purple-200 mt-0.5">
-                    🛡️ В този таб видеото и текстът са автоматично пречистени (без коефициенти @2.35, без Kelly, без #ValueBetting и без линкове)!
+                    🛡️ В този таб 56-секундното видео с Британски коментатор и текстът са 100% защитени за TikTok!
                   </p>
                 </div>
               </div>
@@ -2812,8 +2812,8 @@ export function AdminSocialStudioTab({
                   className="md:col-span-2 py-3.5 px-4 rounded-xl bg-gradient-to-r from-purple-500 to-emerald-400 hover:from-purple-400 hover:to-emerald-300 text-[#050811] font-black text-sm cursor-pointer shadow-lg disabled:opacity-60"
                 >
                   {isRecordingVideo
-                    ? `🎵 Записване на TikTok Safe 9:16 Видео... (${recordProgress}%)`
-                    : '🎵 1-КЛИК: СВАЛИ TIKTOK 9:16 ВИДЕО (БЕЗ БАН) + КОПИРАЙ ТЕКСТА (МАРКИРА 🟢)'}
+                    ? `🎵 Генериране на 56-сек TikTok Видео с Британски Коментатор... (${recordProgress}%)`
+                    : '🎵 1-КЛИК: СВАЛИ 56-СЕК TIKTOK ВИДЕО (8 СЦЕНИ + БРИТАНСКИ КОМЕНТАТОР) + ТЕКСТ'}
                 </button>
                 <button
                   type="button"
@@ -2861,7 +2861,7 @@ export function AdminSocialStudioTab({
                   <span className="px-2 py-1 rounded bg-black/25 text-[10px]">ПОСТ</span>
                 </button>
 
-                {/* 2. Инстаграм Video Reels (9:16 с автоматична центрирана обложка Cover Hook) */}
+                {/* 2. Инстаграм Video Reels (9:16) */}
                 <button
                   type="button"
                   onClick={() => handleDownload916VideoForPlatform('instagram')}
@@ -2871,14 +2871,14 @@ export function AdminSocialStudioTab({
                   <div>
                     <div>
                       {isRecordingVideo
-                        ? `🎬 Записване на Instagram Reel... (${recordProgress}%)`
-                        : '🎬 2. ИНСТАГРАМ REELS (СВАЛИ 9:16 ВИДЕО С ОБЛОЖКА + ТЕКСТ)'}
+                        ? `🎬 Генериране на 56-сек Instagram Reel... (${recordProgress}%)`
+                        : '🎬 2. ИНСТАГРАМ REELS (СВАЛИ 56-СЕК ВИДЕО С БРИТАНСКИ КОМЕНТАТОР + ТЕКСТ)'}
                     </div>
                     <div className="text-[10px] text-[#062e18] font-bold mt-0.5">
-                      Сваля 9:16 HD Видео с автоматичен Cover Hook (0.0s–1.3s), копира текста и маркира 🟢
+                      Сваля 56-сек 9:16 HD Видео (8 сцени от сайта + Британски диктор), копира текста и маркира 🟢
                     </div>
                   </div>
-                  <span className="px-2 py-1 rounded bg-black/15 text-[10px]">9:16 REEL</span>
+                  <span className="px-2 py-1 rounded bg-black/15 text-[10px]">56s UK VOICE</span>
                 </button>
               </div>
             </div>
@@ -2906,8 +2906,8 @@ export function AdminSocialStudioTab({
                   className="md:col-span-2 py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer shadow-lg disabled:opacity-60"
                 >
                   {isRecordingVideo
-                    ? `▶️ Записване на YouTube Shorts 9:16 Видео... (${recordProgress}%)`
-                    : '▶️ 1-КЛИК: СВАЛИ 9:16 ВИДЕО ЗА YOUTUBE SHORTS + КОПИРАЙ ЗАГЛАВИЕТО (МАРКИРА 🟢)'}
+                    ? `▶️ Генериране на 56-сек YouTube Shorts Видео... (${recordProgress}%)`
+                    : '▶️ 1-КЛИК: СВАЛИ 56-СЕК ВИДЕО (8 СЦЕНИ + БРИТАНСКИ КОМЕНТАТОР) ЗА YOUTUBE SHORTS'}
                 </button>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button
