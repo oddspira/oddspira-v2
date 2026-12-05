@@ -6697,67 +6697,38 @@ function drawVerticalDualCardsVideoFramePro(
   }
 
   // =========================================================================
-  // 3. ДОЛНА ЛЕНТА СЪС СУБТИТРИТЕ НА КОМЕНТАТОРА + 56s ПРОГРЕС БАР
+  // 3. ЧИСТИ СУБТИТРИ НА КОМЕНТАТОРА НАЙ-ОТДОЛУ (БЕЗ ТЕХНИЧЕСКИ РАМКИ SCENE X/8)
   // =========================================================================
   ctx.save();
-  ctx.fillStyle = 'rgba(4, 15, 24, 0.98)';
-  ctx.strokeStyle = theme.accentGold;
-  ctx.lineWidth = 2.5;
+  ctx.fillStyle = 'rgba(4, 15, 24, 0.94)';
+  ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+  ctx.lineWidth = 2;
   ctx.beginPath();
-  ctx.roundRect(18, 1682, 1044, 88, 18);
+  ctx.roundRect(28, 1715, 1024, 96, 18);
   ctx.fill();
   ctx.stroke();
 
   ctx.textAlign = 'center';
-  ctx.font = `900 18.5px ${MODERN_FONT}`;
+  ctx.font = `900 19.5px ${MODERN_FONT}`;
   ctx.fillStyle = theme.accentGold;
-  const words = `🎙️ "${activeSubtitle}"`.split(' ');
+  const words = `"${activeSubtitle}"`.split(' ');
   let line1 = '';
   let line2 = '';
   for (const word of words) {
     const test = line1 ? `${line1} ${word}` : word;
-    if (!line2 && ctx.measureText(test).width <= 980) {
+    if (!line2 && ctx.measureText(test).width <= 960) {
       line1 = test;
     } else {
       line2 = line2 ? `${line2} ${word}` : word;
     }
   }
   if (line2) {
-    ctx.fillText(line1, 540, 1718);
+    ctx.fillText(line1, 540, 1754);
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(line2.slice(0, 86), 540, 1750);
+    ctx.fillText(line2.slice(0, 86), 540, 1786);
   } else {
-    ctx.fillText(line1, 540, 1734);
+    ctx.fillText(line1, 540, 1770);
   }
-
-  // Долен брандинг футър + 56-секунден прогрес бар (Y: 1780..1878)
-  ctx.fillStyle = 'rgba(6, 22, 32, 0.98)';
-  ctx.strokeStyle = '#43f08a';
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.roundRect(18, 1780, 1044, 98, 20);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.font = `900 20.5px ${MODERN_FONT}`;
-  ctx.fillStyle = '#FFFFFF';
-  ctx.fillText(
-    `🌐 LIVE WEBSITE: ODDSPIRA.COM   •   SCENE ${sceneIdx + 1}/8   •   🔥 @ODDSPIRA`,
-    540,
-    1824
-  );
-
-  const progW = Math.min(960, Math.max(30, (t / 56) * 960));
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
-  ctx.beginPath();
-  ctx.roundRect(60, 1848, 960, 12, 6);
-  ctx.fill();
-
-  ctx.fillStyle = '#43f08a';
-  ctx.beginPath();
-  ctx.roundRect(60, 1848, progW, 12, 6);
-  ctx.fill();
   ctx.restore();
 }
 
