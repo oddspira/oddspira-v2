@@ -8622,16 +8622,36 @@ async function startServer() {
 
       const bySourceRows = db
         .prepare(
-          `SELECT source_channel as source, COUNT(DISTINCT visitor_hash) as uniqueCount, COUNT(*) as hitsCount
-           FROM site_visitor_hits GROUP BY source_channel ORDER BY uniqueCount DESC`
+          `SELECT source_channel as source,
+                  COUNT(DISTINCT visitor_hash) as uniqueVisitors,
+                  COUNT(DISTINCT visitor_hash) as uniqueCount,
+                  COUNT(*) as pageViews,
+                  COUNT(*) as hitsCount
+           FROM site_visitor_hits GROUP BY source_channel ORDER BY uniqueVisitors DESC`
         )
-        .all() as { source: string; uniqueCount: number; hitsCount: number }[];
+        .all() as {
+          source: string;
+          uniqueVisitors: number;
+          uniqueCount: number;
+          pageViews: number;
+          hitsCount: number;
+        }[];
 
       const recentVisits = db
         .prepare(
-          `SELECT visit_date as visitDate, visitor_hash as visitorHash, source_channel as sourceChannel,
-                  page_path as pagePath, device_type as deviceType, created_at as createdAt
-           FROM site_visitor_hits ORDER BY id DESC LIMIT 12`
+          `SELECT visit_date as visitDate,
+                  visit_date,
+                  visitor_hash as visitorHash,
+                  visitor_hash,
+                  source_channel as sourceChannel,
+                  source_channel,
+                  page_path as pagePath,
+                  page_path,
+                  device_type as deviceType,
+                  device_type,
+                  created_at as createdAt,
+                  created_at
+           FROM site_visitor_hits ORDER BY id DESC LIMIT 30`
         )
         .all();
 

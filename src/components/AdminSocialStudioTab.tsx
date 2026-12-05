@@ -338,12 +338,22 @@ interface LiveTrafficStats {
   todayPageViews: number;
   monthUniqueVisitors: number;
   monthPageViews: number;
-  bySource: { source: string; uniqueVisitors: number; pageViews: number }[];
+  bySource: {
+    source: string;
+    uniqueVisitors?: number;
+    uniqueCount?: number;
+    pageViews?: number;
+    hitsCount?: number;
+  }[];
   recentVisits: {
-    source_channel: string;
-    page_path: string;
-    device_type: string;
-    created_at: string;
+    source_channel?: string;
+    sourceChannel?: string;
+    page_path?: string;
+    pagePath?: string;
+    device_type?: string;
+    deviceType?: string;
+    created_at?: string;
+    createdAt?: string;
   }[];
 }
 
@@ -2145,14 +2155,18 @@ export function AdminSocialStudioTab({
                 { source: 'Instagram', uniqueVisitors: 0, pageViews: 0 },
                 { source: 'YouTube', uniqueVisitors: 0, pageViews: 0 },
               ]
-          ).map((src) => (
-            <span
-              key={src.source}
-              className="px-2.5 py-1 rounded-lg bg-[#081320] border border-[#1e334d] text-[10px] font-bold text-white"
-            >
-              {src.source}: <span className="text-[#43f08a] font-black">{src.uniqueVisitors}</span> чов. ({src.pageViews} прегл.)
-            </span>
-          ))}
+          ).map((src) => {
+            const uVis = src.uniqueVisitors ?? src.uniqueCount ?? 0;
+            const pViews = src.pageViews ?? src.hitsCount ?? 0;
+            return (
+              <span
+                key={src.source}
+                className="px-2.5 py-1 rounded-lg bg-[#081320] border border-[#1e334d] text-[10px] font-bold text-white"
+              >
+                {src.source}: <span className="text-[#43f08a] font-black">{uVis}</span> чов. ({pViews} прегл.)
+              </span>
+            );
+          })}
         </div>
 
         {/* Списък на последните реални хора, влезли в сайта */}
@@ -2172,20 +2186,27 @@ export function AdminSocialStudioTab({
             </div>
             {trafficStats?.recentVisits && trafficStats.recentVisits.length > 0 ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
-                {trafficStats.recentVisits.map((v, idx) => (
-                  <div
-                    key={idx}
-                    className="px-2.5 py-1.5 rounded-lg bg-[#0a1626] border border-[#1b2e47] flex items-center justify-between gap-2 text-[10px]"
-                  >
-                    <div>
-                      <span className="font-black text-[#43f08a]">{v.source_channel}</span>{' '}
-                      <span className="text-white font-bold">→ {v.page_path}</span>
+                {trafficStats.recentVisits.map((v, idx) => {
+                  const sourceChannel = String(v.source_channel || v.sourceChannel || 'Google / Direct');
+                  const pagePath = String(v.page_path || v.pagePath || '/');
+                  const deviceType = String(v.device_type || v.deviceType || 'Desktop');
+                  const rawCreated = String(v.created_at || v.createdAt || '');
+                  const timeLabel = rawCreated.length >= 16 ? rawCreated.slice(11, 16) : rawCreated || 'сега';
+                  return (
+                    <div
+                      key={idx}
+                      className="px-2.5 py-1.5 rounded-lg bg-[#0a1626] border border-[#1b2e47] flex items-center justify-between gap-2 text-[10px]"
+                    >
+                      <div>
+                        <span className="font-black text-[#43f08a]">{sourceChannel}</span>{' '}
+                        <span className="text-white font-bold">→ {pagePath}</span>
+                      </div>
+                      <div className="text-[#94a3b8] shrink-0">
+                        {deviceType.toLowerCase().includes('mobile') ? '📱 Тел.' : '💻 Комп.'} • {timeLabel}
+                      </div>
                     </div>
-                    <div className="text-[#94a3b8] shrink-0">
-                      {v.device_type === 'Mobile' ? '📱 Тел.' : '💻 Комп.'} • {v.created_at.slice(11, 16)}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             ) : (
               <div className="text-[11px] text-[#94a3b8]">
