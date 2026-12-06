@@ -2313,17 +2313,18 @@ export function AdminSocialStudioTab({
               „THE NUMBERS BEHIND THE ODDS“ — Активна Zoom/Pan Хореография върху Реалния Скрийншот
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:03 Hook:</strong> Zoom към Model Probability Gap (+5.7%) •{' '}
-              <strong>00:03–00:11 Shot 2:</strong> No-Vig Fair Model vs. Market Pricing •{' '}
-              <strong>00:11–00:20 Shot 3:</strong> Lineup Impact λ &amp; 6×6 Bivariate Poisson Matrix •{' '}
-              <strong>00:20–00:28 Outro:</strong> Explore on oddspira.com
+              <strong>00:00–00:04 Hook:</strong> Focused Zoom (1.61 vs 65.8% / +5.7% Gap) •{' '}
+              <strong>00:04–00:11 Shot 2:</strong> Market Pricing vs. No-Vig Fair Probability •{' '}
+              <strong>00:11–00:19 Shot 3:</strong> Expected Goals (λ₁ 1.99 : λ₂ 0.71) &amp; Lineup Impact •{' '}
+              <strong>00:19–00:24 Shot 4:</strong> 6×6 Scoreline Matrix •{' '}
+              <strong>00:24–00:28 Outro:</strong> Clean Closing Frame on oddspira.com
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
                 📋 Готов английски текст за поста + 5 хаштага (100% спазени правила):
               </div>
               <div className="text-white select-all">
-                Market prices rarely tell the full story. Strip out the margin, run a 6×6 Poisson model, and see where true match probabilities diverge on oddspira.com. #footballanalytics #sportsanalytics #probabilities #datascience #oddspira
+                Market prices rarely tell the full story. Strip out the margin, model the probabilities, and explore the full 6×6 scoreline matrix on oddspira.com. #footballanalytics #sportsanalytics #probabilities #datascience #oddspira
               </div>
             </div>
           </div>
@@ -2335,7 +2336,7 @@ export function AdminSocialStudioTab({
               onClick={() => {
                 navigator.clipboard
                   ?.writeText(
-                    'Market prices rarely tell the full story. Strip out the margin, run a 6×6 Poisson model, and see where true match probabilities diverge on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira'
+                    'Market prices rarely tell the full story. Strip out the margin, model the probabilities, and explore the full 6×6 scoreline matrix on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira'
                   )
                   .catch(() => {});
                 setCopyToast(
@@ -2350,7 +2351,7 @@ export function AdminSocialStudioTab({
 
             <div className="grid grid-cols-2 gap-2">
               <a
-                href="/oddspira-28s-numbers-behind-the-odds-cover.png"
+                href="/api/admin/social-studio/download-28s-cover"
                 download="oddspira-28s-numbers-behind-the-odds-cover.png"
                 className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center no-underline"
               >

@@ -9380,6 +9380,31 @@ async function startServer() {
     }
   });
 
+  app.get('/api/admin/social-studio/download-28s-cover', async (_req: Request, res: Response) => {
+    try {
+      const coverPath = path.join(process.cwd(), 'public', 'oddspira-28s-numbers-behind-the-odds-cover.png');
+      const scriptPath = path.join(process.cwd(), 'scripts', 'generate_28s_reel.mjs');
+      if (!fs.existsSync(coverPath) && fs.existsSync(scriptPath)) {
+        await new Promise<void>((resolve, reject) => {
+          execFile('node', [scriptPath], { timeout: 180000 }, (err) =>
+            err ? reject(err) : resolve()
+          );
+        });
+      }
+      if (!fs.existsSync(coverPath)) {
+        return res.status(404).json({ ok: false, error: 'Cover image not found' });
+      }
+      res.setHeader('Content-Type', 'image/png');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="oddspira-28s-numbers-behind-the-odds-cover.png"'
+      );
+      fs.createReadStream(coverPath).pipe(res);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
   // =========================================================================
   // СЪРВЪРЕН FFMPEG FULL HD (1080x1920) MP4 ГЕНЕРАТОР С АНГЛИЙСКИ AI ГЛАС
   // Генерира за ~2 секунди истински 24.0-секунден H.264 + AAC MP4 файл (+faststart)
