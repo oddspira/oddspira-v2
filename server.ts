@@ -6355,7 +6355,7 @@ async function startServer() {
         return;
       }
 
-      const mainCacheKey = `football:player_intel_v2:${resolvedPlayerId}:${requestedSeason}`;
+      const mainCacheKey = `football:player_intel_v3:${resolvedPlayerId}:${requestedSeason}`;
       const mainTtlMs = 6 * 60 * 60 * 1000; // 6 hours cache
       const cachedMain = db
         .prepare('SELECT payload, updated_at FROM api_cache WHERE cache_key = ?')
@@ -6458,7 +6458,7 @@ async function startServer() {
         ? statsEntry.statistics
         : [];
 
-      const competitions = rawStatsList
+      const allMappedCompetitions = rawStatsList
         .filter((s) => s?.league?.name || s?.team?.name)
         .map((s) => {
           const tId = Number(s?.team?.id || 0);
@@ -6524,12 +6524,22 @@ async function startServer() {
         })
         .sort((a, b) => b.appearances - a.appearances || b.minutes - a.minutes);
 
+      // Hide competitions with 0 appearances & 0 minutes if the player has active competitions
+      const activeCompetitions = allMappedCompetitions.filter(
+        (c) => c.appearances > 0 || c.minutes > 0 || c.goals > 0 || c.assists > 0
+      );
+      const competitions =
+        activeCompetitions.length > 0 ? activeCompetitions : allMappedCompetitions;
+
       // Compute aggregated season totals across all competitions
       const totals = competitions.reduce(
         (acc, c) => {
           acc.appearances += c.appearances;
           acc.lineups += c.lineups;
           acc.minutes += c.minutes;
+          acc.subIn += c.subIn;
+          acc.subOut += c.subOut;
+          acc.bench += c.bench;
           acc.goals += c.goals;
           acc.assists += c.assists;
           acc.saves += c.saves;
@@ -6538,6 +6548,11 @@ async function startServer() {
           acc.shotsOn += c.shotsOn;
           acc.passesTotal += c.passesTotal;
           acc.passesKey += c.passesKey;
+          if (c.passesAccuracy && c.passesAccuracy > 0) {
+            const weight = Math.max(1, c.appearances);
+            acc.passesAccWeightedSum += c.passesAccuracy * weight;
+            acc.passesAccWeight += weight;
+          }
           acc.tacklesTotal += c.tacklesTotal;
           acc.blocks += c.blocks;
           acc.interceptions += c.interceptions;
@@ -6548,10 +6563,13 @@ async function startServer() {
           acc.foulsDrawn += c.foulsDrawn;
           acc.foulsCommitted += c.foulsCommitted;
           acc.yellowCards += c.yellowCards;
+          acc.yellowRedCards += c.yellowRedCards;
           acc.redCards += c.redCards + c.yellowRedCards;
           acc.penaltiesScored += c.penaltiesScored;
           acc.penaltiesMissed += c.penaltiesMissed;
           acc.penaltiesWon += c.penaltiesWon;
+          acc.penaltiesCommitted += c.penaltiesCommitted;
+          acc.penaltiesSaved += c.penaltiesSaved;
           if (c.rating && c.appearances > 0) {
             acc.ratingWeightedSum += Number(c.rating) * c.appearances;
             acc.ratingApps += c.appearances;
@@ -6562,6 +6580,9 @@ async function startServer() {
           appearances: 0,
           lineups: 0,
           minutes: 0,
+          subIn: 0,
+          subOut: 0,
+          bench: 0,
           goals: 0,
           assists: 0,
           saves: 0,
@@ -6570,6 +6591,9 @@ async function startServer() {
           shotsOn: 0,
           passesTotal: 0,
           passesKey: 0,
+          passesAccWeightedSum: 0,
+          passesAccWeight: 0,
+          passesAccuracy: null as number | null,
           tacklesTotal: 0,
           blocks: 0,
           interceptions: 0,
@@ -6580,14 +6604,22 @@ async function startServer() {
           foulsDrawn: 0,
           foulsCommitted: 0,
           yellowCards: 0,
+          yellowRedCards: 0,
           redCards: 0,
           penaltiesScored: 0,
           penaltiesMissed: 0,
           penaltiesWon: 0,
+          penaltiesCommitted: 0,
+          penaltiesSaved: 0,
           ratingWeightedSum: 0,
           ratingApps: 0,
         }
       );
+
+      totals.passesAccuracy =
+        totals.passesAccWeight > 0
+          ? Math.round(totals.passesAccWeightedSum / totals.passesAccWeight)
+          : null;
 
       const avgRating =
         totals.ratingApps > 0

@@ -75,6 +75,9 @@ interface PlayerTotalsSummary {
   appearances: number;
   lineups: number;
   minutes: number;
+  subIn?: number;
+  subOut?: number;
+  bench?: number;
   goals: number;
   assists: number;
   saves: number;
@@ -83,7 +86,9 @@ interface PlayerTotalsSummary {
   shotsOn: number;
   passesTotal: number;
   passesKey: number;
+  passesAccuracy?: number | null;
   tacklesTotal: number;
+  blocks?: number;
   interceptions: number;
   duelsTotal: number;
   duelsWon: number;
@@ -92,9 +97,13 @@ interface PlayerTotalsSummary {
   foulsDrawn: number;
   foulsCommitted: number;
   yellowCards: number;
+  yellowRedCards?: number;
   redCards: number;
+  penaltiesWon?: number;
+  penaltiesCommitted?: number;
   penaltiesScored: number;
   penaltiesMissed: number;
+  penaltiesSaved?: number;
   avgRating: string | number | null;
 }
 
@@ -2379,129 +2388,409 @@ export const PlayerDetailPage: React.FC<PlayerDetailPageProps> = ({
           </div>
         </div>
 
-        {/* Right KPI Quick Stats Summary */}
-        {totals && (
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(4, minmax(118px, 1fr))',
-              gap: '12px',
-            }}
-          >
-            <div
-              style={{
-                background: '#080e16',
-                border: '1px solid #182434',
-                borderRadius: '12px',
-                padding: '12px 14px',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
-                {pt.matchesStarter}
-              </div>
-              <div
-                style={{
-                  fontSize: '20px',
-                  fontWeight: 900,
-                  fontFamily: 'monospace',
-                  color: '#ffffff',
-                }}
-              >
-                {totals.appearances}{' '}
-                <span style={{ fontSize: '13px', color: '#8f9cae' }}>({totals.lineups})</span>
-              </div>
-              <div style={{ fontSize: '11px', color: '#38bdf8', marginTop: '4px', fontWeight: 600 }}>
-                {totals.minutes.toLocaleString()} min
-              </div>
-            </div>
+        {/* Right KPI Quick Stats Summary — Smart 6-Card Executive View (Zero-Hiding + Per 90') */}
+        {totals && (() => {
+          const mins = totals.minutes || 0;
+          const per90Factor = mins >= 45 ? 90 / mins : 0;
+          const gaTotal = (totals.goals || 0) + (totals.assists || 0);
+          const gaPer90 = per90Factor > 0 && gaTotal > 0 ? (gaTotal * per90Factor).toFixed(2) : null;
+          const shotsOff = Math.max(0, (totals.shotsTotal || 0) - (totals.shotsOn || 0));
+          const shotAcc =
+            totals.shotsTotal > 0 && totals.shotsOn > 0
+              ? Math.round((totals.shotsOn / totals.shotsTotal) * 100)
+              : null;
+          const starterPct =
+            totals.appearances > 0
+              ? Math.round(((totals.lineups || 0) / totals.appearances) * 100)
+              : 0;
+          const defActions =
+            (totals.tacklesTotal || 0) + (totals.interceptions || 0) + (totals.blocks || 0);
+          const duelPct =
+            totals.duelsTotal > 0 && totals.duelsWon > 0
+              ? Math.round((totals.duelsWon / totals.duelsTotal) * 100)
+              : null;
+          const isGK =
+            String(player?.position || '').toLowerCase().includes('goal') ||
+            (totals.saves || 0) > 0;
 
+          return (
             <div
               style={{
-                background: '#080e16',
-                border: '1px solid #182434',
-                borderRadius: '12px',
-                padding: '12px 14px',
-                textAlign: 'center',
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(136px, 1fr))',
+                gap: '10px',
+                flex: '1 1 440px',
               }}
             >
-              <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
-                {pt.goalsAssists}
-              </div>
+              {/* 1. Мачове, Титуляр % & Минути */}
               <div
                 style={{
-                  fontSize: '20px',
-                  fontWeight: 900,
-                  fontFamily: 'monospace',
-                  color: '#43f08a',
+                  background: '#080e16',
+                  border: '1px solid #182434',
+                  borderRadius: '12px',
+                  padding: '12px 14px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  justifyContent: 'space-between',
                 }}
               >
-                {totals.goals} <span style={{ color: '#8f9cae', fontSize: '14px' }}>/</span>{' '}
-                <span style={{ color: '#38bdf8' }}>{totals.assists}</span>
+                <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
+                  {pt.matchesStarter}
+                </div>
+                <div
+                  style={{
+                    fontSize: '20px',
+                    fontWeight: 900,
+                    fontFamily: 'monospace',
+                    color: '#ffffff',
+                  }}
+                >
+                  {totals.appearances}{' '}
+                  <span style={{ fontSize: '13px', color: '#8f9cae' }}>({totals.lineups})</span>
+                </div>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    fontSize: '11px',
+                    color: '#38bdf8',
+                    marginTop: '4px',
+                    fontWeight: 600,
+                  }}
+                >
+                  <span>{totals.minutes.toLocaleString()}'</span>
+                  {starterPct > 0 && (
+                    <span style={{ color: '#43f08a', fontSize: '10px' }}>
+                      {starterPct}% {language === 'bg' ? 'тит.' : 'start'}
+                    </span>
+                  )}
+                </div>
               </div>
-              <div style={{ fontSize: '11px', color: '#8f9cae', marginTop: '4px' }}>
-                {pt.penScored}: {totals.penaltiesScored}
-              </div>
-            </div>
 
-            <div
-              style={{
-                background: '#080e16',
-                border: '1px solid #182434',
-                borderRadius: '12px',
-                padding: '12px 14px',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
-                {pt.shotsOnTarget}
-              </div>
-              <div
-                style={{
-                  fontSize: '20px',
-                  fontWeight: 900,
-                  fontFamily: 'monospace',
-                  color: '#ffffff',
-                }}
-              >
-                {totals.shotsTotal}{' '}
-                <span style={{ fontSize: '13px', color: '#43f08a' }}>
-                  ({totals.shotsOn})
-                </span>
-              </div>
-              <div style={{ fontSize: '11px', color: '#8f9cae', marginTop: '4px' }}>
-                {pt.dribblesSub}: {totals.dribblesSuccess}/{totals.dribblesAttempts}
-              </div>
-            </div>
+              {/* 2. Голове & Асистенции (скрива Дузпи: 0!) */}
+              {(totals.goals > 0 || totals.assists > 0 || !isGK) && (
+                <div
+                  style={{
+                    background: '#080e16',
+                    border: '1px solid #182434',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
+                    {pt.goalsAssists}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      fontFamily: 'monospace',
+                      color: '#43f08a',
+                    }}
+                  >
+                    {totals.goals} <span style={{ color: '#8f9cae', fontSize: '14px' }}>/</span>{' '}
+                    <span style={{ color: '#38bdf8' }}>{totals.assists}</span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '11px',
+                      color: '#8f9cae',
+                      marginTop: '4px',
+                    }}
+                  >
+                    {totals.penaltiesScored > 0 ? (
+                      <span style={{ color: '#fbbf24', fontWeight: 600 }}>
+                        {pt.penScored}: {totals.penaltiesScored}
+                      </span>
+                    ) : gaPer90 ? (
+                      <span style={{ color: '#43f08a', fontWeight: 600 }}>
+                        {gaPer90} G+A / 90'
+                      </span>
+                    ) : (
+                      <span>
+                        {language === 'bg' ? 'Общо G+A:' : 'Total G+A:'} {gaTotal}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
 
-            <div
-              style={{
-                background: '#080e16',
-                border: '1px solid #182434',
-                borderRadius: '12px',
-                padding: '12px 14px',
-                textAlign: 'center',
-              }}
-            >
-              <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
-                {pt.keyPasses}
-              </div>
-              <div
-                style={{
-                  fontSize: '20px',
-                  fontWeight: 900,
-                  fontFamily: 'monospace',
-                  color: '#fbbf24',
-                }}
-              >
-                {totals.passesKey}
-              </div>
-              <div style={{ fontSize: '11px', color: '#8f9cae', marginTop: '4px' }}>
-                {pt.duelsSub}: {totals.duelsWon}/{totals.duelsTotal}
-              </div>
+              {/* 3. Удари (Точни / Неточни / Точност %) */}
+              {totals.shotsTotal > 0 && (
+                <div
+                  style={{
+                    background: '#080e16',
+                    border: '1px solid #182434',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
+                    {pt.shotsOnTarget}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      fontFamily: 'monospace',
+                      color: '#ffffff',
+                    }}
+                  >
+                    {totals.shotsTotal}{' '}
+                    <span style={{ fontSize: '13px', color: '#43f08a' }}>
+                      ({totals.shotsOn})
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '11px',
+                      color: '#8f9cae',
+                      marginTop: '4px',
+                    }}
+                  >
+                    {shotAcc !== null ? (
+                      <span style={{ color: '#43f08a', fontWeight: 600 }}>
+                        🎯 {shotAcc}% {language === 'bg' ? 'точност' : 'acc.'}
+                      </span>
+                    ) : null}
+                    {shotsOff > 0 && (
+                      <span>
+                        {language === 'bg' ? 'Неточни:' : 'Off:'} {shotsOff}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 4. Пасове, Ключови пасове & Точност % */}
+              {(totals.passesTotal > 0 || totals.passesKey > 0) && (
+                <div
+                  style={{
+                    background: '#080e16',
+                    border: '1px solid #182434',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
+                    {language === 'bg' ? 'Пасове (Ключови)' : 'Passes (Key)'}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      fontFamily: 'monospace',
+                      color: '#38bdf8',
+                    }}
+                  >
+                    {totals.passesTotal > 0 ? totals.passesTotal.toLocaleString() : totals.passesKey}
+                    {totals.passesTotal > 0 && totals.passesKey > 0 && (
+                      <span style={{ fontSize: '13px', color: '#fbbf24', marginLeft: '5px' }}>
+                        ({totals.passesKey} 🔑)
+                      </span>
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '11px',
+                      color: '#8f9cae',
+                      marginTop: '4px',
+                    }}
+                  >
+                    {totals.passesAccuracy ? (
+                      <span style={{ color: '#38bdf8', fontWeight: 600 }}>
+                        {totals.passesAccuracy}% {language === 'bg' ? 'точност' : 'acc.'}
+                      </span>
+                    ) : totals.dribblesAttempts > 0 ? (
+                      <span>
+                        {pt.dribblesSub}: {totals.dribblesSuccess}/{totals.dribblesAttempts}
+                      </span>
+                    ) : (
+                      <span>
+                        {per90Factor > 0 && totals.passesTotal > 0
+                          ? `${(totals.passesTotal * per90Factor).toFixed(1)} / 90'`
+                          : ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 5. Защита & Единоборства */}
+              {(defActions > 0 || totals.duelsTotal > 0) && (
+                <div
+                  style={{
+                    background: '#080e16',
+                    border: '1px solid #182434',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
+                    {language === 'bg' ? 'Защита & Единоборства' : 'Defense & Duels'}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      fontFamily: 'monospace',
+                      color: '#fbbf24',
+                    }}
+                  >
+                    {defActions > 0 ? (
+                      <>
+                        {defActions}{' '}
+                        <span style={{ fontSize: '11px', color: '#8f9cae', fontWeight: 600 }}>
+                          ({totals.tacklesTotal}T/{totals.interceptions}I
+                          {totals.blocks ? `/${totals.blocks}B` : ''})
+                        </span>
+                      </>
+                    ) : (
+                      `${totals.duelsWon}/${totals.duelsTotal}`
+                    )}
+                  </div>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      fontSize: '11px',
+                      color: '#8f9cae',
+                      marginTop: '4px',
+                    }}
+                  >
+                    {totals.duelsTotal > 0 && (
+                      <span>
+                        {pt.duelsSub}: {totals.duelsWon}/{totals.duelsTotal}
+                        {duelPct !== null ? ` (${duelPct}%)` : ''}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* 6. Вратарски Спасявания ИЛИ Фалове & Картони */}
+              {isGK && (totals.saves > 0 || totals.conceded > 0) ? (
+                <div
+                  style={{
+                    background: '#080e16',
+                    border: '1px solid #182434',
+                    borderRadius: '12px',
+                    padding: '12px 14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
+                    {language === 'bg' ? 'Спасявания (Допуснати)' : 'GK Saves (Conceded)'}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '20px',
+                      fontWeight: 900,
+                      fontFamily: 'monospace',
+                      color: '#43f08a',
+                    }}
+                  >
+                    🧤 {totals.saves}{' '}
+                    {totals.conceded > 0 && (
+                      <span style={{ fontSize: '13px', color: '#f87171' }}>
+                        (-{totals.conceded})
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ fontSize: '11px', color: '#8f9cae', marginTop: '4px' }}>
+                    {totals.penaltiesSaved && totals.penaltiesSaved > 0
+                      ? `${language === 'bg' ? 'Спасени дузпи:' : 'Pen. saved:'} ${totals.penaltiesSaved}`
+                      : per90Factor > 0 && totals.saves > 0
+                      ? `${(totals.saves * per90Factor).toFixed(2)} ${language === 'bg' ? 'спас./90\'' : 'saves/90\''}`
+                      : ''}
+                  </div>
+                </div>
+              ) : (
+                (totals.foulsCommitted > 0 ||
+                  totals.foulsDrawn > 0 ||
+                  totals.yellowCards > 0 ||
+                  totals.redCards > 0) && (
+                  <div
+                    style={{
+                      background: '#080e16',
+                      border: '1px solid #182434',
+                      borderRadius: '12px',
+                      padding: '12px 14px',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                    }}
+                  >
+                    <div style={{ fontSize: '10px', color: '#8f9cae', marginBottom: '4px', fontWeight: 700 }}>
+                      {language === 'bg' ? 'Фалове & Картони' : 'Fouls & Cards'}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: '18px',
+                        fontWeight: 900,
+                        fontFamily: 'monospace',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                      }}
+                    >
+                      {totals.yellowCards > 0 && (
+                        <span style={{ color: '#FACC15' }}>🟨 {totals.yellowCards}</span>
+                      )}
+                      {totals.redCards > 0 && (
+                        <span style={{ color: '#EF4444' }}>🟥 {totals.redCards}</span>
+                      )}
+                      {totals.yellowCards === 0 && totals.redCards === 0 && (
+                        <span style={{ fontSize: '14px', color: '#43f08a' }}>
+                          {language === 'bg' ? '0 Картона' : 'Clean Record'}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '11px', color: '#8f9cae', marginTop: '4px' }}>
+                      {totals.foulsCommitted > 0 && (
+                        <span>
+                          {language === 'bg' ? 'Фал:' : 'Fouls:'} {totals.foulsCommitted}
+                        </span>
+                      )}
+                      {totals.foulsCommitted > 0 && totals.foulsDrawn > 0 && ' • '}
+                      {totals.foulsDrawn > 0 && (
+                        <span style={{ color: '#43f08a' }}>
+                          {language === 'bg' ? 'Спеч.:' : 'Won:'} {totals.foulsDrawn}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                )
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
 
       {/* =================================================================== */}
@@ -3336,351 +3625,790 @@ export const PlayerDetailPage: React.FC<PlayerDetailPageProps> = ({
               </div>
             </div>
 
-            {statistics.length === 0 ? (
-              <div
-                style={{
-                  padding: '28px',
-                  textAlign: 'center',
-                  color: '#8f9cae',
-                  fontSize: '13px',
-                }}
-              >
-                {pt.noStatsForSeason}
-              </div>
-            ) : (
-              <table
-                style={{
-                  width: '100%',
-                  borderCollapse: 'collapse',
-                  fontSize: '12px',
-                }}
-              >
-                <thead>
-                  <tr
+            {(() => {
+              const activeStats = statistics.filter(
+                (s) => (s.appearances || 0) > 0 || (s.minutes || 0) > 0
+              );
+              const displayStats = activeStats.length > 0 ? activeStats : statistics;
+
+              if (displayStats.length === 0) {
+                return (
+                  <div
                     style={{
-                      borderBottom: '1px solid #182434',
+                      padding: '28px',
+                      textAlign: 'center',
                       color: '#8f9cae',
-                      fontSize: '11px',
-                      textAlign: 'left',
+                      fontSize: '13px',
                     }}
                   >
-                    <th style={{ padding: '10px 8px' }}>{pt.thTournament}</th>
-                    <th style={{ padding: '10px 8px' }}>{pt.thClub}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thMatches}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thMinutes}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thGoals}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thAssists}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thShots}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thKeyPasses}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thDribbles}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thDuels}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thCards}</th>
-                    <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thRating}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {statistics.map((st, idx) => (
+                    {pt.noStatsForSeason}
+                  </div>
+                );
+              }
+
+              return (
+                <table
+                  style={{
+                    width: '100%',
+                    borderCollapse: 'collapse',
+                    fontSize: '12px',
+                  }}
+                >
+                  <thead>
                     <tr
-                      key={`${st.leagueId}-${st.teamId}-${idx}`}
                       style={{
-                        borderBottom: '1px solid #141f2e',
+                        borderBottom: '1px solid #182434',
+                        color: '#8f9cae',
+                        fontSize: '11px',
+                        textAlign: 'left',
                       }}
                     >
-                      <td style={{ padding: '12px 8px', fontWeight: 700 }}>
-                        <div
-                          onClick={() => {
-                            if (st.leagueId && onOpenLeague) {
-                              onOpenLeague(st.leagueId, st.leagueName, st.leagueCountry);
-                            }
-                          }}
+                      <th style={{ padding: '10px 8px' }}>{pt.thTournament}</th>
+                      <th style={{ padding: '10px 8px' }}>{pt.thClub}</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thMatches}</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thMinutes}</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thGoals}</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thAssists}</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thShots}</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>
+                        {language === 'bg' ? 'Пасове (Ключови)' : 'Passes (Key)'}
+                      </th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>
+                        {language === 'bg' ? 'Отнети / Пресеч.' : 'Tackles / Int.'}
+                      </th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thDuels}</th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>
+                        {language === 'bg' ? 'Фалове / Картони' : 'Fouls / Cards'}
+                      </th>
+                      <th style={{ padding: '10px 8px', textAlign: 'center' }}>{pt.thRating}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {displayStats.map((st, idx) => {
+                      const stInterceptions = st.interceptions ?? st.tacklesInterceptions ?? 0;
+                      const stBlocks = st.blocks ?? st.tacklesBlocks ?? 0;
+                      return (
+                        <tr
+                          key={`${st.leagueId}-${st.teamId}-${idx}`}
                           style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            cursor: st.leagueId && onOpenLeague ? 'pointer' : 'default',
-                            color: '#ffffff',
+                            borderBottom: '1px solid #141f2e',
                           }}
                         >
-                          {st.leagueLogo && (
-                            <img
-                              src={st.leagueLogo}
-                              alt=""
-                              style={{ width: '18px', height: '18px', objectFit: 'contain' }}
-                            />
-                          )}
-                          <div>
-                            <div>{st.leagueName || '—'}</div>
-                            {st.leagueCountry && (
-                              <div style={{ fontSize: '10px', color: '#8f9cae', fontWeight: 500 }}>
-                                {st.leagueCountry}
+                          <td style={{ padding: '12px 8px', fontWeight: 700 }}>
+                            <div
+                              onClick={() => {
+                                if (st.leagueId && onOpenLeague) {
+                                  onOpenLeague(st.leagueId, st.leagueName, st.leagueCountry);
+                                }
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                cursor: st.leagueId && onOpenLeague ? 'pointer' : 'default',
+                                color: '#ffffff',
+                              }}
+                            >
+                              {st.leagueLogo && (
+                                <img
+                                  src={st.leagueLogo}
+                                  alt=""
+                                  style={{ width: '18px', height: '18px', objectFit: 'contain' }}
+                                />
+                              )}
+                              <div>
+                                <div>{st.leagueName || '—'}</div>
+                                {st.leagueCountry && (
+                                  <div style={{ fontSize: '10px', color: '#8f9cae', fontWeight: 500 }}>
+                                    {st.leagueCountry}
+                                  </div>
+                                )}
                               </div>
-                            )}
-                          </div>
-                        </div>
-                      </td>
+                            </div>
+                          </td>
 
-                      <td style={{ padding: '12px 8px' }}>
-                        <div
-                          onClick={(e) =>
-                            st.teamName &&
-                            openTeamProfile(
-                              {
-                                teamId: st.teamId || undefined,
-                                teamName: st.teamName,
-                                teamLogo: st.teamLogo || undefined,
-                                leagueId: st.leagueId || undefined,
-                                leagueName: st.leagueName || undefined,
-                              },
-                              e
-                            )
-                          }
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '6px',
-                            cursor: 'pointer',
-                            color: '#cbd5e1',
-                            fontWeight: 600,
-                          }}
-                        >
-                          {st.teamLogo && (
-                            <img
-                              src={st.teamLogo}
-                              alt=""
-                              style={{ width: '16px', height: '16px', objectFit: 'contain' }}
-                            />
-                          )}
-                          {st.teamName || '—'}
-                        </div>
-                      </td>
+                          <td style={{ padding: '12px 8px' }}>
+                            <div
+                              onClick={(e) =>
+                                st.teamName &&
+                                openTeamProfile(
+                                  {
+                                    teamId: st.teamId || undefined,
+                                    teamName: st.teamName,
+                                    teamLogo: st.teamLogo || undefined,
+                                    leagueId: st.leagueId || undefined,
+                                    leagueName: st.leagueName || undefined,
+                                  },
+                                  e
+                                )
+                              }
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: '6px',
+                                cursor: 'pointer',
+                                color: '#cbd5e1',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {st.teamLogo && (
+                                <img
+                                  src={st.teamLogo}
+                                  alt=""
+                                  style={{ width: '16px', height: '16px', objectFit: 'contain' }}
+                                />
+                              )}
+                              {st.teamName || '—'}
+                            </div>
+                          </td>
 
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          fontWeight: 700,
-                          color: '#ffffff',
-                        }}
-                      >
-                        {st.appearances}{' '}
-                        <span style={{ color: '#8f9cae', fontWeight: 400 }}>
-                          ({st.lineups})
-                        </span>
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          color: '#cbd5e1',
-                        }}
-                      >
-                        {st.minutes}'
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          fontWeight: 800,
-                          color: st.goals > 0 ? '#43f08a' : '#8f9cae',
-                        }}
-                      >
-                        {st.goals}
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          fontWeight: 700,
-                          color: st.assists > 0 ? '#38bdf8' : '#8f9cae',
-                        }}
-                      >
-                        {st.assists}
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          color: '#ffffff',
-                        }}
-                      >
-                        {st.shotsTotal}{' '}
-                        <span style={{ color: '#43f08a' }}>({st.shotsOn})</span>
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          color: '#fbbf24',
-                          fontWeight: 700,
-                        }}
-                      >
-                        {st.passesKey}
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          color: '#cbd5e1',
-                        }}
-                      >
-                        {st.dribblesSuccess}/{st.dribblesAttempts}
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          color: '#cbd5e1',
-                        }}
-                      >
-                        {st.duelsWon}/{st.duelsTotal}
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                        }}
-                      >
-                        <span style={{ color: '#FACC15', fontWeight: 700 }}>
-                          🟨 {st.yellowCards}
-                        </span>{' '}
-                        <span style={{ color: '#EF4444', fontWeight: 700, marginLeft: '4px' }}>
-                          🟥 {st.redCards}
-                        </span>
-                      </td>
-
-                      <td
-                        style={{
-                          padding: '12px 8px',
-                          textAlign: 'center',
-                          fontFamily: 'monospace',
-                          fontWeight: 800,
-                        }}
-                      >
-                        {st.rating ? (
-                          <span
+                          <td
                             style={{
-                              background:
-                                Number(st.rating) >= 7.2
-                                  ? 'rgba(67,240,138,0.16)'
-                                  : 'rgba(255,255,255,0.06)',
-                              color:
-                                Number(st.rating) >= 7.2 ? '#43f08a' : '#ffffff',
-                              padding: '3px 8px',
-                              borderRadius: '6px',
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              fontWeight: 700,
+                              color: '#ffffff',
                             }}
                           >
-                            {Number(st.rating).toFixed(2)}
-                          </span>
-                        ) : (
-                          '—'
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            )}
+                            {st.appearances}{' '}
+                            <span style={{ color: '#8f9cae', fontWeight: 400 }}>
+                              ({st.lineups})
+                            </span>
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              color: '#cbd5e1',
+                            }}
+                          >
+                            {st.minutes > 0 ? `${st.minutes}'` : '—'}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              fontWeight: 800,
+                              color: st.goals > 0 ? '#43f08a' : '#475569',
+                            }}
+                          >
+                            {st.goals > 0 ? st.goals : '—'}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              fontWeight: 700,
+                              color: st.assists > 0 ? '#38bdf8' : '#475569',
+                            }}
+                          >
+                            {st.assists > 0 ? st.assists : '—'}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              color: st.shotsTotal > 0 ? '#ffffff' : '#475569',
+                            }}
+                          >
+                            {st.shotsTotal > 0 ? (
+                              <>
+                                {st.shotsTotal}{' '}
+                                <span style={{ color: '#43f08a' }}>({st.shotsOn})</span>
+                              </>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              color: st.passesTotal > 0 || st.passesKey > 0 ? '#38bdf8' : '#475569',
+                              fontWeight: 600,
+                            }}
+                          >
+                            {st.passesTotal > 0 || st.passesKey > 0 ? (
+                              <div>
+                                <span>{st.passesTotal > 0 ? st.passesTotal : ''}</span>
+                                {st.passesKey > 0 && (
+                                  <span style={{ color: '#fbbf24', marginLeft: '4px' }}>
+                                    ({st.passesKey} 🔑)
+                                  </span>
+                                )}
+                                {st.passesAccuracy ? (
+                                  <div style={{ fontSize: '10px', color: '#8f9cae' }}>
+                                    {st.passesAccuracy}% {language === 'bg' ? 'точн.' : 'acc.'}
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              color:
+                                st.tacklesTotal > 0 || stInterceptions > 0 || stBlocks > 0
+                                  ? '#fbbf24'
+                                  : '#475569',
+                            }}
+                          >
+                            {st.tacklesTotal > 0 || stInterceptions > 0 || stBlocks > 0 ? (
+                              <span>
+                                {st.tacklesTotal}T / {stInterceptions}I
+                                {stBlocks > 0 ? ` / ${stBlocks}B` : ''}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              color: st.duelsTotal > 0 ? '#cbd5e1' : '#475569',
+                            }}
+                          >
+                            {st.duelsTotal > 0 ? (
+                              <div>
+                                <span>
+                                  {st.duelsWon}/{st.duelsTotal}
+                                </span>
+                                <div style={{ fontSize: '10px', color: '#43f08a' }}>
+                                  {Math.round((st.duelsWon / st.duelsTotal) * 100)}%
+                                </div>
+                              </div>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                            }}
+                          >
+                            {st.yellowCards > 0 ||
+                            st.redCards > 0 ||
+                            st.foulsCommitted > 0 ? (
+                              <div>
+                                <div style={{ display: 'inline-flex', gap: '6px' }}>
+                                  {st.yellowCards > 0 && (
+                                    <span style={{ color: '#FACC15', fontWeight: 700 }}>
+                                      🟨 {st.yellowCards}
+                                    </span>
+                                  )}
+                                  {st.redCards > 0 && (
+                                    <span style={{ color: '#EF4444', fontWeight: 700 }}>
+                                      🟥 {st.redCards}
+                                    </span>
+                                  )}
+                                </div>
+                                {st.foulsCommitted > 0 && (
+                                  <div style={{ fontSize: '10px', color: '#8f9cae' }}>
+                                    {language === 'bg' ? 'Фал:' : 'Fouls:'} {st.foulsCommitted}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span style={{ color: '#475569' }}>—</span>
+                            )}
+                          </td>
+
+                          <td
+                            style={{
+                              padding: '12px 8px',
+                              textAlign: 'center',
+                              fontFamily: 'monospace',
+                              fontWeight: 800,
+                            }}
+                          >
+                            {st.rating ? (
+                              <span
+                                style={{
+                                  background:
+                                    Number(st.rating) >= 7.2
+                                      ? 'rgba(67,240,138,0.16)'
+                                      : 'rgba(255,255,255,0.06)',
+                                  color:
+                                    Number(st.rating) >= 7.2 ? '#43f08a' : '#ffffff',
+                                  padding: '3px 8px',
+                                  borderRadius: '6px',
+                                }}
+                              >
+                                {Number(st.rating).toFixed(2)}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              );
+            })()}
           </div>
 
-          {/* Detailed Quantitative Breakdown Cards (Attacking, Passing, Defensive, Discipline) */}
+          {/* =================================================================== */}
+          {/* 4 СТРУКТУРИРАНИ ТЕМАТИЧНИ КАРТИ С МЕТРИКИ НА 90 МИНУТИ & ОБЩО */}
+          {/* (Атака & Удари • Пасове & Креативност • Защита & Вратар • Дисциплина & Време) */}
+          {/* =================================================================== */}
           {totals && (() => {
+            const mins = totals.minutes || 0;
+            const per90 = (val: number) => {
+              if (!val || val <= 0 || mins < 45) return null;
+              return ((val / mins) * 90).toFixed(2);
+            };
             const shotsOff = Math.max(0, (totals.shotsTotal || 0) - (totals.shotsOn || 0));
-            const attackRows = [
-              totals.goals > 0 ? { label: pt.rowGoalsScored, value: totals.goals } : null,
-              totals.assists > 0 ? { label: pt.rowGoalAssists, value: totals.assists } : null,
+            const shotAcc =
+              totals.shotsTotal > 0 && totals.shotsOn > 0
+                ? Math.round((totals.shotsOn / totals.shotsTotal) * 100)
+                : null;
+            const dribbleAcc =
+              totals.dribblesAttempts > 0 && totals.dribblesSuccess > 0
+                ? Math.round((totals.dribblesSuccess / totals.dribblesAttempts) * 100)
+                : null;
+            const duelAcc =
+              totals.duelsTotal > 0 && totals.duelsWon > 0
+                ? Math.round((totals.duelsWon / totals.duelsTotal) * 100)
+                : null;
+            const starterPct =
+              totals.appearances > 0
+                ? Math.round(((totals.lineups || 0) / totals.appearances) * 100)
+                : 0;
+            const gaTotal = (totals.goals || 0) + (totals.assists || 0);
+
+            type StatRow = {
+              label: string;
+              per90Val?: string | null;
+              totalVal: string | number;
+              barPct?: number | null;
+              accentColor?: string;
+            };
+
+            const attackRows: StatRow[] = [
+              totals.goals > 0
+                ? {
+                    label: pt.rowGoalsScored,
+                    per90Val: per90(totals.goals),
+                    totalVal: totals.goals,
+                    accentColor: '#43f08a',
+                  }
+                : null,
+              totals.assists > 0
+                ? {
+                    label: pt.rowGoalAssists,
+                    per90Val: per90(totals.assists),
+                    totalVal: totals.assists,
+                    accentColor: '#38bdf8',
+                  }
+                : null,
+              gaTotal > 0
+                ? {
+                    label: language === 'bg' ? 'Голово участие (Голове + Асист.)' : 'Goal Contributions (G+A)',
+                    per90Val: per90(gaTotal),
+                    totalVal: gaTotal,
+                    accentColor: '#43f08a',
+                  }
+                : null,
               totals.shotsTotal > 0
-                ? { label: pt.rowShotsTotalOn, value: `${totals.shotsTotal} / ${totals.shotsOn}` }
+                ? {
+                    label: language === 'bg' ? 'Общо удари' : 'Total Shots',
+                    per90Val: per90(totals.shotsTotal),
+                    totalVal: totals.shotsTotal,
+                  }
+                : null,
+              totals.shotsOn > 0
+                ? {
+                    label: language === 'bg' ? 'Точни удари в очертанията' : 'Shots On Target',
+                    per90Val: per90(totals.shotsOn),
+                    totalVal: totals.shotsOn,
+                    accentColor: '#43f08a',
+                  }
                 : null,
               shotsOff > 0
                 ? {
                     label: language === 'bg' ? 'Неточни удари (извън вратата)' : 'Shots Off Target',
-                    value: shotsOff,
+                    per90Val: per90(shotsOff),
+                    totalVal: shotsOff,
                   }
                 : null,
-              totals.shotsTotal > 0 && totals.shotsOn > 0
+              shotAcc !== null
                 ? {
                     label: pt.rowShotAccuracy,
-                    value: `${Math.round((totals.shotsOn / totals.shotsTotal) * 100)}%`,
+                    totalVal: `${shotAcc}%`,
+                    barPct: shotAcc,
+                    accentColor: '#43f08a',
                   }
                 : null,
-              totals.penaltiesScored > 0 || totals.penaltiesMissed > 0
+              totals.penaltiesScored > 0
                 ? {
-                    label: pt.rowPenaltiesScoredMissed,
-                    value: `${totals.penaltiesScored} / ${totals.penaltiesMissed}`,
+                    label: language === 'bg' ? 'Вкарани дузпи' : 'Penalties Scored',
+                    totalVal: totals.penaltiesScored,
+                    accentColor: '#fbbf24',
                   }
                 : null,
-            ].filter(Boolean) as Array<{ label: string; value: string | number }>;
-
-            const playmakingRows = [
-              totals.passesTotal > 0
-                ? { label: pt.rowTotalPasses, value: totals.passesTotal.toLocaleString() }
+              totals.penaltiesMissed > 0
+                ? {
+                    label: language === 'bg' ? 'Пропуснати дузпи' : 'Penalties Missed',
+                    totalVal: totals.penaltiesMissed,
+                    accentColor: '#f87171',
+                  }
                 : null,
-              totals.passesKey > 0 ? { label: pt.rowKeyPassesChances, value: totals.passesKey } : null,
+              (totals.penaltiesWon || 0) > 0
+                ? {
+                    label: language === 'bg' ? 'Спечелени дузпи' : 'Penalties Won',
+                    totalVal: totals.penaltiesWon || 0,
+                    accentColor: '#43f08a',
+                  }
+                : null,
+            ].filter(Boolean) as StatRow[];
+
+            const playmakingRows: StatRow[] = [
+              totals.passesTotal > 0
+                ? {
+                    label: pt.rowTotalPasses,
+                    per90Val: per90(totals.passesTotal),
+                    totalVal: totals.passesTotal.toLocaleString(),
+                    accentColor: '#38bdf8',
+                  }
+                : null,
+              totals.passesAccuracy
+                ? {
+                    label: language === 'bg' ? 'Точност на пасовете (%)' : 'Pass Accuracy (%)',
+                    totalVal: `${totals.passesAccuracy}%`,
+                    barPct: Number(totals.passesAccuracy),
+                    accentColor: '#38bdf8',
+                  }
+                : null,
+              totals.passesKey > 0
+                ? {
+                    label: pt.rowKeyPassesChances,
+                    per90Val: per90(totals.passesKey),
+                    totalVal: totals.passesKey,
+                    accentColor: '#fbbf24',
+                  }
+                : null,
               totals.dribblesAttempts > 0
                 ? {
                     label: pt.rowDribblesSuccessAtt,
-                    value: `${totals.dribblesSuccess} / ${totals.dribblesAttempts}`,
+                    per90Val: per90(totals.dribblesSuccess),
+                    totalVal: `${totals.dribblesSuccess} / ${totals.dribblesAttempts}`,
                   }
                 : null,
-              totals.dribblesAttempts > 0 && totals.dribblesSuccess > 0
+              dribbleAcc !== null
                 ? {
                     label: pt.rowDribbleSuccessRate,
-                    value: `${Math.round((totals.dribblesSuccess / totals.dribblesAttempts) * 100)}%`,
+                    totalVal: `${dribbleAcc}%`,
+                    barPct: dribbleAcc,
+                    accentColor: '#38bdf8',
                   }
                 : null,
-              totals.foulsDrawn > 0 ? { label: pt.rowFoulsDrawn, value: totals.foulsDrawn } : null,
-            ].filter(Boolean) as Array<{ label: string; value: string | number }>;
+              totals.foulsDrawn > 0
+                ? {
+                    label: pt.rowFoulsDrawn,
+                    per90Val: per90(totals.foulsDrawn),
+                    totalVal: totals.foulsDrawn,
+                    accentColor: '#43f08a',
+                  }
+                : null,
+            ].filter(Boolean) as StatRow[];
 
-            const defenseRows = [
+            const defenseRows: StatRow[] = [
               totals.tacklesTotal > 0
-                ? { label: pt.rowTacklesTotal, value: totals.tacklesTotal }
+                ? {
+                    label: pt.rowTacklesTotal,
+                    per90Val: per90(totals.tacklesTotal),
+                    totalVal: totals.tacklesTotal,
+                    accentColor: '#fbbf24',
+                  }
                 : null,
               totals.interceptions > 0
-                ? { label: pt.rowInterceptions, value: totals.interceptions }
+                ? {
+                    label: pt.rowInterceptions,
+                    per90Val: per90(totals.interceptions),
+                    totalVal: totals.interceptions,
+                    accentColor: '#fbbf24',
+                  }
+                : null,
+              (totals.blocks || 0) > 0
+                ? {
+                    label: language === 'bg' ? 'Блокирани удари' : 'Blocked Shots',
+                    per90Val: per90(totals.blocks || 0),
+                    totalVal: totals.blocks || 0,
+                  }
                 : null,
               totals.duelsTotal > 0
                 ? {
                     label: pt.rowDuelsWon,
-                    value: `${totals.duelsWon} / ${totals.duelsTotal} (${Math.round(
-                      (totals.duelsWon / totals.duelsTotal) * 100
-                    )}%)`,
+                    per90Val: per90(totals.duelsWon),
+                    totalVal: `${totals.duelsWon} / ${totals.duelsTotal}`,
+                  }
+                : null,
+              duelAcc !== null
+                ? {
+                    label: language === 'bg' ? 'Успеваемост в единоборства (%)' : 'Duels Won (%)',
+                    totalVal: `${duelAcc}%`,
+                    barPct: duelAcc,
+                    accentColor: '#fbbf24',
+                  }
+                : null,
+              totals.saves > 0
+                ? {
+                    label: language === 'bg' ? 'Вратарски спасявания' : 'Goalkeeper Saves',
+                    per90Val: per90(totals.saves),
+                    totalVal: totals.saves,
+                    accentColor: '#43f08a',
+                  }
+                : null,
+              totals.conceded > 0
+                ? {
+                    label: language === 'bg' ? 'Допуснати голове' : 'Goals Conceded',
+                    per90Val: per90(totals.conceded),
+                    totalVal: totals.conceded,
+                    accentColor: '#f87171',
+                  }
+                : null,
+              (totals.penaltiesSaved || 0) > 0
+                ? {
+                    label: language === 'bg' ? 'Спасени дузпи' : 'Penalties Saved',
+                    totalVal: totals.penaltiesSaved || 0,
+                    accentColor: '#43f08a',
+                  }
+                : null,
+            ].filter(Boolean) as StatRow[];
+
+            const disciplineAndTimeRows: StatRow[] = [
+              totals.appearances > 0
+                ? {
+                    label: language === 'bg' ? 'Изиграни мачове (Титуляр)' : 'Matches Played (Starter)',
+                    totalVal: `${totals.appearances} (${totals.lineups})`,
+                  }
+                : null,
+              starterPct > 0
+                ? {
+                    label: language === 'bg' ? 'Дял мачове като титуляр (%)' : 'Starter Ratio (%)',
+                    totalVal: `${starterPct}%`,
+                    barPct: starterPct,
+                    accentColor: '#38bdf8',
+                  }
+                : null,
+              totals.minutes > 0
+                ? {
+                    label: language === 'bg' ? 'Изиграни минути (Ср./мач)' : 'Minutes Played (Avg/Match)',
+                    totalVal: `${totals.minutes.toLocaleString()}' (${Math.round(
+                      totals.minutes / Math.max(1, totals.appearances)
+                    )}')`,
+                    accentColor: '#38bdf8',
+                  }
+                : null,
+              (totals.subIn || 0) > 0
+                ? {
+                    label: language === 'bg' ? 'Влизания като резерва' : 'Substituted In',
+                    totalVal: totals.subIn || 0,
+                  }
+                : null,
+              (totals.subOut || 0) > 0
+                ? {
+                    label: language === 'bg' ? 'Заменен по време на мач' : 'Substituted Out',
+                    totalVal: totals.subOut || 0,
                   }
                 : null,
               totals.foulsCommitted > 0
-                ? { label: pt.rowFoulsCommitted, value: totals.foulsCommitted }
+                ? {
+                    label: pt.rowFoulsCommitted,
+                    per90Val: per90(totals.foulsCommitted),
+                    totalVal: totals.foulsCommitted,
+                    accentColor: '#f87171',
+                  }
                 : null,
               totals.yellowCards > 0
                 ? {
                     label: language === 'bg' ? 'Жълти картони' : 'Yellow Cards',
-                    value: `${totals.yellowCards} 🟨`,
+                    per90Val: per90(totals.yellowCards),
+                    totalVal: `${totals.yellowCards} 🟨`,
+                    accentColor: '#FACC15',
                   }
                 : null,
               totals.redCards > 0
                 ? {
                     label: language === 'bg' ? 'Червени картони' : 'Red Cards',
-                    value: `${totals.redCards} 🟥`,
+                    totalVal: `${totals.redCards} 🟥`,
+                    accentColor: '#EF4444',
                   }
                 : null,
-            ].filter(Boolean) as Array<{ label: string; value: string | number }>;
+              (totals.penaltiesCommitted || 0) > 0
+                ? {
+                    label: language === 'bg' ? 'Направени дузпи' : 'Penalties Committed',
+                    totalVal: totals.penaltiesCommitted || 0,
+                    accentColor: '#f87171',
+                  }
+                : null,
+            ].filter(Boolean) as StatRow[];
 
-            if (attackRows.length === 0 && playmakingRows.length === 0 && defenseRows.length === 0) {
+            const renderPanel = (
+              title: string,
+              subtitle: string,
+              headerColor: string,
+              rows: StatRow[]
+            ) => {
+              if (rows.length === 0) return null;
+              return (
+                <div
+                  style={{
+                    background: '#0b111a',
+                    border: '1px solid #182434',
+                    borderRadius: '16px',
+                    padding: '20px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: '12px',
+                      paddingBottom: '10px',
+                      borderBottom: '1px solid #182434',
+                    }}
+                  >
+                    <div>
+                      <div
+                        style={{
+                          fontSize: '14px',
+                          fontWeight: 800,
+                          color: headerColor,
+                        }}
+                      >
+                        {title}
+                      </div>
+                      <div style={{ fontSize: '11px', color: '#8f9cae', marginTop: '2px' }}>
+                        {subtitle}
+                      </div>
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '10px',
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        color: '#8f9cae',
+                        textTransform: 'uppercase',
+                      }}
+                    >
+                      <span>{language === 'bg' ? 'НА 90 МИН' : 'PER 90\''}</span>
+                      <span>{language === 'bg' ? 'ОБЩО' : 'TOTAL'}</span>
+                    </div>
+                  </div>
+
+                  {rows.map((row, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        padding: '8px 0',
+                        borderBottom: i < rows.length - 1 ? '1px solid #141f2e' : 'none',
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: '8px',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span style={{ color: '#cbd5e1', fontWeight: 500 }}>{row.label}</span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                          {row.per90Val && (
+                            <span
+                              style={{
+                                fontFamily: 'monospace',
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                color: '#38bdf8',
+                                background: 'rgba(56,189,248,0.1)',
+                                border: '1px solid rgba(56,189,248,0.22)',
+                                padding: '2px 6px',
+                                borderRadius: '5px',
+                              }}
+                              title={language === 'bg' ? 'Средно на 90 изиграни минути' : 'Per 90 minutes played'}
+                            >
+                              {row.per90Val}/90'
+                            </span>
+                          )}
+                          <span
+                            style={{
+                              fontFamily: 'monospace',
+                              fontWeight: 800,
+                              fontSize: '13px',
+                              color: row.accentColor || '#ffffff',
+                              minWidth: '46px',
+                              textAlign: 'right',
+                            }}
+                          >
+                            {row.totalVal}
+                          </span>
+                        </div>
+                      </div>
+                      {typeof row.barPct === 'number' && row.barPct > 0 && (
+                        <div
+                          style={{
+                            width: '100%',
+                            height: '5px',
+                            background: '#141f2e',
+                            borderRadius: '999px',
+                            marginTop: '6px',
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${Math.min(100, Math.max(4, row.barPct))}%`,
+                              height: '100%',
+                              background: row.accentColor || headerColor,
+                              borderRadius: '999px',
+                            }}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              );
+            };
+
+            if (
+              attackRows.length === 0 &&
+              playmakingRows.length === 0 &&
+              defenseRows.length === 0 &&
+              disciplineAndTimeRows.length === 0
+            ) {
               return null;
             }
 
@@ -3688,146 +4416,33 @@ export const PlayerDetailPage: React.FC<PlayerDetailPageProps> = ({
               <div
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
                   gap: '16px',
                 }}
               >
-                {/* Card 1: Attacking & Finishing */}
-                {attackRows.length > 0 && (
-                  <div
-                    style={{
-                      background: '#0b111a',
-                      border: '1px solid #182434',
-                      borderRadius: '16px',
-                      padding: '20px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '14px',
-                        fontWeight: 800,
-                        color: '#43f08a',
-                        marginBottom: '14px',
-                      }}
-                    >
-                      {pt.cardAttackTitle}
-                    </div>
-                    {attackRows.map((row, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          padding: '8px 0',
-                          borderBottom: i < attackRows.length - 1 ? '1px solid #141f2e' : 'none',
-                          fontSize: '12px',
-                        }}
-                      >
-                        <span style={{ color: '#cbd5e1' }}>{row.label}</span>
-                        <span
-                          style={{
-                            fontFamily: 'monospace',
-                            fontWeight: 700,
-                            color: '#ffffff',
-                          }}
-                        >
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                {renderPanel(
+                  pt.cardAttackTitle,
+                  language === 'bg' ? 'Голове, точни/неточни удари & ефективност' : 'Goals, shots on/off target & efficiency',
+                  '#43f08a',
+                  attackRows
                 )}
-
-                {/* Card 2: Playmaking & Dribbles */}
-                {playmakingRows.length > 0 && (
-                  <div
-                    style={{
-                      background: '#0b111a',
-                      border: '1px solid #182434',
-                      borderRadius: '16px',
-                      padding: '20px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '14px',
-                        fontWeight: 800,
-                        color: '#38bdf8',
-                        marginBottom: '14px',
-                      }}
-                    >
-                      {pt.cardPlaymakingTitle}
-                    </div>
-                    {playmakingRows.map((row, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          padding: '8px 0',
-                          borderBottom: i < playmakingRows.length - 1 ? '1px solid #141f2e' : 'none',
-                          fontSize: '12px',
-                        }}
-                      >
-                        <span style={{ color: '#cbd5e1' }}>{row.label}</span>
-                        <span
-                          style={{
-                            fontFamily: 'monospace',
-                            fontWeight: 700,
-                            color: '#ffffff',
-                          }}
-                        >
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                {renderPanel(
+                  pt.cardPlaymakingTitle,
+                  language === 'bg' ? 'Пасове, точност %, ключови подавания & дрибъл' : 'Passes, accuracy %, key passes & dribbles',
+                  '#38bdf8',
+                  playmakingRows
                 )}
-
-                {/* Card 3: Defensive & Duels */}
-                {defenseRows.length > 0 && (
-                  <div
-                    style={{
-                      background: '#0b111a',
-                      border: '1px solid #182434',
-                      borderRadius: '16px',
-                      padding: '20px',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '14px',
-                        fontWeight: 800,
-                        color: '#fbbf24',
-                        marginBottom: '14px',
-                      }}
-                    >
-                      {pt.cardDefenseTitle}
-                    </div>
-                    {defenseRows.map((row, i) => (
-                      <div
-                        key={i}
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          padding: '8px 0',
-                          borderBottom: i < defenseRows.length - 1 ? '1px solid #141f2e' : 'none',
-                          fontSize: '12px',
-                        }}
-                      >
-                        <span style={{ color: '#cbd5e1' }}>{row.label}</span>
-                        <span
-                          style={{
-                            fontFamily: 'monospace',
-                            fontWeight: 700,
-                            color: '#ffffff',
-                          }}
-                        >
-                          {row.value}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                {renderPanel(
+                  pt.cardDefenseTitle,
+                  language === 'bg' ? 'Отнети топки, пресичания, блокове, дуели & вратар' : 'Tackles, interceptions, blocks, duels & GK',
+                  '#fbbf24',
+                  defenseRows
+                )}
+                {renderPanel(
+                  language === 'bg' ? '⚖️ Дисциплина, Фалове & Игрово време' : '⚖️ Discipline, Fouls & Playing Time',
+                  language === 'bg' ? 'Титуляр %, минути, смени, фалове & картони' : 'Starter %, minutes, subs, fouls & cards',
+                  '#a78bfa',
+                  disciplineAndTimeRows
                 )}
               </div>
             );
