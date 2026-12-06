@@ -2295,6 +2295,88 @@ export function AdminSocialStudioTab({
       </div>
 
       {/* ===================================================================== */}
+      {/* 🎬 СПЕЦИАЛНО 28-СЕКУНДНО 9:16 ВИДЕО ("THE NUMBERS BEHIND THE ODDS")    */}
+      {/* (Реален скрийншот + 30 FPS Zoom/Pan Хореография + Британски Глас)       */}
+      {/* ===================================================================== */}
+      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#071f17] via-[#091826] to-[#081320] border-2 border-[#43f08a] shadow-[0_0_30px_rgba(67,240,138,0.22)] space-y-3">
+        <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+          <div className="space-y-1.5 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-md bg-[#43f08a] text-[#04130a] font-black text-[11px] uppercase">
+                🎬 ГОТОВО ЗА СВАЛЯНЕ • 28.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
+              </span>
+              <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-black text-[11px]">
+                🇬🇧 100% ENGLISH VOICEOVER + ZERO RESTRICTED WORDS
+              </span>
+            </div>
+            <h3 className="text-base sm:text-lg font-black text-white">
+              „THE NUMBERS BEHIND THE ODDS“ — Активна Zoom/Pan Хореография върху Реалния Скрийншот
+            </h3>
+            <p className="text-xs text-[#cbd5e1] leading-relaxed">
+              <strong>00:00–00:03 Hook:</strong> Zoom към Model Probability Gap (+5.7%) •{' '}
+              <strong>00:03–00:11 Shot 2:</strong> No-Vig Fair Model vs. Market Pricing •{' '}
+              <strong>00:11–00:20 Shot 3:</strong> Lineup Impact λ &amp; 6×6 Bivariate Poisson Matrix •{' '}
+              <strong>00:20–00:28 Outro:</strong> Explore on oddspira.com
+            </p>
+            <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
+              <div className="text-[#43f08a] font-bold mb-1">
+                📋 Готов английски текст за поста + 5 хаштага (100% спазени правила):
+              </div>
+              <div className="text-white select-all">
+                Market prices rarely tell the full story. Strip out the margin, run a 6×6 Poisson model, and see where true match probabilities diverge on oddspira.com. #footballanalytics #sportsanalytics #probabilities #datascience #oddspira
+              </div>
+            </div>
+          </div>
+
+          <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full lg:w-72 shrink-0">
+            <a
+              href="/api/admin/social-studio/download-28s-reel"
+              download="oddspira-28s-numbers-behind-the-odds.mp4"
+              onClick={() => {
+                navigator.clipboard
+                  ?.writeText(
+                    'Market prices rarely tell the full story. Strip out the margin, run a 6×6 Poisson model, and see where true match probabilities diverge on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira'
+                  )
+                  .catch(() => {});
+                setCopyToast(
+                  '🟢 Свалянето на 28-секундното 9:16 MP4 видео започна + английският текст с 5-те хаштага е копиран в клипборда!'
+                );
+                setTimeout(() => setCopyToast(null), 7000);
+              }}
+              className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] no-underline flex items-center justify-center gap-2"
+            >
+              <span>⬇️ СВАЛИ 28s MP4 ВИДЕО (9:16)</span>
+            </a>
+
+            <div className="grid grid-cols-2 gap-2">
+              <a
+                href="/oddspira-28s-numbers-behind-the-odds-cover.png"
+                download="oddspira-28s-numbers-behind-the-odds-cover.png"
+                className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center no-underline"
+              >
+                🖼️ Свали Обложка
+              </a>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard
+                    ?.writeText(
+                      'Market prices rarely tell the full story. Strip out the margin, run a 6×6 Poisson model, and see where true match probabilities diverge on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira'
+                    )
+                    .catch(() => {});
+                  setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
+                  setTimeout(() => setCopyToast(null), 4000);
+                }}
+                className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
+              >
+                📋 Копирай Поста
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ===================================================================== */}
       {/* ГЛАВНА НАВИГАЦИЯ: 6-ТЕ ТАБА ПО СОЦИАЛНИ МРЕЖИ                         */}
       {/* ===================================================================== */}
       <div className="p-2.5 rounded-xl bg-[#060c17] border-2 border-[#43f08a]/40">

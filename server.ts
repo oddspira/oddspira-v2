@@ -9353,6 +9353,34 @@ async function startServer() {
   });
 
   // =========================================================================
+  // ДИРЕКТНО СВАЛЯНЕ НА 28-СЕКУНДНОТО 9:16 ВИДЕО ("THE NUMBERS BEHIND THE ODDS")
+  // =========================================================================
+  app.get('/api/admin/social-studio/download-28s-reel', async (_req: Request, res: Response) => {
+    try {
+      const mp4Path = path.join(process.cwd(), 'public', 'oddspira-28s-numbers-behind-the-odds.mp4');
+      const scriptPath = path.join(process.cwd(), 'scripts', 'generate_28s_reel.mjs');
+      if (!fs.existsSync(mp4Path) && fs.existsSync(scriptPath)) {
+        await new Promise<void>((resolve, reject) => {
+          execFile('node', [scriptPath], { timeout: 180000 }, (err) =>
+            err ? reject(err) : resolve()
+          );
+        });
+      }
+      if (!fs.existsSync(mp4Path)) {
+        return res.status(404).json({ ok: false, error: 'Video file not found' });
+      }
+      res.setHeader('Content-Type', 'video/mp4');
+      res.setHeader(
+        'Content-Disposition',
+        'attachment; filename="oddspira-28s-numbers-behind-the-odds.mp4"'
+      );
+      fs.createReadStream(mp4Path).pipe(res);
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
+  // =========================================================================
   // СЪРВЪРЕН FFMPEG FULL HD (1080x1920) MP4 ГЕНЕРАТОР С АНГЛИЙСКИ AI ГЛАС
   // Генерира за ~2 секунди истински 24.0-секунден H.264 + AAC MP4 файл (+faststart)
   // с 5 синхронизирани английски AI гласови сцени (0s, 4.8s, 9.6s, 14.4s, 19.2s)
