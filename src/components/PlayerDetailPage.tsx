@@ -2765,27 +2765,30 @@ export const PlayerDetailPage: React.FC<PlayerDetailPageProps> = ({
               const poly1 = radarAxes.map((ax, i) => getRadarPoint(i, ax.n1)).join(' ');
               const poly2 = radarAxes.map((ax, i) => getRadarPoint(i, ax.n2)).join(' ');
 
+              const shotsOff_1 = Math.max(0, (t1.shotsTotal || 0) - (t1.shotsOn || 0));
+              const shotsOff_2 = Math.max(0, (t2.shotsTotal || 0) - (t2.shotsOn || 0));
+
               const h2hRows = [
                 {
                   label: pt.thMatches,
-                  v1: t1.appearances,
-                  v2: t2.appearances,
+                  v1: t1.appearances || 0,
+                  v2: t2.appearances || 0,
                   d1: `${t1.appearances} (${t1.lineups})`,
                   d2: `${t2.appearances} (${t2.lineups})`,
                 },
                 {
                   label: pt.thMinutes,
-                  v1: t1.minutes,
-                  v2: t2.minutes,
-                  d1: `${t1.minutes.toLocaleString()}'`,
-                  d2: `${t2.minutes.toLocaleString()}'`,
+                  v1: t1.minutes || 0,
+                  v2: t2.minutes || 0,
+                  d1: `${(t1.minutes || 0).toLocaleString()}'`,
+                  d2: `${(t2.minutes || 0).toLocaleString()}'`,
                 },
                 {
                   label: pt.thGoals,
-                  v1: t1.goals,
-                  v2: t2.goals,
-                  d1: String(t1.goals),
-                  d2: String(t2.goals),
+                  v1: t1.goals || 0,
+                  v2: t2.goals || 0,
+                  d1: String(t1.goals || 0),
+                  d2: String(t2.goals || 0),
                 },
                 {
                   label: ct.metricGoals90,
@@ -2796,47 +2799,96 @@ export const PlayerDetailPage: React.FC<PlayerDetailPageProps> = ({
                 },
                 {
                   label: pt.thAssists,
-                  v1: t1.assists,
-                  v2: t2.assists,
-                  d1: String(t1.assists),
-                  d2: String(t2.assists),
+                  v1: t1.assists || 0,
+                  v2: t2.assists || 0,
+                  d1: String(t1.assists || 0),
+                  d2: String(t2.assists || 0),
                 },
                 {
                   label: pt.thShots,
-                  v1: t1.shotsOn,
-                  v2: t2.shotsOn,
+                  v1: t1.shotsOn || 0,
+                  v2: t2.shotsOn || 0,
                   d1: `${t1.shotsOn}/${t1.shotsTotal} (${shotAcc_1}%)`,
                   d2: `${t2.shotsOn}/${t2.shotsTotal} (${shotAcc_2}%)`,
                 },
                 {
+                  label: language === 'bg' ? 'Неточни удари' : 'Shots Off Target',
+                  v1: shotsOff_1,
+                  v2: shotsOff_2,
+                  d1: String(shotsOff_1),
+                  d2: String(shotsOff_2),
+                },
+                {
+                  label: pt.rowTotalPasses,
+                  v1: t1.passesTotal || 0,
+                  v2: t2.passesTotal || 0,
+                  d1: (t1.passesTotal || 0).toLocaleString(),
+                  d2: (t2.passesTotal || 0).toLocaleString(),
+                },
+                {
                   label: pt.thKeyPasses,
-                  v1: t1.passesKey,
-                  v2: t2.passesKey,
-                  d1: String(t1.passesKey),
-                  d2: String(t2.passesKey),
+                  v1: t1.passesKey || 0,
+                  v2: t2.passesKey || 0,
+                  d1: String(t1.passesKey || 0),
+                  d2: String(t2.passesKey || 0),
                 },
                 {
                   label: pt.thDribbles,
-                  v1: t1.dribblesSuccess,
-                  v2: t2.dribblesSuccess,
+                  v1: t1.dribblesSuccess || 0,
+                  v2: t2.dribblesSuccess || 0,
                   d1: `${t1.dribblesSuccess}/${t1.dribblesAttempts}`,
                   d2: `${t2.dribblesSuccess}/${t2.dribblesAttempts}`,
                 },
                 {
+                  label: pt.rowTacklesTotal,
+                  v1: t1.tacklesTotal || 0,
+                  v2: t2.tacklesTotal || 0,
+                  d1: String(t1.tacklesTotal || 0),
+                  d2: String(t2.tacklesTotal || 0),
+                },
+                {
+                  label: pt.rowInterceptions,
+                  v1: t1.interceptions || 0,
+                  v2: t2.interceptions || 0,
+                  d1: String(t1.interceptions || 0),
+                  d2: String(t2.interceptions || 0),
+                },
+                {
                   label: pt.thDuels,
-                  v1: t1.duelsWon,
-                  v2: t2.duelsWon,
+                  v1: t1.duelsWon || 0,
+                  v2: t2.duelsWon || 0,
                   d1: `${t1.duelsWon}/${t1.duelsTotal} (${duelsPct_1}%)`,
                   d2: `${t2.duelsWon}/${t2.duelsTotal} (${duelsPct_2}%)`,
                 },
                 {
+                  label: pt.rowFoulsCommitted,
+                  v1: (t1 as any).foulsCommitted || 0,
+                  v2: (t2 as any).foulsCommitted || 0,
+                  d1: String((t1 as any).foulsCommitted || 0),
+                  d2: String((t2 as any).foulsCommitted || 0),
+                },
+                {
+                  label: pt.rowFoulsDrawn,
+                  v1: (t1 as any).foulsDrawn || 0,
+                  v2: (t2 as any).foulsDrawn || 0,
+                  d1: String((t1 as any).foulsDrawn || 0),
+                  d2: String((t2 as any).foulsDrawn || 0),
+                },
+                {
+                  label: pt.rowYellowRedCards,
+                  v1: (t1.yellowCards || 0) + (t1.redCards || 0),
+                  v2: (t2.yellowCards || 0) + (t2.redCards || 0),
+                  d1: `${t1.yellowCards || 0}🟨 / ${t1.redCards || 0}🟥`,
+                  d2: `${t2.yellowCards || 0}🟨 / ${t2.redCards || 0}🟥`,
+                },
+                {
                   label: ct.metricRating,
-                  v1: rating_1,
-                  v2: rating_2,
+                  v1: t1.avgRating ? rating_1 : 0,
+                  v2: t2.avgRating ? rating_2 : 0,
                   d1: t1.avgRating ? `★ ${Number(t1.avgRating).toFixed(2)}` : '—',
                   d2: t2.avgRating ? `★ ${Number(t2.avgRating).toFixed(2)}` : '—',
                 },
-              ];
+              ].filter((row) => row.v1 > 0 || row.v2 > 0);
 
               return (
                 <div
@@ -3548,193 +3600,238 @@ export const PlayerDetailPage: React.FC<PlayerDetailPageProps> = ({
           </div>
 
           {/* Detailed Quantitative Breakdown Cards (Attacking, Passing, Defensive, Discipline) */}
-          {totals && (
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
-                gap: '16px',
-              }}
-            >
-              {/* Card 1: Attacking & Finishing */}
-              <div
-                style={{
-                  background: '#0b111a',
-                  border: '1px solid #182434',
-                  borderRadius: '16px',
-                  padding: '20px',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: '14px',
-                    fontWeight: 800,
-                    color: '#43f08a',
-                    marginBottom: '14px',
-                  }}
-                >
-                  {pt.cardAttackTitle}
-                </div>
-                {[
-                  { label: pt.rowGoalsScored, value: totals.goals },
-                  { label: pt.rowGoalAssists, value: totals.assists },
-                  { label: pt.rowShotsTotalOn, value: `${totals.shotsTotal} / ${totals.shotsOn}` },
-                  {
+          {totals && (() => {
+            const shotsOff = Math.max(0, (totals.shotsTotal || 0) - (totals.shotsOn || 0));
+            const attackRows = [
+              totals.goals > 0 ? { label: pt.rowGoalsScored, value: totals.goals } : null,
+              totals.assists > 0 ? { label: pt.rowGoalAssists, value: totals.assists } : null,
+              totals.shotsTotal > 0
+                ? { label: pt.rowShotsTotalOn, value: `${totals.shotsTotal} / ${totals.shotsOn}` }
+                : null,
+              shotsOff > 0
+                ? {
+                    label: language === 'bg' ? 'Неточни удари (извън вратата)' : 'Shots Off Target',
+                    value: shotsOff,
+                  }
+                : null,
+              totals.shotsTotal > 0 && totals.shotsOn > 0
+                ? {
                     label: pt.rowShotAccuracy,
-                    value:
-                      totals.shotsTotal > 0
-                        ? `${Math.round((totals.shotsOn / totals.shotsTotal) * 100)}%`
-                        : '0%',
-                  },
-                  {
+                    value: `${Math.round((totals.shotsOn / totals.shotsTotal) * 100)}%`,
+                  }
+                : null,
+              totals.penaltiesScored > 0 || totals.penaltiesMissed > 0
+                ? {
                     label: pt.rowPenaltiesScoredMissed,
                     value: `${totals.penaltiesScored} / ${totals.penaltiesMissed}`,
-                  },
-                ].map((row, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '8px 0',
-                      borderBottom: i < 4 ? '1px solid #141f2e' : 'none',
-                      fontSize: '12px',
-                    }}
-                  >
-                    <span style={{ color: '#cbd5e1' }}>{row.label}</span>
-                    <span
-                      style={{
-                        fontFamily: 'monospace',
-                        fontWeight: 700,
-                        color: '#ffffff',
-                      }}
-                    >
-                      {row.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                  }
+                : null,
+            ].filter(Boolean) as Array<{ label: string; value: string | number }>;
 
-              {/* Card 2: Playmaking & Dribbles */}
-              <div
-                style={{
-                  background: '#0b111a',
-                  border: '1px solid #182434',
-                  borderRadius: '16px',
-                  padding: '20px',
-                }}
-              >
-                <div
-                  style={{
-                    fontSize: '14px',
-                    fontWeight: 800,
-                    color: '#38bdf8',
-                    marginBottom: '14px',
-                  }}
-                >
-                  {pt.cardPlaymakingTitle}
-                </div>
-                {[
-                  { label: pt.rowTotalPasses, value: totals.passesTotal.toLocaleString() },
-                  { label: pt.rowKeyPassesChances, value: totals.passesKey },
-                  {
+            const playmakingRows = [
+              totals.passesTotal > 0
+                ? { label: pt.rowTotalPasses, value: totals.passesTotal.toLocaleString() }
+                : null,
+              totals.passesKey > 0 ? { label: pt.rowKeyPassesChances, value: totals.passesKey } : null,
+              totals.dribblesAttempts > 0
+                ? {
                     label: pt.rowDribblesSuccessAtt,
                     value: `${totals.dribblesSuccess} / ${totals.dribblesAttempts}`,
-                  },
-                  {
+                  }
+                : null,
+              totals.dribblesAttempts > 0 && totals.dribblesSuccess > 0
+                ? {
                     label: pt.rowDribbleSuccessRate,
-                    value:
-                      totals.dribblesAttempts > 0
-                        ? `${Math.round((totals.dribblesSuccess / totals.dribblesAttempts) * 100)}%`
-                        : '0%',
-                  },
-                  { label: pt.rowFoulsDrawn, value: totals.foulsDrawn },
-                ].map((row, i) => (
-                  <div
-                    key={i}
-                    style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '8px 0',
-                      borderBottom: i < 4 ? '1px solid #141f2e' : 'none',
-                      fontSize: '12px',
-                    }}
-                  >
-                    <span style={{ color: '#cbd5e1' }}>{row.label}</span>
-                    <span
-                      style={{
-                        fontFamily: 'monospace',
-                        fontWeight: 700,
-                        color: '#ffffff',
-                      }}
-                    >
-                      {row.value}
-                    </span>
-                  </div>
-                ))}
-              </div>
+                    value: `${Math.round((totals.dribblesSuccess / totals.dribblesAttempts) * 100)}%`,
+                  }
+                : null,
+              totals.foulsDrawn > 0 ? { label: pt.rowFoulsDrawn, value: totals.foulsDrawn } : null,
+            ].filter(Boolean) as Array<{ label: string; value: string | number }>;
 
-              {/* Card 3: Defensive & Duels */}
+            const defenseRows = [
+              totals.tacklesTotal > 0
+                ? { label: pt.rowTacklesTotal, value: totals.tacklesTotal }
+                : null,
+              totals.interceptions > 0
+                ? { label: pt.rowInterceptions, value: totals.interceptions }
+                : null,
+              totals.duelsTotal > 0
+                ? {
+                    label: pt.rowDuelsWon,
+                    value: `${totals.duelsWon} / ${totals.duelsTotal} (${Math.round(
+                      (totals.duelsWon / totals.duelsTotal) * 100
+                    )}%)`,
+                  }
+                : null,
+              totals.foulsCommitted > 0
+                ? { label: pt.rowFoulsCommitted, value: totals.foulsCommitted }
+                : null,
+              totals.yellowCards > 0
+                ? {
+                    label: language === 'bg' ? 'Жълти картони' : 'Yellow Cards',
+                    value: `${totals.yellowCards} 🟨`,
+                  }
+                : null,
+              totals.redCards > 0
+                ? {
+                    label: language === 'bg' ? 'Червени картони' : 'Red Cards',
+                    value: `${totals.redCards} 🟥`,
+                  }
+                : null,
+            ].filter(Boolean) as Array<{ label: string; value: string | number }>;
+
+            if (attackRows.length === 0 && playmakingRows.length === 0 && defenseRows.length === 0) {
+              return null;
+            }
+
+            return (
               <div
                 style={{
-                  background: '#0b111a',
-                  border: '1px solid #182434',
-                  borderRadius: '16px',
-                  padding: '20px',
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))',
+                  gap: '16px',
                 }}
               >
-                <div
-                  style={{
-                    fontSize: '14px',
-                    fontWeight: 800,
-                    color: '#fbbf24',
-                    marginBottom: '14px',
-                  }}
-                >
-                  {pt.cardDefenseTitle}
-                </div>
-                {[
-                  { label: pt.rowTacklesTotal, value: totals.tacklesTotal },
-                  { label: pt.rowInterceptions, value: totals.interceptions },
-                  {
-                    label: pt.rowDuelsWon,
-                    value: `${totals.duelsWon} / ${totals.duelsTotal} (${
-                      totals.duelsTotal > 0
-                        ? Math.round((totals.duelsWon / totals.duelsTotal) * 100)
-                        : 0
-                    }%)`,
-                  },
-                  { label: pt.rowFoulsCommitted, value: totals.foulsCommitted },
-                  {
-                    label: pt.rowYellowRedCards,
-                    value: `${totals.yellowCards} 🟨 / ${totals.redCards} 🟥`,
-                  },
-                ].map((row, i) => (
+                {/* Card 1: Attacking & Finishing */}
+                {attackRows.length > 0 && (
                   <div
-                    key={i}
                     style={{
-                      display: 'flex',
-                      justifyContent: 'space-between',
-                      padding: '8px 0',
-                      borderBottom: i < 4 ? '1px solid #141f2e' : 'none',
-                      fontSize: '12px',
+                      background: '#0b111a',
+                      border: '1px solid #182434',
+                      borderRadius: '16px',
+                      padding: '20px',
                     }}
                   >
-                    <span style={{ color: '#cbd5e1' }}>{row.label}</span>
-                    <span
+                    <div
                       style={{
-                        fontFamily: 'monospace',
-                        fontWeight: 700,
-                        color: '#ffffff',
+                        fontSize: '14px',
+                        fontWeight: 800,
+                        color: '#43f08a',
+                        marginBottom: '14px',
                       }}
                     >
-                      {row.value}
-                    </span>
+                      {pt.cardAttackTitle}
+                    </div>
+                    {attackRows.map((row, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          padding: '8px 0',
+                          borderBottom: i < attackRows.length - 1 ? '1px solid #141f2e' : 'none',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span style={{ color: '#cbd5e1' }}>{row.label}</span>
+                        <span
+                          style={{
+                            fontFamily: 'monospace',
+                            fontWeight: 700,
+                            color: '#ffffff',
+                          }}
+                        >
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
+
+                {/* Card 2: Playmaking & Dribbles */}
+                {playmakingRows.length > 0 && (
+                  <div
+                    style={{
+                      background: '#0b111a',
+                      border: '1px solid #182434',
+                      borderRadius: '16px',
+                      padding: '20px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '14px',
+                        fontWeight: 800,
+                        color: '#38bdf8',
+                        marginBottom: '14px',
+                      }}
+                    >
+                      {pt.cardPlaymakingTitle}
+                    </div>
+                    {playmakingRows.map((row, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          padding: '8px 0',
+                          borderBottom: i < playmakingRows.length - 1 ? '1px solid #141f2e' : 'none',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span style={{ color: '#cbd5e1' }}>{row.label}</span>
+                        <span
+                          style={{
+                            fontFamily: 'monospace',
+                            fontWeight: 700,
+                            color: '#ffffff',
+                          }}
+                        >
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Card 3: Defensive & Duels */}
+                {defenseRows.length > 0 && (
+                  <div
+                    style={{
+                      background: '#0b111a',
+                      border: '1px solid #182434',
+                      borderRadius: '16px',
+                      padding: '20px',
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: '14px',
+                        fontWeight: 800,
+                        color: '#fbbf24',
+                        marginBottom: '14px',
+                      }}
+                    >
+                      {pt.cardDefenseTitle}
+                    </div>
+                    {defenseRows.map((row, i) => (
+                      <div
+                        key={i}
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          padding: '8px 0',
+                          borderBottom: i < defenseRows.length - 1 ? '1px solid #141f2e' : 'none',
+                          fontSize: '12px',
+                        }}
+                      >
+                        <span style={{ color: '#cbd5e1' }}>{row.label}</span>
+                        <span
+                          style={{
+                            fontFamily: 'monospace',
+                            fontWeight: 700,
+                            color: '#ffffff',
+                          }}
+                        >
+                          {row.value}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
-            </div>
-          )}
+            );
+          })()}
         </div>
       )}
 

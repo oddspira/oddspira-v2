@@ -4836,7 +4836,7 @@ async function startServer() {
         return;
       }
 
-      const mainCacheKey = `football:team_intel_v4:${resolvedTeamId}:${hintLeagueId || 'auto'}`;
+      const mainCacheKey = `football:team_intel_v6:${resolvedTeamId}:${hintLeagueId || 'auto'}`;
       const mainTtlMs = 15 * 60 * 1000; // 15 minutes cache for team profile & live standings
       const cachedMain = db
         .prepare('SELECT payload, updated_at FROM api_cache WHERE cache_key = ?')
@@ -5288,12 +5288,364 @@ async function startServer() {
           ) || null;
       }
 
-      // 3. Compute 100% Real Analytical Summary strictly from real matches & official standings
+      // 3. Fetch Official API-Football /teams/statistics + /fixtures/statistics (for xG, shots, corners, fouls, passes, saves, possession) + /players?team= (for full player stats)
+      let teamSeasonStatsRaw: Record<string, any> | null = null;
+      if (primaryLeagueId > 0) {
+        const tsJson = await getCachedSub(
+          `football:team_season_stats_v1:${resolvedTeamId}:${primaryLeagueId}:${activeSeason}`,
+          6 * 60 * 60 * 1000,
+          `https://v3.football.api-sports.io/teams/statistics?league=${primaryLeagueId}&season=${activeSeason}&team=${resolvedTeamId}`
+        );
+        const tsResp = tsJson?.response && !Array.isArray(tsJson.response) ? tsJson.response : tsJson?.response?.[0];
+        if (tsResp && Number(tsResp?.fixtures?.played?.total || 0) > 0) {
+          teamSeasonStatsRaw = tsResp;
+        } else if (activeSeason >= 2025) {
+          const prevTsJson = await getCachedSub(
+            `football:team_season_stats_v1:${resolvedTeamId}:${primaryLeagueId}:${activeSeason - 1}`,
+            12 * 60 * 60 * 1000,
+            `https://v3.football.api-sports.io/teams/statistics?league=${primaryLeagueId}&season=${activeSeason - 1}&team=${resolvedTeamId}`
+          );
+          const prevResp =
+            prevTsJson?.response && !Array.isArray(prevTsJson.response)
+              ? prevTsJson.response
+              : prevTsJson?.response?.[0];
+          if (prevResp && Number(prevResp?.fixtures?.played?.total || 0) > 0) {
+            teamSeasonStatsRaw = prevResp;
+          }
+        }
+      }
+
+      // Fetch /fixtures/statistics for up to 6 most recent finished fixtures to get real xG, shots on/off target, corners, fouls, cards, passes, saves, possession
+      const sampleFixturesForStats = recentMatches.slice(0, 6);
+      const fixtureStatsJsons = await Promise.all(
+        sampleFixturesForStats.map((fx) => {
+          const rawFid = String(fx.fixtureId || '').replace(/^api-/, '');
+          if (!rawFid || !/^\d+$/.test(rawFid)) return Promise.resolve(null);
+          return getCachedSub(
+            `football:fx_stats_v1:${rawFid}`,
+            24 * 60 * 60 * 1000,
+            `https://v3.football.api-sports.io/fixtures/statistics?fixture=${rawFid}`
+          );
+        })
+      );
+
+      let fxStatsSampleCount = 0;
+      let xgMatchesCount = 0;
+      let xgForSum = 0;
+      let xgAgainstSum = 0;
+      let shotsTotalSum = 0;
+      let shotsOnTargetSum = 0;
+      let shotsOffTargetSum = 0;
+      let shotsBlockedSum = 0;
+      let shotsInsideBoxSum = 0;
+      let shotsOutsideBoxSum = 0;
+      let cornersForSum = 0;
+      let cornersAgainstSum = 0;
+      let foulsSum = 0;
+      let offsidesSum = 0;
+      let possessionSum = 0;
+      let possessionCount = 0;
+      let yellowCardsSampleSum = 0;
+      let redCardsSampleSum = 0;
+      let savesSum = 0;
+      let passesTotalSum = 0;
+      let passesAccurateSum = 0;
+      let passesPctSum = 0;
+      let passesPctCount = 0;
+      let goalsPreventedSum = 0;
+
+      const readStatNum = (statsArr: Array<Record<string, any>>, typeName: string): number => {
+        const item = statsArr.find(
+          (s) => String(s?.type || '').toLowerCase() === typeName.toLowerCase()
+        );
+        if (!item || item.value === null || item.value === undefined) return 0;
+        const rawStr = String(item.value).replace('%', '').trim();
+        const num = parseFloat(rawStr);
+        return Number.isFinite(num) ? num : 0;
+      };
+
+      for (const fxStatJson of fixtureStatsJsons) {
+        const respArr: Array<Record<string, any>> = Array.isArray(fxStatJson?.response)
+          ? fxStatJson.response
+          : [];
+        if (respArr.length === 0) continue;
+
+        const teamBlock =
+          respArr.find((b) => Number(b?.team?.id) === resolvedTeamId) ||
+          respArr.find((b) => String(b?.team?.name || '').toLowerCase() === teamName.toLowerCase());
+        const oppBlock = respArr.find((b) => b !== teamBlock);
+
+        if (!teamBlock || !Array.isArray(teamBlock.statistics)) continue;
+        const stArr = teamBlock.statistics;
+        const oppArr = Array.isArray(oppBlock?.statistics) ? oppBlock.statistics : [];
+
+        fxStatsSampleCount++;
+        const xgFor = readStatNum(stArr, 'expected_goals');
+        const xgAgainst = readStatNum(oppArr, 'expected_goals');
+        if (xgFor > 0 || xgAgainst > 0) {
+          xgMatchesCount++;
+          xgForSum += xgFor;
+          xgAgainstSum += xgAgainst;
+        }
+
+        shotsTotalSum += readStatNum(stArr, 'Total Shots');
+        shotsOnTargetSum += readStatNum(stArr, 'Shots on Goal');
+        shotsOffTargetSum += readStatNum(stArr, 'Shots off Goal');
+        shotsBlockedSum += readStatNum(stArr, 'Blocked Shots');
+        shotsInsideBoxSum += readStatNum(stArr, 'Shots insidebox');
+        shotsOutsideBoxSum += readStatNum(stArr, 'Shots outsidebox');
+        cornersForSum += readStatNum(stArr, 'Corner Kicks');
+        cornersAgainstSum += readStatNum(oppArr, 'Corner Kicks');
+        foulsSum += readStatNum(stArr, 'Fouls');
+        offsidesSum += readStatNum(stArr, 'Offsides');
+
+        const poss = readStatNum(stArr, 'Ball Possession');
+        if (poss > 0) {
+          possessionSum += poss;
+          possessionCount++;
+        }
+
+        yellowCardsSampleSum += readStatNum(stArr, 'Yellow Cards');
+        redCardsSampleSum += readStatNum(stArr, 'Red Cards');
+        savesSum += readStatNum(stArr, 'Goalkeeper Saves');
+        passesTotalSum += readStatNum(stArr, 'Total passes');
+        passesAccurateSum += readStatNum(stArr, 'Passes accurate');
+        goalsPreventedSum += readStatNum(stArr, 'goals_prevented');
+
+        const passPct = readStatNum(stArr, 'Passes %');
+        if (passPct > 0) {
+          passesPctSum += passPct;
+          passesPctCount++;
+        }
+      }
+
+      // Fetch player season statistics for this team (/players?team={id}&season={yr})
+      let teamPlayersStatsRaw: Array<Record<string, any>> = [];
+      for (const trySeason of [activeSeason, activeSeason - 1]) {
+        if (!trySeason || trySeason < 2022) continue;
+        const [pPage1, pPage2] = await Promise.all([
+          getCachedSub(
+            `football:team_players_stats_v1:${resolvedTeamId}:${trySeason}:p1`,
+            6 * 60 * 60 * 1000,
+            `https://v3.football.api-sports.io/players?team=${resolvedTeamId}&season=${trySeason}&page=1`
+          ),
+          getCachedSub(
+            `football:team_players_stats_v1:${resolvedTeamId}:${trySeason}:p2`,
+            6 * 60 * 60 * 1000,
+            `https://v3.football.api-sports.io/players?team=${resolvedTeamId}&season=${trySeason}&page=2`
+          ),
+        ]);
+        const combinedP = [
+          ...(Array.isArray(pPage1?.response) ? pPage1.response : []),
+          ...(Array.isArray(pPage2?.response) ? pPage2.response : []),
+        ];
+        const hasAnyApps = combinedP.some((item) =>
+          Array.isArray(item?.statistics) &&
+          item.statistics.some(
+            (s: any) =>
+              Number(s?.games?.appearences ?? s?.games?.appearances ?? 0) > 0 ||
+              Number(s?.games?.minutes ?? 0) > 0 ||
+              Number(s?.goals?.total ?? 0) > 0
+          )
+        );
+        if (combinedP.length > 0 && hasAnyApps) {
+          teamPlayersStatsRaw = combinedP;
+          break;
+        }
+      }
+
+      const playerStatsMap = new Map<number, Record<string, any>>();
+      const playerStatsByName = new Map<string, Record<string, any>>();
+
+      for (const item of teamPlayersStatsRaw) {
+        const pInfo = item?.player || {};
+        const pid = Number(pInfo?.id || 0);
+        const pName = String(pInfo?.name || '').trim();
+        const stList: Array<Record<string, any>> = Array.isArray(item?.statistics)
+          ? item.statistics
+          : [];
+        if (stList.length === 0) continue;
+
+        const agg = stList.reduce(
+          (acc, s) => {
+            const apps = Number(s?.games?.appearences ?? s?.games?.appearances ?? 0);
+            acc.appearances += apps;
+            acc.lineups += Number(s?.games?.lineups || 0);
+            acc.minutes += Number(s?.games?.minutes || 0);
+            acc.goals += Number(s?.goals?.total || 0);
+            acc.assists += Number(s?.goals?.assists || 0);
+            acc.conceded += Number(s?.goals?.conceded || 0);
+            acc.saves += Number(s?.goals?.saves || 0);
+            acc.shotsTotal += Number(s?.shots?.total || 0);
+            acc.shotsOn += Number(s?.shots?.on || 0);
+            acc.passesTotal += Number(s?.passes?.total || 0);
+            acc.passesKey += Number(s?.passes?.key || 0);
+            if (s?.passes?.accuracy && Number(s.passes.accuracy) > 0) {
+              acc.passAccSum += Number(s.passes.accuracy);
+              acc.passAccCount += 1;
+            }
+            acc.tacklesTotal += Number(s?.tackles?.total || 0);
+            acc.blocks += Number(s?.tackles?.blocks || 0);
+            acc.interceptions += Number(s?.tackles?.interceptions || 0);
+            acc.duelsTotal += Number(s?.duels?.total || 0);
+            acc.duelsWon += Number(s?.duels?.won || 0);
+            acc.dribblesAttempts += Number(s?.dribbles?.attempts || 0);
+            acc.dribblesSuccess += Number(s?.dribbles?.success || 0);
+            acc.foulsDrawn += Number(s?.fouls?.drawn || 0);
+            acc.foulsCommitted += Number(s?.fouls?.committed || 0);
+            acc.yellowCards += Number(s?.cards?.yellow || 0);
+            acc.yellowRedCards += Number(s?.cards?.yellowred || 0);
+            acc.redCards += Number(s?.cards?.red || 0);
+            acc.penaltiesWon += Number(s?.penalty?.won || 0);
+            acc.penaltiesCommitted += Number(s?.penalty?.commited || 0);
+            acc.penaltiesScored += Number(s?.penalty?.scored || 0);
+            acc.penaltiesMissed += Number(s?.penalty?.missed || 0);
+            acc.penaltiesSaved += Number(s?.penalty?.saved || 0);
+            if (s?.games?.rating && apps > 0) {
+              const rNum = parseFloat(String(s.games.rating));
+              if (Number.isFinite(rNum) && rNum > 0) {
+                acc.ratingSum += rNum * apps;
+                acc.ratingApps += apps;
+              }
+            }
+            if (!acc.position && s?.games?.position) {
+              acc.position = String(s.games.position);
+            }
+            if (!acc.number && s?.games?.number) {
+              acc.number = Number(s.games.number);
+            }
+            return acc;
+          },
+          {
+            appearances: 0,
+            lineups: 0,
+            minutes: 0,
+            goals: 0,
+            assists: 0,
+            conceded: 0,
+            saves: 0,
+            shotsTotal: 0,
+            shotsOn: 0,
+            passesTotal: 0,
+            passesKey: 0,
+            passAccSum: 0,
+            passAccCount: 0,
+            tacklesTotal: 0,
+            blocks: 0,
+            interceptions: 0,
+            duelsTotal: 0,
+            duelsWon: 0,
+            dribblesAttempts: 0,
+            dribblesSuccess: 0,
+            foulsDrawn: 0,
+            foulsCommitted: 0,
+            yellowCards: 0,
+            yellowRedCards: 0,
+            redCards: 0,
+            penaltiesWon: 0,
+            penaltiesCommitted: 0,
+            penaltiesScored: 0,
+            penaltiesMissed: 0,
+            penaltiesSaved: 0,
+            ratingSum: 0,
+            ratingApps: 0,
+            position: '',
+            number: null as number | null,
+          }
+        );
+
+        const mappedPStat = {
+          id: pid,
+          name: pName,
+          age: pInfo?.age ? Number(pInfo.age) : null,
+          nationality: pInfo?.nationality ? String(pInfo.nationality) : null,
+          height: pInfo?.height ? String(pInfo.height) : null,
+          weight: pInfo?.weight ? String(pInfo.weight) : null,
+          injured: Boolean(pInfo?.injured),
+          photo: proxyMediaUrl(pInfo?.photo, 'players', pid),
+          position: agg.position || 'Midfielder',
+          number: agg.number,
+          appearances: agg.appearances,
+          lineups: agg.lineups,
+          minutes: agg.minutes,
+          rating: agg.ratingApps > 0 ? Number((agg.ratingSum / agg.ratingApps).toFixed(2)) : null,
+          goals: agg.goals,
+          assists: agg.assists,
+          conceded: agg.conceded,
+          saves: agg.saves,
+          shotsTotal: agg.shotsTotal,
+          shotsOn: agg.shotsOn,
+          shotsOff: Math.max(0, agg.shotsTotal - agg.shotsOn),
+          passesTotal: agg.passesTotal,
+          passesKey: agg.passesKey,
+          passesAccuracy:
+            agg.passAccCount > 0 ? Math.round(agg.passAccSum / agg.passAccCount) : null,
+          tacklesTotal: agg.tacklesTotal,
+          blocks: agg.blocks,
+          interceptions: agg.interceptions,
+          duelsTotal: agg.duelsTotal,
+          duelsWon: agg.duelsWon,
+          dribblesAttempts: agg.dribblesAttempts,
+          dribblesSuccess: agg.dribblesSuccess,
+          foulsDrawn: agg.foulsDrawn,
+          foulsCommitted: agg.foulsCommitted,
+          yellowCards: agg.yellowCards,
+          yellowRedCards: agg.yellowRedCards,
+          redCards: agg.redCards + agg.yellowRedCards,
+          penaltiesWon: agg.penaltiesWon,
+          penaltiesCommitted: agg.penaltiesCommitted,
+          penaltiesScored: agg.penaltiesScored,
+          penaltiesMissed: agg.penaltiesMissed,
+          penaltiesSaved: agg.penaltiesSaved,
+        };
+
+        if (pid > 0) playerStatsMap.set(pid, mappedPStat);
+        if (pName) playerStatsByName.set(pName.toLowerCase(), mappedPStat);
+      }
+
+      // Enrich squad players with their real statistics (and include any extra players from /players?team= who had appearances)
+      const enrichedSquadMap = new Map<number, Record<string, any>>();
+      for (const sp of squad) {
+        const st =
+          (sp.id && playerStatsMap.get(sp.id)) ||
+          playerStatsByName.get(sp.name.toLowerCase()) ||
+          null;
+        enrichedSquadMap.set(sp.id || enrichedSquadMap.size + 100000, {
+          ...sp,
+          nationality: st?.nationality || null,
+          height: st?.height || null,
+          weight: st?.weight || null,
+          injured: st?.injured || false,
+          stats: st || null,
+        });
+      }
+      for (const [pid, st] of playerStatsMap.entries()) {
+        if (!enrichedSquadMap.has(pid) && (st.appearances > 0 || st.goals > 0 || st.minutes > 0)) {
+          enrichedSquadMap.set(pid, {
+            id: pid,
+            name: st.name,
+            age: st.age,
+            number: st.number,
+            position: st.position,
+            photo: st.photo,
+            nationality: st.nationality,
+            height: st.height,
+            weight: st.weight,
+            injured: st.injured,
+            stats: st,
+          });
+        }
+      }
+      const enrichedSquad = Array.from(enrichedSquadMap.values());
+
+      // 4. Compute 100% Real Analytical Summary & Detailed Team Statistics strictly from real API data
       let realStatsSummary: Record<string, any> | null = null;
-      if (teamStanding || recentMatches.length > 0) {
+      let detailedTeamStats: Record<string, any> | null = null;
+
+      if (teamStanding || recentMatches.length > 0 || teamSeasonStatsRaw) {
         const sampleCount = recentMatches.length;
-        let cleanSheets = 0;
-        let failedToScore = 0;
+        let sampleCleanSheets = 0;
+        let sampleFailedToScore = 0;
         let bttsCount = 0;
         let over25Count = 0;
         let sampleGoalsFor = 0;
@@ -5304,34 +5656,230 @@ async function startServer() {
           const ga = m.isHome ? m.awayScore : m.homeScore;
           sampleGoalsFor += gf;
           sampleGoalsAgainst += ga;
-          if (ga === 0) cleanSheets++;
-          if (gf === 0) failedToScore++;
+          if (ga === 0) sampleCleanSheets++;
+          if (gf === 0) sampleFailedToScore++;
           if (gf > 0 && ga > 0) bttsCount++;
           if (gf + ga >= 3) over25Count++;
         }
 
-        const totalPlayed = teamStanding ? teamStanding.p : sampleCount;
-        const totalGf = teamStanding ? teamStanding.gf : sampleGoalsFor;
-        const totalGa = teamStanding ? teamStanding.ga : sampleGoalsAgainst;
+        const tsPlayed = Number(teamSeasonStatsRaw?.fixtures?.played?.total || 0);
+        const totalPlayed = tsPlayed > 0 ? tsPlayed : teamStanding ? teamStanding.p : sampleCount;
+        const totalWins =
+          tsPlayed > 0
+            ? Number(teamSeasonStatsRaw?.fixtures?.wins?.total || 0)
+            : teamStanding
+            ? teamStanding.w
+            : recentMatches.filter((m) => m.result === 'W').length;
+        const totalDraws =
+          tsPlayed > 0
+            ? Number(teamSeasonStatsRaw?.fixtures?.draws?.total || 0)
+            : teamStanding
+            ? teamStanding.d
+            : recentMatches.filter((m) => m.result === 'D').length;
+        const totalLosses =
+          tsPlayed > 0
+            ? Number(teamSeasonStatsRaw?.fixtures?.loses?.total || 0)
+            : teamStanding
+            ? teamStanding.l
+            : recentMatches.filter((m) => m.result === 'L').length;
+
+        const totalGf =
+          tsPlayed > 0
+            ? Number(teamSeasonStatsRaw?.goals?.for?.total?.total || 0)
+            : teamStanding
+            ? teamStanding.gf
+            : sampleGoalsFor;
+        const totalGa =
+          tsPlayed > 0
+            ? Number(teamSeasonStatsRaw?.goals?.against?.total?.total || 0)
+            : teamStanding
+            ? teamStanding.ga
+            : sampleGoalsAgainst;
+
+        const cleanSheetsTotal =
+          tsPlayed > 0 && teamSeasonStatsRaw?.clean_sheet?.total !== undefined
+            ? Number(teamSeasonStatsRaw.clean_sheet.total || 0)
+            : sampleCleanSheets;
+        const failedToScoreTotal =
+          tsPlayed > 0 && teamSeasonStatsRaw?.failed_to_score?.total !== undefined
+            ? Number(teamSeasonStatsRaw.failed_to_score.total || 0)
+            : sampleFailedToScore;
 
         realStatsSummary = {
           played: totalPlayed,
-          wins: teamStanding ? teamStanding.w : recentMatches.filter((m) => m.result === 'W').length,
-          draws: teamStanding ? teamStanding.d : recentMatches.filter((m) => m.result === 'D').length,
-          losses: teamStanding ? teamStanding.l : recentMatches.filter((m) => m.result === 'L').length,
+          wins: totalWins,
+          draws: totalDraws,
+          losses: totalLosses,
           goalsFor: totalGf,
           goalsAgainst: totalGa,
           avgGoalsFor: totalPlayed > 0 ? Number((totalGf / totalPlayed).toFixed(2)) : 0,
           avgGoalsAgainst: totalPlayed > 0 ? Number((totalGa / totalPlayed).toFixed(2)) : 0,
           sampleMatchesCount: sampleCount,
-          cleanSheets,
-          failedToScore,
+          cleanSheets: cleanSheetsTotal,
+          failedToScore: failedToScoreTotal,
           bttsCount,
           over25Count,
           bttsPercent: sampleCount > 0 ? Math.round((bttsCount / sampleCount) * 100) : null,
           over25Percent: sampleCount > 0 ? Math.round((over25Count / sampleCount) * 100) : null,
           cleanSheetPercent:
-            sampleCount > 0 ? Math.round((cleanSheets / sampleCount) * 100) : null,
+            totalPlayed > 0 ? Math.round((cleanSheetsTotal / totalPlayed) * 100) : null,
+        };
+
+        // Minute intervals helper
+        const parseMinuteBreakdown = (minObj: Record<string, any> | undefined) => {
+          if (!minObj || typeof minObj !== 'object') return [];
+          const periods = ['0-15', '16-30', '31-45', '46-60', '61-75', '76-90', '91-105'];
+          return periods
+            .map((p) => ({
+              period: p === '91-105' ? '90+' : `${p}'`,
+              total: Number(minObj[p]?.total || 0),
+              percentage: minObj[p]?.percentage ? String(minObj[p].percentage) : null,
+            }))
+            .filter((item) => item.total > 0);
+        };
+
+        const goalsForByMinute = parseMinuteBreakdown(teamSeasonStatsRaw?.goals?.for?.minute);
+        const goalsAgainstByMinute = parseMinuteBreakdown(teamSeasonStatsRaw?.goals?.against?.minute);
+        const yellowByMinute = parseMinuteBreakdown(teamSeasonStatsRaw?.cards?.yellow);
+        const redByMinute = parseMinuteBreakdown(teamSeasonStatsRaw?.cards?.red);
+
+        const seasonYellowTotal = yellowByMinute.reduce((acc, x) => acc + x.total, 0);
+        const seasonRedTotal = redByMinute.reduce((acc, x) => acc + x.total, 0);
+
+        const formations = Array.isArray(teamSeasonStatsRaw?.lineups)
+          ? teamSeasonStatsRaw.lineups
+              .map((l: any) => ({
+                formation: String(l?.formation || '').trim(),
+                played: Number(l?.played || 0),
+              }))
+              .filter((l: any) => l.formation && l.played > 0)
+          : [];
+
+        detailedTeamStats = {
+          played: totalPlayed,
+          wins: totalWins,
+          draws: totalDraws,
+          losses: totalLosses,
+          points: teamStanding ? Number(teamStanding.pts || 0) : totalWins * 3 + totalDraws,
+          rank: teamStanding ? Number(teamStanding.rank || 0) : null,
+          goalsFor: totalGf,
+          goalsForHome: Number(
+            teamSeasonStatsRaw?.goals?.for?.total?.home ?? teamStanding?.home?.gf ?? 0
+          ),
+          goalsForAway: Number(
+            teamSeasonStatsRaw?.goals?.for?.total?.away ?? teamStanding?.away?.gf ?? 0
+          ),
+          avgGoalsFor: totalPlayed > 0 ? Number((totalGf / totalPlayed).toFixed(2)) : 0,
+          goalsAgainst: totalGa,
+          goalsAgainstHome: Number(
+            teamSeasonStatsRaw?.goals?.against?.total?.home ?? teamStanding?.home?.ga ?? 0
+          ),
+          goalsAgainstAway: Number(
+            teamSeasonStatsRaw?.goals?.against?.total?.away ?? teamStanding?.away?.ga ?? 0
+          ),
+          avgGoalsAgainst: totalPlayed > 0 ? Number((totalGa / totalPlayed).toFixed(2)) : 0,
+          cleanSheets: cleanSheetsTotal,
+          cleanSheetsHome: Number(teamSeasonStatsRaw?.clean_sheet?.home || 0),
+          cleanSheetsAway: Number(teamSeasonStatsRaw?.clean_sheet?.away || 0),
+          failedToScore: failedToScoreTotal,
+          penaltiesScored: Number(teamSeasonStatsRaw?.penalty?.scored?.total || 0),
+          penaltiesMissed: Number(teamSeasonStatsRaw?.penalty?.missed?.total || 0),
+          penaltiesTotal: Number(teamSeasonStatsRaw?.penalty?.total || 0),
+          biggestStreakWins: Number(teamSeasonStatsRaw?.biggest?.streak?.wins || 0),
+          biggestStreakDraws: Number(teamSeasonStatsRaw?.biggest?.streak?.draws || 0),
+          biggestStreakLoses: Number(teamSeasonStatsRaw?.biggest?.streak?.loses || 0),
+          biggestWinHome: teamSeasonStatsRaw?.biggest?.wins?.home
+            ? String(teamSeasonStatsRaw.biggest.wins.home)
+            : null,
+          biggestWinAway: teamSeasonStatsRaw?.biggest?.wins?.away
+            ? String(teamSeasonStatsRaw.biggest.wins.away)
+            : null,
+          goalsForByMinute,
+          goalsAgainstByMinute,
+          formations,
+          // Sampled match statistics from /fixtures/statistics
+          fxStatsSampleCount,
+          xgMatchesCount,
+          xgForTotal: xgMatchesCount > 0 ? Number(xgForSum.toFixed(2)) : null,
+          avgXgFor: xgMatchesCount > 0 ? Number((xgForSum / xgMatchesCount).toFixed(2)) : null,
+          xgAgainstTotal: xgMatchesCount > 0 ? Number(xgAgainstSum.toFixed(2)) : null,
+          avgXgAgainst:
+            xgMatchesCount > 0 ? Number((xgAgainstSum / xgMatchesCount).toFixed(2)) : null,
+          shotsTotal: shotsTotalSum,
+          avgShotsTotal:
+            fxStatsSampleCount > 0 ? Number((shotsTotalSum / fxStatsSampleCount).toFixed(1)) : null,
+          shotsOnTarget: shotsOnTargetSum,
+          avgShotsOnTarget:
+            fxStatsSampleCount > 0
+              ? Number((shotsOnTargetSum / fxStatsSampleCount).toFixed(1))
+              : null,
+          shotsOffTarget: shotsOffTargetSum,
+          avgShotsOffTarget:
+            fxStatsSampleCount > 0
+              ? Number((shotsOffTargetSum / fxStatsSampleCount).toFixed(1))
+              : null,
+          shotsBlocked: shotsBlockedSum,
+          avgShotsBlocked:
+            fxStatsSampleCount > 0
+              ? Number((shotsBlockedSum / fxStatsSampleCount).toFixed(1))
+              : null,
+          shotsInsideBox: shotsInsideBoxSum,
+          avgShotsInsideBox:
+            fxStatsSampleCount > 0
+              ? Number((shotsInsideBoxSum / fxStatsSampleCount).toFixed(1))
+              : null,
+          shotsOutsideBox: shotsOutsideBoxSum,
+          avgShotsOutsideBox:
+            fxStatsSampleCount > 0
+              ? Number((shotsOutsideBoxSum / fxStatsSampleCount).toFixed(1))
+              : null,
+          shotAccuracyPct:
+            shotsTotalSum > 0 ? Math.round((shotsOnTargetSum / shotsTotalSum) * 100) : null,
+          cornersFor: cornersForSum,
+          avgCornersFor:
+            fxStatsSampleCount > 0
+              ? Number((cornersForSum / fxStatsSampleCount).toFixed(1))
+              : null,
+          cornersAgainst: cornersAgainstSum,
+          avgCornersAgainst:
+            fxStatsSampleCount > 0
+              ? Number((cornersAgainstSum / fxStatsSampleCount).toFixed(1))
+              : null,
+          foulsCommitted: foulsSum,
+          avgFoulsCommitted:
+            fxStatsSampleCount > 0 ? Number((foulsSum / fxStatsSampleCount).toFixed(1)) : null,
+          offsides: offsidesSum,
+          avgOffsides:
+            fxStatsSampleCount > 0 ? Number((offsidesSum / fxStatsSampleCount).toFixed(1)) : null,
+          avgPossessionPct:
+            possessionCount > 0 ? Number((possessionSum / possessionCount).toFixed(1)) : null,
+          goalkeeperSaves: savesSum,
+          avgGoalkeeperSaves:
+            fxStatsSampleCount > 0 ? Number((savesSum / fxStatsSampleCount).toFixed(1)) : null,
+          goalsPrevented: goalsPreventedSum > 0 ? Number(goalsPreventedSum.toFixed(2)) : null,
+          passesTotal: passesTotalSum,
+          avgPassesTotal:
+            fxStatsSampleCount > 0 ? Math.round(passesTotalSum / fxStatsSampleCount) : null,
+          passesAccurate: passesAccurateSum,
+          avgPassesAccurate:
+            fxStatsSampleCount > 0 ? Math.round(passesAccurateSum / fxStatsSampleCount) : null,
+          avgPassesAccuracyPct:
+            passesPctCount > 0
+              ? Number((passesPctSum / passesPctCount).toFixed(1))
+              : passesTotalSum > 0
+              ? Number(((passesAccurateSum / passesTotalSum) * 100).toFixed(1))
+              : null,
+          yellowCardsTotal:
+            seasonYellowTotal > 0 ? seasonYellowTotal : yellowCardsSampleSum,
+          avgYellowCards:
+            seasonYellowTotal > 0 && totalPlayed > 0
+              ? Number((seasonYellowTotal / totalPlayed).toFixed(2))
+              : fxStatsSampleCount > 0 && yellowCardsSampleSum > 0
+              ? Number((yellowCardsSampleSum / fxStatsSampleCount).toFixed(2))
+              : null,
+          redCardsTotal: seasonRedTotal > 0 ? seasonRedTotal : redCardsSampleSum,
+          yellowByMinute,
+          redByMinute,
         };
       }
 
@@ -5361,12 +5909,13 @@ async function startServer() {
           : null,
         venue,
         coach,
-        squad,
+        squad: enrichedSquad,
         standings,
         teamStanding,
         recentMatches,
         upcomingMatches,
         realStatsSummary,
+        detailedTeamStats,
       };
 
       db.prepare(
@@ -5377,6 +5926,65 @@ async function startServer() {
     } catch (err) {
       console.error('Team intel error:', err);
       res.json({ configured: true, found: false });
+    }
+  });
+
+  // Global Team Search endpoint for Team vs Team Comparison
+  app.get('/api/football/team-search', async (req: Request, res: Response) => {
+    const apiKey = (process.env.FOOTBALL_API_KEY || '').trim();
+    if (!apiKey) {
+      res.json({ configured: false, teams: [] });
+      return;
+    }
+    const rawQ = String(req.query.q || '').trim();
+    if (rawQ.length < 2) {
+      res.json({ configured: true, teams: [] });
+      return;
+    }
+    const cleanQ = rawQ.replace(/[^a-zA-Z0-9\s-]/g, ' ').trim();
+    if (cleanQ.length < 3) {
+      res.json({ configured: true, teams: [] });
+      return;
+    }
+    const cacheKey = `football:team_search_v1:${cleanQ.toLowerCase()}`;
+    const ttlMs = 24 * 60 * 60 * 1000;
+    try {
+      let json: { response?: Array<Record<string, any>> } | null = null;
+      const cached = db
+        .prepare('SELECT payload, updated_at FROM api_cache WHERE cache_key = ?')
+        .get(cacheKey) as { payload: string; updated_at: number } | undefined;
+      if (cached && Date.now() - cached.updated_at < ttlMs) {
+        json = JSON.parse(cached.payload);
+      } else {
+        const upstream = await fetch(
+          `https://v3.football.api-sports.io/teams?search=${encodeURIComponent(cleanQ)}`,
+          { headers: { 'x-apisports-key': apiKey } }
+        );
+        json = (await upstream.json()) as { response?: Array<Record<string, any>> };
+        db.prepare(
+          'INSERT OR REPLACE INTO api_cache (cache_key, payload, updated_at) VALUES (?, ?, ?)'
+        ).run(cacheKey, JSON.stringify(json), Date.now());
+      }
+      const rawList = Array.isArray(json?.response) ? json.response : [];
+      const teams = rawList
+        .map((item) => {
+          const t = item?.team || {};
+          const tid = Number(t?.id || 0);
+          const tName = String(t?.name || '').trim();
+          if (!tid || !tName) return null;
+          return {
+            id: tid,
+            name: tName,
+            country: t?.country ? String(t.country) : null,
+            founded: t?.founded ? Number(t.founded) : null,
+            logo: proxyMediaUrl(t?.logo, 'teams', tid),
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null)
+        .slice(0, 15);
+      res.json({ configured: true, teams });
+    } catch {
+      res.json({ configured: true, teams: [] });
     }
   });
 

@@ -27,6 +27,50 @@ interface TeamIntelCoach {
   photo: string;
 }
 
+interface TeamPlayerStats {
+  id: number;
+  name: string;
+  age: number | null;
+  nationality: string | null;
+  height: string | null;
+  weight: string | null;
+  injured: boolean;
+  photo: string;
+  position: string;
+  number: number | null;
+  appearances: number;
+  lineups: number;
+  minutes: number;
+  rating: number | null;
+  goals: number;
+  assists: number;
+  conceded: number;
+  saves: number;
+  shotsTotal: number;
+  shotsOn: number;
+  shotsOff: number;
+  passesTotal: number;
+  passesKey: number;
+  passesAccuracy: number | null;
+  tacklesTotal: number;
+  blocks: number;
+  interceptions: number;
+  duelsTotal: number;
+  duelsWon: number;
+  dribblesAttempts: number;
+  dribblesSuccess: number;
+  foulsDrawn: number;
+  foulsCommitted: number;
+  yellowCards: number;
+  yellowRedCards: number;
+  redCards: number;
+  penaltiesWon: number;
+  penaltiesCommitted: number;
+  penaltiesScored: number;
+  penaltiesMissed: number;
+  penaltiesSaved: number;
+}
+
 interface TeamIntelPlayer {
   id: number;
   name: string;
@@ -34,6 +78,11 @@ interface TeamIntelPlayer {
   number: number | null;
   position: string;
   photo: string;
+  nationality?: string | null;
+  height?: string | null;
+  weight?: string | null;
+  injured?: boolean;
+  stats?: TeamPlayerStats | null;
 }
 
 interface TeamStandingSplit {
@@ -106,6 +155,90 @@ interface RealStatsSummary {
   cleanSheetPercent: number | null;
 }
 
+interface MinuteStatBucket {
+  period: string;
+  total: number;
+  percentage: string | null;
+}
+
+interface FormationStatItem {
+  formation: string;
+  played: number;
+}
+
+interface DetailedTeamStats {
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  points: number;
+  rank: number | null;
+  goalsFor: number;
+  goalsForHome: number;
+  goalsForAway: number;
+  avgGoalsFor: number;
+  goalsAgainst: number;
+  goalsAgainstHome: number;
+  goalsAgainstAway: number;
+  avgGoalsAgainst: number;
+  cleanSheets: number;
+  cleanSheetsHome: number;
+  cleanSheetsAway: number;
+  failedToScore: number;
+  penaltiesScored: number;
+  penaltiesMissed: number;
+  penaltiesTotal: number;
+  biggestStreakWins: number;
+  biggestStreakDraws: number;
+  biggestStreakLoses: number;
+  biggestWinHome: string | null;
+  biggestWinAway: string | null;
+  goalsForByMinute: MinuteStatBucket[];
+  goalsAgainstByMinute: MinuteStatBucket[];
+  formations: FormationStatItem[];
+  fxStatsSampleCount: number;
+  xgMatchesCount: number;
+  xgForTotal: number | null;
+  avgXgFor: number | null;
+  xgAgainstTotal: number | null;
+  avgXgAgainst: number | null;
+  shotsTotal: number;
+  avgShotsTotal: number | null;
+  shotsOnTarget: number;
+  avgShotsOnTarget: number | null;
+  shotsOffTarget: number;
+  avgShotsOffTarget: number | null;
+  shotsBlocked: number;
+  avgShotsBlocked: number | null;
+  shotsInsideBox: number;
+  avgShotsInsideBox: number | null;
+  shotsOutsideBox: number;
+  avgShotsOutsideBox: number | null;
+  shotAccuracyPct: number | null;
+  cornersFor: number;
+  avgCornersFor: number | null;
+  cornersAgainst: number;
+  avgCornersAgainst: number | null;
+  foulsCommitted: number;
+  avgFoulsCommitted: number | null;
+  offsides: number;
+  avgOffsides: number | null;
+  avgPossessionPct: number | null;
+  goalkeeperSaves: number;
+  avgGoalkeeperSaves: number | null;
+  goalsPrevented: number | null;
+  passesTotal: number;
+  avgPassesTotal: number | null;
+  passesAccurate: number;
+  avgPassesAccurate: number | null;
+  avgPassesAccuracyPct: number | null;
+  yellowCardsTotal: number;
+  avgYellowCards: number | null;
+  redCardsTotal: number;
+  yellowByMinute: MinuteStatBucket[];
+  redByMinute: MinuteStatBucket[];
+}
+
 interface TeamIntelResponse {
   configured: boolean;
   found: boolean;
@@ -133,7 +266,14 @@ interface TeamIntelResponse {
   recentMatches?: TeamFixtureItem[];
   upcomingMatches?: TeamFixtureItem[];
   realStatsSummary?: RealStatsSummary | null;
+  detailedTeamStats?: DetailedTeamStats | null;
 }
+
+const isPositiveStat = (val: unknown): boolean => {
+  if (val === null || val === undefined || val === '') return false;
+  const n = Number(val);
+  return Number.isFinite(n) && n > 0;
+};
 
 interface PastFixtureModalIntel {
   found?: boolean;
@@ -1054,10 +1194,28 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
   const tt = TEAM_DICT[language] || TEAM_DICT.en;
   const [loading, setLoading] = useState<boolean>(true);
   const [intel, setIntel] = useState<TeamIntelResponse | null>(null);
-  const [subTab, setSubTab] = useState<'overview' | 'standings' | 'squad' | 'matches'>('overview');
+  const [subTab, setSubTab] = useState<'overview' | 'stats' | 'compare' | 'standings' | 'squad' | 'matches'>('overview');
   const [standingsMode, setStandingsMode] = useState<'all' | 'home' | 'away'>('all');
   const [posFilter, setPosFilter] = useState<string>('ALL');
   const [playerSearch, setPlayerSearch] = useState<string>('');
+  const [playerSort, setPlayerSort] = useState<'default' | 'goals' | 'shots' | 'passesKey' | 'foulsCards' | 'rating' | 'minutes'>('default');
+
+  // Team vs Team & Player vs Player Comparison state
+  const [compareMode, setCompareMode] = useState<'teams' | 'players'>('teams');
+  const [compareTeamQuery, setCompareTeamQuery] = useState<string>('');
+  const [compareTeamSearchResults, setCompareTeamSearchResults] = useState<Array<{ id: number; name: string; country: string | null; logo: string }>>([]);
+  const [compareTeamSearching, setCompareTeamSearching] = useState<boolean>(false);
+  const [compareOpponentIntel, setCompareOpponentIntel] = useState<TeamIntelResponse | null>(null);
+  const [compareOpponentLoading, setCompareOpponentLoading] = useState<boolean>(false);
+
+  const [comparePlayerAId, setComparePlayerAId] = useState<number>(0);
+  const [comparePlayerBId, setComparePlayerBId] = useState<number>(0);
+  const [extPlayerQuery, setExtPlayerQuery] = useState<string>('');
+  const [extPlayerResults, setExtPlayerResults] = useState<Array<{ id: number; name: string; fullName: string; position: string | null; photo: string }>>([]);
+  const [extPlayerSearching, setExtPlayerSearching] = useState<boolean>(false);
+  const [extPlayerBStats, setExtPlayerBStats] = useState<TeamPlayerStats | null>(null);
+  const [extPlayerBClub, setExtPlayerBClub] = useState<string>('');
+  const [extPlayerBLoading, setExtPlayerBLoading] = useState<boolean>(false);
 
   // Modal state when clicking a form dot or a past match
   const [selectedFixture, setSelectedFixture] = useState<TeamFixtureItem | null>(null);
@@ -1068,6 +1226,8 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
     let active = true;
     setLoading(true);
     setSubTab('overview');
+    setCompareOpponentIntel(null);
+    setExtPlayerBStats(null);
 
     const params = new URLSearchParams();
     if (target.teamId) params.set('teamId', String(target.teamId));
@@ -1082,6 +1242,46 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
         setLoading(false);
 
         if (data?.found) {
+          // Pre-select top 2 players with stats for Player vs Player comparison
+          const squadWithStats = (data.squad || []).filter(
+            (p) => p.stats && (p.stats.appearances > 0 || p.stats.goals > 0 || p.stats.shotsTotal > 0)
+          );
+          const sortedForCompare = [...(squadWithStats.length >= 2 ? squadWithStats : data.squad || [])].sort(
+            (a, b) =>
+              (b.stats?.goals || 0) - (a.stats?.goals || 0) ||
+              (b.stats?.shotsTotal || 0) - (a.stats?.shotsTotal || 0) ||
+              (b.stats?.minutes || 0) - (a.stats?.minutes || 0)
+          );
+          if (sortedForCompare[0]?.id) setComparePlayerAId(sortedForCompare[0].id);
+          if (sortedForCompare[1]?.id) setComparePlayerBId(sortedForCompare[1].id);
+
+          // Pre-select an opponent from the same league standings for instant Team vs Team comparison
+          const currentTid = data.team?.id || target.teamId;
+          const currentTName = (data.team?.name || target.teamName || '').toLowerCase();
+          const leagueRival = (data.standings || []).find(
+            (r) =>
+              (currentTid ? r.teamId !== currentTid : true) &&
+              r.club.toLowerCase() !== currentTName
+          );
+          if (leagueRival) {
+            const oppParams = new URLSearchParams();
+            if (leagueRival.teamId) oppParams.set('teamId', String(leagueRival.teamId));
+            oppParams.set('name', leagueRival.club);
+            if (data.league?.id) oppParams.set('leagueId', String(data.league.id));
+            setCompareOpponentLoading(true);
+            fetch(`/api/football/team-intel?${oppParams.toString()}`)
+              .then((r) => (r.ok ? r.json() : null))
+              .then((oppData: TeamIntelResponse | null) => {
+                if (active && oppData?.found) {
+                  setCompareOpponentIntel(oppData);
+                }
+                if (active) setCompareOpponentLoading(false);
+              })
+              .catch(() => {
+                if (active) setCompareOpponentLoading(false);
+              });
+          }
+
           // Register all team & league logos in global registry
           const toRegister: Array<{
             homeTeam?: string;
@@ -1125,6 +1325,125 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
       active = false;
     };
   }, [target.teamId, target.teamName, target.leagueId]);
+
+  const loadComparisonOpponentTeam = (oppTeamId?: number, oppTeamName?: string) => {
+    const params = new URLSearchParams();
+    if (oppTeamId) params.set('teamId', String(oppTeamId));
+    if (oppTeamName) params.set('name', oppTeamName);
+    if (intel?.league?.id) params.set('leagueId', String(intel.league.id));
+    setCompareOpponentLoading(true);
+    setCompareTeamSearchResults([]);
+    setCompareTeamQuery('');
+    fetch(`/api/football/team-intel?${params.toString()}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((oppData: TeamIntelResponse | null) => {
+        if (oppData?.found) {
+          setCompareOpponentIntel(oppData);
+        }
+        setCompareOpponentLoading(false);
+      })
+      .catch(() => {
+        setCompareOpponentLoading(false);
+      });
+  };
+
+  useEffect(() => {
+    const q = compareTeamQuery.trim();
+    if (q.length < 3) {
+      setCompareTeamSearchResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setCompareTeamSearching(true);
+      fetch(`/api/football/team-search?q=${encodeURIComponent(q)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          setCompareTeamSearchResults(Array.isArray(d?.teams) ? d.teams : []);
+          setCompareTeamSearching(false);
+        })
+        .catch(() => setCompareTeamSearching(false));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [compareTeamQuery]);
+
+  useEffect(() => {
+    const q = extPlayerQuery.trim();
+    if (q.length < 3) {
+      setExtPlayerResults([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setExtPlayerSearching(true);
+      fetch(`/api/football/player-search?q=${encodeURIComponent(q)}`)
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => {
+          setExtPlayerResults(Array.isArray(d?.players) ? d.players : []);
+          setExtPlayerSearching(false);
+        })
+        .catch(() => setExtPlayerSearching(false));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [extPlayerQuery]);
+
+  const loadExternalComparisonPlayerB = (playerId: number, playerName: string) => {
+    setExtPlayerBLoading(true);
+    setExtPlayerResults([]);
+    setExtPlayerQuery('');
+    fetch(`/api/football/player-intel?playerId=${playerId}&name=${encodeURIComponent(playerName)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.found && d.player) {
+          const tot = d.totals || d.summary || {};
+          const firstComp = Array.isArray(d.competitions) ? d.competitions[0] : null;
+          setExtPlayerBClub(d.primaryTeam?.name || firstComp?.teamName || '');
+          setExtPlayerBStats({
+            id: Number(d.player.id || playerId),
+            name: String(d.player.name || playerName),
+            age: d.player.age || null,
+            nationality: d.player.nationality || null,
+            height: d.player.height || null,
+            weight: d.player.weight || null,
+            injured: Boolean(d.player.injured),
+            photo: d.player.photo || '',
+            position: d.player.position || 'Midfielder',
+            number: d.player.number || null,
+            appearances: Number(tot.appearances || 0),
+            lineups: Number(tot.lineups || 0),
+            minutes: Number(tot.minutes || 0),
+            rating: tot.avgRating ? Number(tot.avgRating) : null,
+            goals: Number(tot.goals || 0),
+            assists: Number(tot.assists || 0),
+            conceded: Number(tot.conceded || 0),
+            saves: Number(tot.saves || 0),
+            shotsTotal: Number(tot.shotsTotal || 0),
+            shotsOn: Number(tot.shotsOn || 0),
+            shotsOff: Math.max(0, Number(tot.shotsTotal || 0) - Number(tot.shotsOn || 0)),
+            passesTotal: Number(tot.passesTotal || 0),
+            passesKey: Number(tot.passesKey || 0),
+            passesAccuracy: firstComp?.passesAccuracy ? Number(firstComp.passesAccuracy) : null,
+            tacklesTotal: Number(tot.tacklesTotal || 0),
+            blocks: Number(tot.blocks || 0),
+            interceptions: Number(tot.interceptions || 0),
+            duelsTotal: Number(tot.duelsTotal || 0),
+            duelsWon: Number(tot.duelsWon || 0),
+            dribblesAttempts: Number(tot.dribblesAttempts || 0),
+            dribblesSuccess: Number(tot.dribblesSuccess || 0),
+            foulsDrawn: Number(tot.foulsDrawn || 0),
+            foulsCommitted: Number(tot.foulsCommitted || 0),
+            yellowCards: Number(tot.yellowCards || 0),
+            yellowRedCards: 0,
+            redCards: Number(tot.redCards || 0),
+            penaltiesWon: Number(tot.penaltiesWon || 0),
+            penaltiesCommitted: 0,
+            penaltiesScored: Number(tot.penaltiesScored || 0),
+            penaltiesMissed: Number(tot.penaltiesMissed || 0),
+            penaltiesSaved: 0,
+          });
+        }
+        setExtPlayerBLoading(false);
+      })
+      .catch(() => setExtPlayerBLoading(false));
+  };
 
   // Fetch deep fixture events/stats when user clicks a past match or W/D/L dot
   useEffect(() => {
@@ -1175,14 +1494,23 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
   const venue = intel?.venue || null;
   const coach = intel?.coach || null;
   const statsSummary = intel?.realStatsSummary || null;
+  const detailedStats = intel?.detailedTeamStats || null;
   const teamStanding = intel?.teamStanding || null;
 
   const hasStandings = standings.length > 0;
   const hasSquad = squad.length > 0;
   const hasMatches = recentMatches.length > 0 || upcomingMatches.length > 0;
+  const hasDetailedStats = Boolean(
+    detailedStats &&
+      (isPositiveStat(detailedStats.played) ||
+        isPositiveStat(detailedStats.goalsFor) ||
+        isPositiveStat(detailedStats.shotsTotal) ||
+        isPositiveStat(detailedStats.cornersFor))
+  );
 
   // Dynamic Navigation Tabs — strictly hiding any tab for which API-Football has no data
   const navTabs = useMemo(() => {
+    const isBg = language === 'bg';
     return [
       {
         key: 'overview' as const,
@@ -1191,10 +1519,10 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
         visible: true,
       },
       {
-        key: 'standings' as const,
-        label: `${tt.tabStandings} (${standings.length})`,
-        icon: '🏆',
-        visible: hasStandings,
+        key: 'stats' as const,
+        label: isBg ? 'Пълна Статистика (xG, Удари, Пасове)' : 'Team Statistics (xG, Shots, Passes)',
+        icon: '📊',
+        visible: hasDetailedStats,
       },
       {
         key: 'squad' as const,
@@ -1203,13 +1531,25 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
         visible: hasSquad,
       },
       {
+        key: 'compare' as const,
+        label: isBg ? 'Сравни: Отбор vs Отбор / Играч vs Играч' : 'Compare: Team vs Team / Player vs Player',
+        icon: '⚔️',
+        visible: hasDetailedStats || hasSquad,
+      },
+      {
+        key: 'standings' as const,
+        label: `${tt.tabStandings} (${standings.length})`,
+        icon: '🏆',
+        visible: hasStandings,
+      },
+      {
         key: 'matches' as const,
         label: `${tt.tabMatches} (${recentMatches.length + upcomingMatches.length})`,
         icon: '📅',
         visible: hasMatches,
       },
     ].filter((t) => t.visible);
-  }, [tt, hasStandings, hasSquad, hasMatches, standings.length, squad.length, recentMatches.length, upcomingMatches.length]);
+  }, [tt, language, hasDetailedStats, hasStandings, hasSquad, hasMatches, standings.length, squad.length, recentMatches.length, upcomingMatches.length]);
 
   const positionLabel = (pos: string) => {
     const p = pos.toLowerCase();
@@ -1221,7 +1561,7 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
   };
 
   const filteredSquad = useMemo(() => {
-    return squad.filter((p) => {
+    const base = squad.filter((p) => {
       if (posFilter !== 'ALL' && p.position.toLowerCase() !== posFilter.toLowerCase()) {
         return false;
       }
@@ -1234,7 +1574,34 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
       }
       return true;
     });
-  }, [squad, posFilter, playerSearch]);
+
+    if (playerSort === 'default') return base;
+    return [...base].sort((a, b) => {
+      const sa = a.stats;
+      const sb = b.stats;
+      if (playerSort === 'goals') {
+        return (sb?.goals || 0) - (sa?.goals || 0) || (sb?.assists || 0) - (sa?.assists || 0);
+      }
+      if (playerSort === 'shots') {
+        return (sb?.shotsTotal || 0) - (sa?.shotsTotal || 0) || (sb?.shotsOn || 0) - (sa?.shotsOn || 0);
+      }
+      if (playerSort === 'passesKey') {
+        return (sb?.passesKey || 0) - (sa?.passesKey || 0) || (sb?.passesTotal || 0) - (sa?.passesTotal || 0);
+      }
+      if (playerSort === 'foulsCards') {
+        const bSum = (sb?.foulsCommitted || 0) + (sb?.yellowCards || 0) * 2 + (sb?.redCards || 0) * 4;
+        const aSum = (sa?.foulsCommitted || 0) + (sa?.yellowCards || 0) * 2 + (sa?.redCards || 0) * 4;
+        return bSum - aSum;
+      }
+      if (playerSort === 'rating') {
+        return (sb?.rating || 0) - (sa?.rating || 0);
+      }
+      if (playerSort === 'minutes') {
+        return (sb?.minutes || 0) - (sa?.minutes || 0);
+      }
+      return 0;
+    });
+  }, [squad, posFilter, playerSearch, playerSort]);
 
   const handleFixtureClick = (fx: TeamFixtureItem) => {
     // Check if this fixture is currently in allMatches (live or today's feed)
@@ -2184,7 +2551,392 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
             </div>
           )}
 
-          {/* THIRD ROW: Official Squad Preview (ONLY if API returns squad players) */}
+          {/* FULL TEAM STATISTICS PANEL IN OVERVIEW (HIDES ALL ZERO / MISSING FIELDS AUTOMATICALLY) */}
+          {hasDetailedStats && detailedStats && (
+            <div className="rounded-2xl border border-[#1a2e42] bg-[#0b111a] p-5 space-y-5 shadow-xl">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#162232] pb-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded bg-[#0f291e] border border-[#22c55e]/40 text-[10px] font-mono font-bold text-[#43f08a] uppercase">
+                      API-FOOTBALL OFFICIAL ANALYTICS
+                    </span>
+                    <h3 className="text-base font-extrabold text-white">
+                      📊 {language === 'bg' ? `Пълна Статистика на ${teamName}` : `${teamName} — Complete Team Statistics`}
+                    </h3>
+                  </div>
+                  <p className="text-[11px] text-[#8f9cae] mt-0.5">
+                    {language === 'bg'
+                      ? 'Всички налични показатели от API-Football (голове, пропуснати голове, xG, точни/неточни удари, корнери, фалове, картони, пасове, спасявания и притежание)'
+                      : 'All available API-Football metrics (goals, conceded, xG, on/off-target shots, corners, fouls, cards, passes, saves & possession)'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompareMode('teams');
+                      setSubTab('compare');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#0f291e] hover:bg-[#153829] border border-[#22c55e]/50 text-xs font-extrabold text-[#43f08a] transition-colors cursor-pointer"
+                  >
+                    ⚔️ {language === 'bg' ? 'Сравни с друг отбор' : 'Compare vs Team'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubTab('stats')}
+                    className="px-3 py-1.5 rounded-xl bg-[#0c1622] hover:bg-[#132234] border border-[#1f3247] text-xs font-bold text-cyan-300 transition-colors cursor-pointer"
+                  >
+                    {language === 'bg' ? 'Пълен статистически екран ›' : 'Full Stats View ›'}
+                  </button>
+                </div>
+              </div>
+
+              {(() => {
+                const ds = detailedStats;
+                const isBg = language === 'bg';
+
+                const attackRows = [
+                  {
+                    label: isBg ? 'Изиграни мачове (Победи / Равни / Загуби)' : 'Matches Played (W / D / L)',
+                    numVal: ds.played,
+                    display: `${ds.played} (${ds.wins}W · ${ds.draws}D · ${ds.losses}L)`,
+                    accent: 'text-white',
+                  },
+                  {
+                    label: isBg ? 'Вкарани голове (Общо / Средно на мач)' : 'Goals Scored (Total / Avg per match)',
+                    numVal: ds.goalsFor,
+                    display: `${ds.goalsFor} (${ds.avgGoalsFor} ${isBg ? 'ср./мач' : 'avg'})`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Вкарани голове (Домакин / Гост)' : 'Goals Scored (Home / Away)',
+                    numVal: ds.goalsForHome + ds.goalsForAway,
+                    display: `${ds.goalsForHome} ${isBg ? 'дом.' : 'H'} / ${ds.goalsForAway} ${isBg ? 'гост' : 'A'}`,
+                    accent: 'text-neutral-200',
+                  },
+                  {
+                    label: isBg ? 'Пропуснати (Допуснати) голове (Общо / Ср.)' : 'Goals Conceded (Total / Avg)',
+                    numVal: ds.goalsAgainst,
+                    display: `${ds.goalsAgainst} (${ds.avgGoalsAgainst} ${isBg ? 'ср./мач' : 'avg'})`,
+                    accent: 'text-amber-300',
+                  },
+                  {
+                    label: isBg ? 'Пропуснати голове (Домакин / Гост)' : 'Goals Conceded (Home / Away)',
+                    numVal: ds.goalsAgainstHome + ds.goalsAgainstAway,
+                    display: `${ds.goalsAgainstHome} ${isBg ? 'дом.' : 'H'} / ${ds.goalsAgainstAway} ${isBg ? 'гост' : 'A'}`,
+                    accent: 'text-neutral-200',
+                  },
+                  {
+                    label: isBg ? 'Очаквани голове xG (Средно на мач / Общо)' : 'Expected Goals xG (Avg / Total)',
+                    numVal: ds.avgXgFor,
+                    display: `${ds.avgXgFor} xG/${isBg ? 'мач' : 'm'} (${ds.xgForTotal} xG)`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Допуснати очаквани голове xGA (Средно на мач)' : 'Expected Goals Against xGA (Avg)',
+                    numVal: ds.avgXgAgainst,
+                    display: `${ds.avgXgAgainst} xGA/${isBg ? 'мач' : 'm'} (${ds.xgAgainstTotal} xGA)`,
+                    accent: 'text-cyan-300',
+                  },
+                  {
+                    label: isBg ? 'Сухи мрежи (Без допуснат гол)' : 'Clean Sheets',
+                    numVal: ds.cleanSheets,
+                    display: `${ds.cleanSheets}`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Мачове без отбелязан гол' : 'Failed to Score',
+                    numVal: ds.failedToScore,
+                    display: `${ds.failedToScore}`,
+                    accent: 'text-neutral-300',
+                  },
+                  {
+                    label: isBg ? 'Вкарани дузпи' : 'Penalties Scored',
+                    numVal: ds.penaltiesScored,
+                    display: `${ds.penaltiesScored}`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Пропуснати дузпи' : 'Penalties Missed',
+                    numVal: ds.penaltiesMissed,
+                    display: `${ds.penaltiesMissed}`,
+                    accent: 'text-rose-400',
+                  },
+                ].filter((r) => isPositiveStat(r.numVal));
+
+                const shotsRows = [
+                  {
+                    label: isBg ? 'Общо удари (Средно на мач / Общо в извадката)' : 'Total Shots (Avg per match / Sample total)',
+                    numVal: ds.shotsTotal,
+                    display: `${ds.avgShotsTotal} / ${isBg ? 'мач' : 'm'} (${ds.shotsTotal} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Точни удари в очертанията (Средно / Общо)' : 'Shots on Target (Avg / Total)',
+                    numVal: ds.shotsOnTarget,
+                    display: `${ds.avgShotsOnTarget} / ${isBg ? 'мач' : 'm'} (${ds.shotsOnTarget} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Неточни удари извън вратата (Средно / Общо)' : 'Shots off Target (Avg / Total)',
+                    numVal: ds.shotsOffTarget,
+                    display: `${ds.avgShotsOffTarget} / ${isBg ? 'мач' : 'm'} (${ds.shotsOffTarget} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-amber-300',
+                  },
+                  {
+                    label: isBg ? 'Блокирани удари (Средно / Общо)' : 'Blocked Shots (Avg / Total)',
+                    numVal: ds.shotsBlocked,
+                    display: `${ds.avgShotsBlocked} / ${isBg ? 'мач' : 'm'} (${ds.shotsBlocked} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-neutral-200',
+                  },
+                  {
+                    label: isBg ? 'Удари от наказателното поле (Средно / Общо)' : 'Shots Inside Box (Avg / Total)',
+                    numVal: ds.shotsInsideBox,
+                    display: `${ds.avgShotsInsideBox} / ${isBg ? 'мач' : 'm'} (${ds.shotsInsideBox} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-cyan-300',
+                  },
+                  {
+                    label: isBg ? 'Удари извън наказателното поле (Средно / Общо)' : 'Shots Outside Box (Avg / Total)',
+                    numVal: ds.shotsOutsideBox,
+                    display: `${ds.avgShotsOutsideBox} / ${isBg ? 'мач' : 'm'} (${ds.shotsOutsideBox} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-neutral-200',
+                  },
+                  {
+                    label: isBg ? 'Точност на ударите (%)' : 'Shot Accuracy (%)',
+                    numVal: ds.shotAccuracyPct,
+                    display: `${ds.shotAccuracyPct}%`,
+                    accent: 'text-[#43f08a]',
+                  },
+                ].filter((r) => isPositiveStat(r.numVal));
+
+                const playRows = [
+                  {
+                    label: isBg ? 'Средно притежание на топката (%)' : 'Average Ball Possession (%)',
+                    numVal: ds.avgPossessionPct,
+                    display: `${ds.avgPossessionPct}%`,
+                    accent: 'text-cyan-300',
+                  },
+                  {
+                    label: isBg ? 'Пасове средно на мач (Общо в извадката)' : 'Passes per Match (Sample total)',
+                    numVal: ds.avgPassesTotal,
+                    display: `${ds.avgPassesTotal} / ${isBg ? 'мач' : 'm'} (${ds.passesTotal.toLocaleString('en-US')})`,
+                    accent: 'text-white',
+                  },
+                  {
+                    label: isBg ? 'Точни пасове средно на мач (Общо)' : 'Accurate Passes per Match (Total)',
+                    numVal: ds.avgPassesAccurate,
+                    display: `${ds.avgPassesAccurate} / ${isBg ? 'мач' : 'm'} (${ds.passesAccurate.toLocaleString('en-US')})`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Точност на пасовете (%)' : 'Pass Accuracy (%)',
+                    numVal: ds.avgPassesAccuracyPct,
+                    display: `${ds.avgPassesAccuracyPct}%`,
+                    accent: 'text-[#43f08a]',
+                  },
+                  {
+                    label: isBg ? 'Корнери за отбора (Средно на мач / Общо)' : 'Corner Kicks For (Avg / Total)',
+                    numVal: ds.cornersFor,
+                    display: `${ds.avgCornersFor} / ${isBg ? 'мач' : 'm'} (${ds.cornersFor} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-amber-300',
+                  },
+                  {
+                    label: isBg ? 'Корнери срещу отбора (Средно на мач / Общо)' : 'Corner Kicks Against (Avg / Total)',
+                    numVal: ds.cornersAgainst,
+                    display: `${ds.avgCornersAgainst} / ${isBg ? 'мач' : 'm'} (${ds.cornersAgainst} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-neutral-300',
+                  },
+                  {
+                    label: isBg ? 'Вратарски спасявания (Средно на мач / Общо)' : 'Goalkeeper Saves (Avg / Total)',
+                    numVal: ds.goalkeeperSaves,
+                    display: `${ds.avgGoalkeeperSaves} / ${isBg ? 'мач' : 'm'} (${ds.goalkeeperSaves} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-cyan-300',
+                  },
+                  {
+                    label: isBg ? 'Предотвратени голове от вратаря (Goals Prevented)' : 'Goalkeeper Goals Prevented',
+                    numVal: ds.goalsPrevented,
+                    display: `${ds.goalsPrevented}`,
+                    accent: 'text-[#43f08a]',
+                  },
+                ].filter((r) => isPositiveStat(r.numVal));
+
+                const disciplineRows = [
+                  {
+                    label: isBg ? 'Извършени фалове (Средно на мач / Общо)' : 'Fouls Committed (Avg / Total)',
+                    numVal: ds.foulsCommitted,
+                    display: `${ds.avgFoulsCommitted} / ${isBg ? 'мач' : 'm'} (${ds.foulsCommitted} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-amber-300',
+                  },
+                  {
+                    label: isBg ? 'Засади (Средно на мач / Общо)' : 'Offsides (Avg / Total)',
+                    numVal: ds.offsides,
+                    display: `${ds.avgOffsides} / ${isBg ? 'мач' : 'm'} (${ds.offsides} ${isBg ? 'общо' : 'tot'})`,
+                    accent: 'text-neutral-200',
+                  },
+                  {
+                    label: isBg ? 'Жълти картони (Общо / Средно на мач)' : 'Yellow Cards (Total / Avg per match)',
+                    numVal: ds.yellowCardsTotal,
+                    display: `🟨 ${ds.yellowCardsTotal}${ds.avgYellowCards ? ` (${ds.avgYellowCards} / ${isBg ? 'мач' : 'm'})` : ''}`,
+                    accent: 'text-yellow-400',
+                  },
+                  {
+                    label: isBg ? 'Червени картони (Общо)' : 'Red Cards (Total)',
+                    numVal: ds.redCardsTotal,
+                    display: `🟥 ${ds.redCardsTotal}`,
+                    accent: 'text-rose-400',
+                  },
+                  {
+                    label: isBg ? 'Най-дълга серия от поредни победи' : 'Biggest Winning Streak',
+                    numVal: ds.biggestStreakWins,
+                    display: `${ds.biggestStreakWins} ${isBg ? 'поредни победи' : 'wins'}`,
+                    accent: 'text-[#43f08a]',
+                  },
+                ].filter((r) => isPositiveStat(r.numVal));
+
+                const cardsToRender = [
+                  {
+                    title: isBg ? '⚽ Голове, Пропуснати Голове & xG' : '⚽ Goals, Conceded & Expected Goals (xG)',
+                    border: 'border-[#22c55e]/30',
+                    rows: attackRows,
+                  },
+                  {
+                    title: isBg ? '🎯 Удари (Точни, Неточни & Блокирани)' : '🎯 Shots (On Target, Off Target & Blocked)',
+                    border: 'border-cyan-400/30',
+                    rows: shotsRows,
+                  },
+                  {
+                    title: isBg ? '👟 Притежание, Пасове, Корнери & Спасявания' : '👟 Possession, Passes, Corners & Saves',
+                    border: 'border-amber-400/30',
+                    rows: playRows,
+                  },
+                  {
+                    title: isBg ? '🟨 Фалове, Картони, Засади & Серии' : '🟨 Fouls, Cards, Offsides & Streaks',
+                    border: 'border-purple-400/30',
+                    rows: disciplineRows,
+                  },
+                ].filter((c) => c.rows.length > 0);
+
+                return (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {cardsToRender.map((card, cIdx) => (
+                        <div
+                          key={cIdx}
+                          className={`rounded-xl bg-[#080e16] border ${card.border} p-4 space-y-2.5`}
+                        >
+                          <h4 className="text-xs font-extrabold text-white uppercase tracking-wide border-b border-[#162232] pb-2">
+                            {card.title}
+                          </h4>
+                          <div className="divide-y divide-[#131e2c]">
+                            {card.rows.map((r, rIdx) => (
+                              <div
+                                key={rIdx}
+                                className="py-2 flex items-center justify-between gap-3 text-xs"
+                              >
+                                <span className="text-[#94a3b8]">{r.label}</span>
+                                <span className={`font-mono font-extrabold ${r.accent} shrink-0`}>
+                                  {r.display}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Minute-by-Minute Goal Breakdown & Tactical Formations (ONLY if non-empty) */}
+                    {(ds.goalsForByMinute.length > 0 ||
+                      ds.goalsAgainstByMinute.length > 0 ||
+                      ds.formations.length > 0) && (
+                      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                        {ds.goalsForByMinute.length > 0 && (
+                          <div className="rounded-xl bg-[#080e16] border border-[#162232] p-4 space-y-2.5">
+                            <h4 className="text-xs font-extrabold text-[#43f08a] uppercase">
+                              ⏱️ {isBg ? 'Вкарани голове по минути' : 'Goals Scored by Minute'}
+                            </h4>
+                            <div className="space-y-2">
+                              {ds.goalsForByMinute.map((b) => (
+                                <div key={b.period} className="space-y-1">
+                                  <div className="flex justify-between text-[11px] font-mono">
+                                    <span className="text-neutral-300">{b.period}</span>
+                                    <span className="text-[#43f08a] font-bold">
+                                      {b.total} {isBg ? 'гола' : 'goals'} {b.percentage ? `(${b.percentage})` : ''}
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-[#111c29] overflow-hidden">
+                                    <div
+                                      className="h-full bg-[#43f08a] rounded-full"
+                                      style={{
+                                        width: b.percentage && b.percentage.includes('%') ? b.percentage : `${Math.min(100, b.total * 12)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {ds.goalsAgainstByMinute.length > 0 && (
+                          <div className="rounded-xl bg-[#080e16] border border-[#162232] p-4 space-y-2.5">
+                            <h4 className="text-xs font-extrabold text-amber-300 uppercase">
+                              ⏱️ {isBg ? 'Пропуснати голове по минути' : 'Goals Conceded by Minute'}
+                            </h4>
+                            <div className="space-y-2">
+                              {ds.goalsAgainstByMinute.map((b) => (
+                                <div key={b.period} className="space-y-1">
+                                  <div className="flex justify-between text-[11px] font-mono">
+                                    <span className="text-neutral-300">{b.period}</span>
+                                    <span className="text-amber-300 font-bold">
+                                      {b.total} {isBg ? 'гола' : 'goals'} {b.percentage ? `(${b.percentage})` : ''}
+                                    </span>
+                                  </div>
+                                  <div className="h-1.5 rounded-full bg-[#111c29] overflow-hidden">
+                                    <div
+                                      className="h-full bg-amber-400 rounded-full"
+                                      style={{
+                                        width: b.percentage && b.percentage.includes('%') ? b.percentage : `${Math.min(100, b.total * 12)}%`,
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {ds.formations.length > 0 && (
+                          <div className="rounded-xl bg-[#080e16] border border-[#162232] p-4 space-y-2.5">
+                            <h4 className="text-xs font-extrabold text-cyan-300 uppercase">
+                              ♟️ {isBg ? 'Използвани тактически схеми' : 'Tactical Formations Used'}
+                            </h4>
+                            <div className="flex flex-wrap gap-2 pt-1">
+                              {ds.formations.map((f) => (
+                                <div
+                                  key={f.formation}
+                                  className="px-3 py-2 rounded-lg bg-[#0d1724] border border-cyan-400/30 flex items-center gap-2"
+                                >
+                                  <span className="font-mono font-black text-white text-xs">
+                                    {f.formation}
+                                  </span>
+                                  <span className="text-[10px] font-mono text-cyan-300">
+                                    ({f.played} {isBg ? 'мача' : 'm'})
+                                  </span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+            </div>
+          )}
+
+          {/* THIRD ROW: Official Squad Preview with Non-Zero Player Stats */}
           {hasSquad && (
             <div className="rounded-2xl border border-[#182434] bg-[#0b111a] p-5 space-y-4 shadow-xl">
               <div className="flex items-center justify-between border-b border-[#162232] pb-3 flex-wrap gap-2">
@@ -2196,73 +2948,756 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
                     {tt.registeredPlayersSub}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setSubTab('squad')}
-                  className="text-xs font-bold text-[#43f08a] hover:underline cursor-pointer"
-                >
-                  {tt.viewAllPlayers}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCompareMode('players');
+                      setSubTab('compare');
+                    }}
+                    className="px-3 py-1.5 rounded-xl bg-[#0f291e] border border-[#22c55e]/40 text-xs font-bold text-[#43f08a] hover:bg-[#153829] cursor-pointer"
+                  >
+                    ⚔️ {language === 'bg' ? 'Сравни играч с играч' : 'Compare Players'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSubTab('squad')}
+                    className="text-xs font-bold text-[#43f08a] hover:underline cursor-pointer"
+                  >
+                    {tt.viewAllPlayers}
+                  </button>
+                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {squad.slice(0, 12).map((player) => (
-                  <div
-                    key={player.id || player.name}
-                    onClick={(e) =>
-                      openPlayerProfile(
-                        {
-                          playerId: player.id || undefined,
-                          playerName: player.name,
-                          playerPhoto: player.photo || undefined,
-                          teamId: teamId || undefined,
-                          teamName,
-                          teamLogo: teamLogo || undefined,
-                          leagueId: intel?.league?.id || undefined,
-                          leagueName: intel?.league?.name || undefined,
-                          position: player.position,
-                          number: player.number,
-                        },
-                        e
-                      )
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {squad.slice(0, 12).map((player) => {
+                  const st = player.stats;
+                  const badges: Array<{ label: string; color: string }> = [];
+                  if (st) {
+                    if (isPositiveStat(st.appearances)) {
+                      badges.push({
+                        label: `${st.appearances} ${language === 'bg' ? 'мача' : 'apps'}${isPositiveStat(st.minutes) ? ` (${st.minutes}')` : ''}`,
+                        color: 'bg-[#111c2a] text-neutral-200 border-[#21334a]',
+                      });
                     }
-                    className="flex items-center gap-3 p-3 rounded-xl border border-[#15202e] bg-[#080e16] hover:border-[#43f08a]/50 hover:bg-[#0c1521] transition-all cursor-pointer group"
-                  >
-                    <img
-                      src={player.photo}
-                      alt={player.name}
-                      loading="lazy"
-                      onError={(e) => {
-                        e.currentTarget.style.display = 'none';
-                      }}
-                      className="w-10 h-10 rounded-full object-cover bg-[#111c2a] border border-[#22354a] shrink-0"
-                    />
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-extrabold text-white group-hover:text-[#43f08a] transition-colors truncate">
-                          {player.name}
-                        </span>
-                        {player.number && (
-                          <span className="px-1.5 py-0.5 rounded bg-[#111d2c] border border-[#21344a] font-mono text-[10px] font-bold text-[#43f08a]">
-                            #{player.number}
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-[11px] text-[#8f9cae] flex items-center gap-2 mt-0.5">
-                        <span>{positionLabel(player.position)}</span>
-                        {player.age && (
-                          <>
-                            <span>·</span>
-                            <span className="font-mono">
-                              {player.age} {tt.yearsShort}
+                    if (isPositiveStat(st.goals)) {
+                      badges.push({
+                        label: `⚽ ${st.goals} ${language === 'bg' ? 'гола' : 'goals'}`,
+                        color: 'bg-[#0f291e] text-[#43f08a] border-[#22c55e]/40',
+                      });
+                    }
+                    if (isPositiveStat(st.assists)) {
+                      badges.push({
+                        label: `🎯 ${st.assists} ${language === 'bg' ? 'асист.' : 'assists'}`,
+                        color: 'bg-[#0b2031] text-cyan-300 border-cyan-400/40',
+                      });
+                    }
+                    if (isPositiveStat(st.shotsTotal)) {
+                      badges.push({
+                        label: `🥅 ${st.shotsTotal} ${language === 'bg' ? 'удара' : 'shots'}${isPositiveStat(st.shotsOn) ? ` (${st.shotsOn} ${language === 'bg' ? 'точни' : 'on'})` : ''}`,
+                        color: 'bg-[#121e2e] text-white border-[#243954]',
+                      });
+                    }
+                    if (isPositiveStat(st.passesKey)) {
+                      badges.push({
+                        label: `🔑 ${st.passesKey} ${language === 'bg' ? 'ключ. паса' : 'key passes'}`,
+                        color: 'bg-[#1d1a10] text-amber-300 border-amber-400/40',
+                      });
+                    }
+                    if (isPositiveStat(st.foulsCommitted)) {
+                      badges.push({
+                        label: `⚠️ ${st.foulsCommitted} ${language === 'bg' ? 'фала' : 'fouls'}`,
+                        color: 'bg-[#1c1614] text-orange-300 border-orange-400/30',
+                      });
+                    }
+                    if (isPositiveStat(st.yellowCards)) {
+                      badges.push({
+                        label: `🟨 ${st.yellowCards}`,
+                        color: 'bg-yellow-500/15 text-yellow-300 border-yellow-400/40',
+                      });
+                    }
+                    if (isPositiveStat(st.redCards)) {
+                      badges.push({
+                        label: `🟥 ${st.redCards}`,
+                        color: 'bg-rose-500/15 text-rose-300 border-rose-400/40',
+                      });
+                    }
+                    if (isPositiveStat(st.saves)) {
+                      badges.push({
+                        label: `🧤 ${st.saves} ${language === 'bg' ? 'спасявания' : 'saves'}`,
+                        color: 'bg-[#0b2031] text-cyan-300 border-cyan-400/40',
+                      });
+                    }
+                    if (isPositiveStat(st.rating)) {
+                      badges.push({
+                        label: `⭐ ${st.rating}`,
+                        color: 'bg-[#0f291e] text-[#43f08a] border-[#22c55e]/40',
+                      });
+                    }
+                  }
+
+                  return (
+                    <div
+                      key={player.id || player.name}
+                      onClick={(e) =>
+                        openPlayerProfile(
+                          {
+                            playerId: player.id || undefined,
+                            playerName: player.name,
+                            playerPhoto: player.photo || undefined,
+                            teamId: teamId || undefined,
+                            teamName,
+                            teamLogo: teamLogo || undefined,
+                            leagueId: intel?.league?.id || undefined,
+                            leagueName: intel?.league?.name || undefined,
+                            position: player.position,
+                            number: player.number,
+                          },
+                          e
+                        )
+                      }
+                      className="p-3.5 rounded-xl border border-[#15202e] bg-[#080e16] hover:border-[#43f08a]/50 hover:bg-[#0c1521] transition-all cursor-pointer group space-y-2.5"
+                    >
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={player.photo}
+                          alt={player.name}
+                          loading="lazy"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                          className="w-11 h-11 rounded-full object-cover bg-[#111c2a] border border-[#22354a] shrink-0"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-xs font-extrabold text-white group-hover:text-[#43f08a] transition-colors truncate">
+                              {player.name}
                             </span>
-                          </>
-                        )}
+                            {isPositiveStat(player.number) && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#111d2c] border border-[#21344a] font-mono text-[10px] font-bold text-[#43f08a]">
+                                #{player.number}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[11px] text-[#8f9cae] flex items-center gap-2 mt-0.5">
+                            <span>{positionLabel(player.position)}</span>
+                            {isPositiveStat(player.age) && (
+                              <>
+                                <span>·</span>
+                                <span className="font-mono">
+                                  {player.age} {tt.yearsShort}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
                       </div>
+
+                      {badges.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5 pt-1 border-t border-[#141f2d]">
+                          {badges.map((b, bIdx) => (
+                            <span
+                              key={bIdx}
+                              className={`px-2 py-0.5 rounded-md border text-[10px] font-mono font-bold ${b.color}`}
+                            >
+                              {b.label}
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB: FULL TEAM STATISTICS (HIDES ANY ZERO OR MISSING STAT ROWS)     */}
+      {/* =================================================================== */}
+      {!loading && subTab === 'stats' && hasDetailedStats && detailedStats && (
+        <div className="rounded-2xl border border-[#1a2e42] bg-[#0b111a] p-5 space-y-5 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#162232] pb-3">
+            <div>
+              <h3 className="text-base font-extrabold text-white">
+                📊 {language === 'bg' ? `${teamName} — Пълна Сезонна & Мачова Статистика` : `${teamName} — Full Season & Match Statistics`}
+              </h3>
+              <p className="text-xs text-[#8f9cae]">
+                {language === 'bg'
+                  ? 'Показани са само графите с реални данни от API-Football (полета без данни или със стойност 0 са скрити автоматично)'
+                  : 'Only metrics with real API-Football data are displayed (zero or unavailable fields are automatically hidden)'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setCompareMode('teams');
+                setSubTab('compare');
+              }}
+              className="px-3.5 py-2 rounded-xl bg-[#22c55e] text-[#04130b] text-xs font-extrabold cursor-pointer"
+            >
+              ⚔️ {language === 'bg' ? 'Сравни с друг отбор' : 'Compare with Another Team'}
+            </button>
+          </div>
+
+          {(() => {
+            const ds = detailedStats;
+            const isBg = language === 'bg';
+            const allStatItems = [
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Изиграни мачове' : 'Matches Played', val: ds.played, text: `${ds.played}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Победи' : 'Wins', val: ds.wins, text: `${ds.wins}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Равенства' : 'Draws', val: ds.draws, text: `${ds.draws}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Загуби' : 'Losses', val: ds.losses, text: `${ds.losses}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Вкарани голове (Общо)' : 'Goals Scored (Total)', val: ds.goalsFor, text: `${ds.goalsFor}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Вкарани голове средно на мач' : 'Goals Scored per Match', val: ds.avgGoalsFor, text: `${ds.avgGoalsFor}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Вкарани голове като Домакин' : 'Goals Scored (Home)', val: ds.goalsForHome, text: `${ds.goalsForHome}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Вкарани голове като Гост' : 'Goals Scored (Away)', val: ds.goalsForAway, text: `${ds.goalsForAway}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Пропуснати голове (Общо)' : 'Goals Conceded (Total)', val: ds.goalsAgainst, text: `${ds.goalsAgainst}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Пропуснати голове средно на мач' : 'Goals Conceded per Match', val: ds.avgGoalsAgainst, text: `${ds.avgGoalsAgainst}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Пропуснати голове като Домакин' : 'Goals Conceded (Home)', val: ds.goalsAgainstHome, text: `${ds.goalsAgainstHome}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Пропуснати голове като Гост' : 'Goals Conceded (Away)', val: ds.goalsAgainstAway, text: `${ds.goalsAgainstAway}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Очаквани голове xG (Средно на мач)' : 'Expected Goals xG (Per Match)', val: ds.avgXgFor, text: `${ds.avgXgFor} xG` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Очаквани голове xG (Общо в извадката)' : 'Expected Goals xG (Sample Total)', val: ds.xgForTotal, text: `${ds.xgForTotal} xG` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Допуснати очаквани голове xGA (Средно на мач)' : 'Expected Goals Against xGA (Per Match)', val: ds.avgXgAgainst, text: `${ds.avgXgAgainst} xGA` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Сухи мрежи (Общо)' : 'Clean Sheets (Total)', val: ds.cleanSheets, text: `${ds.cleanSheets}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Мачове без отбелязан гол' : 'Failed to Score', val: ds.failedToScore, text: `${ds.failedToScore}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Вкарани дузпи' : 'Penalties Scored', val: ds.penaltiesScored, text: `${ds.penaltiesScored}` },
+              { cat: isBg ? 'Голове & Резултати' : 'Goals & Results', label: isBg ? 'Пропуснати дузпи' : 'Penalties Missed', val: ds.penaltiesMissed, text: `${ds.penaltiesMissed}` },
+              { cat: isBg ? 'Удари & Атака' : 'Shots & Attack', label: isBg ? 'Общо удари средно на мач' : 'Total Shots per Match', val: ds.avgShotsTotal, text: `${ds.avgShotsTotal} (${ds.shotsTotal} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Удари & Атака' : 'Shots & Attack', label: isBg ? 'Точни удари средно на мач' : 'Shots on Target per Match', val: ds.avgShotsOnTarget, text: `${ds.avgShotsOnTarget} (${ds.shotsOnTarget} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Удари & Атака' : 'Shots & Attack', label: isBg ? 'Неточни удари средно на мач' : 'Shots off Target per Match', val: ds.avgShotsOffTarget, text: `${ds.avgShotsOffTarget} (${ds.shotsOffTarget} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Удари & Атака' : 'Shots & Attack', label: isBg ? 'Блокирани удари средно на мач' : 'Blocked Shots per Match', val: ds.avgShotsBlocked, text: `${ds.avgShotsBlocked} (${ds.shotsBlocked} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Удари & Атака' : 'Shots & Attack', label: isBg ? 'Удари от наказателното поле (ср./мач)' : 'Shots Inside Box per Match', val: ds.avgShotsInsideBox, text: `${ds.avgShotsInsideBox} (${ds.shotsInsideBox} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Удари & Атака' : 'Shots & Attack', label: isBg ? 'Удари извън наказателното поле (ср./мач)' : 'Shots Outside Box per Match', val: ds.avgShotsOutsideBox, text: `${ds.avgShotsOutsideBox} (${ds.shotsOutsideBox} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Удари & Атака' : 'Shots & Attack', label: isBg ? 'Точност на ударите (%)' : 'Shot Accuracy (%)', val: ds.shotAccuracyPct, text: `${ds.shotAccuracyPct}%` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Притежание на топката (%)' : 'Ball Possession (%)', val: ds.avgPossessionPct, text: `${ds.avgPossessionPct}%` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Общо пасове средно на мач' : 'Total Passes per Match', val: ds.avgPassesTotal, text: `${ds.avgPassesTotal} (${ds.passesTotal.toLocaleString('en-US')})` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Точни пасове средно на мач' : 'Accurate Passes per Match', val: ds.avgPassesAccurate, text: `${ds.avgPassesAccurate} (${ds.passesAccurate.toLocaleString('en-US')})` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Точност на пасовете (%)' : 'Pass Accuracy (%)', val: ds.avgPassesAccuracyPct, text: `${ds.avgPassesAccuracyPct}%` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Корнери за отбора (средно на мач)' : 'Corners For per Match', val: ds.avgCornersFor, text: `${ds.avgCornersFor} (${ds.cornersFor} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Корнери за съперника (средно на мач)' : 'Corners Against per Match', val: ds.avgCornersAgainst, text: `${ds.avgCornersAgainst} (${ds.cornersAgainst} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Вратарски спасявания (средно на мач)' : 'Goalkeeper Saves per Match', val: ds.avgGoalkeeperSaves, text: `${ds.avgGoalkeeperSaves} (${ds.goalkeeperSaves} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Притежание, Пасове, Корнери & Вратар' : 'Possession, Passes, Corners & GK', label: isBg ? 'Предотвратени голове (Goals Prevented)' : 'Goals Prevented', val: ds.goalsPrevented, text: `${ds.goalsPrevented}` },
+              { cat: isBg ? 'Фалове, Картони & Дисциплина' : 'Fouls, Cards & Discipline', label: isBg ? 'Извършени фалове средно на мач' : 'Fouls Committed per Match', val: ds.avgFoulsCommitted, text: `${ds.avgFoulsCommitted} (${ds.foulsCommitted} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Фалове, Картони & Дисциплина' : 'Fouls, Cards & Discipline', label: isBg ? 'Засади средно на мач' : 'Offsides per Match', val: ds.avgOffsides, text: `${ds.avgOffsides} (${ds.offsides} ${isBg ? 'общо' : 'tot'})` },
+              { cat: isBg ? 'Фалове, Картони & Дисциплина' : 'Fouls, Cards & Discipline', label: isBg ? 'Жълти картони (Общо)' : 'Yellow Cards (Total)', val: ds.yellowCardsTotal, text: `🟨 ${ds.yellowCardsTotal}` },
+              { cat: isBg ? 'Фалове, Картони & Дисциплина' : 'Fouls, Cards & Discipline', label: isBg ? 'Жълти картони средно на мач' : 'Yellow Cards per Match', val: ds.avgYellowCards, text: `${ds.avgYellowCards}` },
+              { cat: isBg ? 'Фалове, Картони & Дисциплина' : 'Fouls, Cards & Discipline', label: isBg ? 'Червени картони (Общо)' : 'Red Cards (Total)', val: ds.redCardsTotal, text: `🟥 ${ds.redCardsTotal}` },
+            ].filter((item) => isPositiveStat(item.val));
+
+            return (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {allStatItems.map((item, idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 rounded-xl bg-[#080e16] border border-[#162232] flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <div className="text-[10px] font-mono text-[#43f08a] uppercase">
+                        {item.cat}
+                      </div>
+                      <div className="text-xs font-bold text-white mt-0.5">{item.label}</div>
+                    </div>
+                    <div className="text-base font-black font-mono text-white shrink-0">
+                      {item.text}
                     </div>
                   </div>
                 ))}
               </div>
+            );
+          })()}
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB: TEAM VS TEAM & PLAYER VS PLAYER HEAD-TO-HEAD COMPARATOR        */}
+      {/* =================================================================== */}
+      {!loading && subTab === 'compare' && (
+        <div className="rounded-2xl border border-[#1a2e42] bg-[#0b111a] p-5 space-y-5 shadow-xl">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#162232] pb-4">
+            <div>
+              <h3 className="text-base font-extrabold text-white">
+                ⚔️ {language === 'bg' ? 'Интерактивно Сравнение: Отбор vs Отбор & Играч vs Играч' : 'Head-to-Head Comparator: Team vs Team & Player vs Player'}
+              </h3>
+              <p className="text-xs text-[#8f9cae]">
+                {language === 'bg'
+                  ? 'Сравни рамо до рамо всички реални показатели от API-Football (графи без информация се скриват автоматично)'
+                  : 'Compare side-by-side all real API-Football metrics (fields without data are automatically hidden)'}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2 bg-[#080e16] p-1 rounded-xl border border-[#162232]">
+              <button
+                type="button"
+                onClick={() => setCompareMode('teams')}
+                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+                  compareMode === 'teams'
+                    ? 'bg-[#22c55e] text-[#04130b]'
+                    : 'text-[#8f9cae] hover:text-white'
+                }`}
+              >
+                🛡️ {language === 'bg' ? 'Отбор vs Отбор' : 'Team vs Team'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setCompareMode('players')}
+                className={`px-3.5 py-2 rounded-lg text-xs font-extrabold transition-colors cursor-pointer ${
+                  compareMode === 'players'
+                    ? 'bg-[#22c55e] text-[#04130b]'
+                    : 'text-[#8f9cae] hover:text-white'
+                }`}
+              >
+                👕 {language === 'bg' ? 'Играч vs Играч' : 'Player vs Player'}
+              </button>
+            </div>
+          </div>
+
+          {/* MODE 1: TEAM VS TEAM COMPARISON */}
+          {compareMode === 'teams' && (
+            <div className="space-y-5">
+              {/* Opponent Team Selector (From Current League Standings OR Global Search) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 p-4 rounded-xl bg-[#080e16] border border-[#162232]">
+                <div>
+                  <label className="text-[11px] font-mono text-[#43f08a] uppercase font-bold block mb-1.5">
+                    1. {language === 'bg' ? 'Избери отбор от същото първенство:' : 'Select a club from the same league:'}
+                  </label>
+                  <select
+                    value={compareOpponentIntel?.team?.id || ''}
+                    onChange={(e) => {
+                      const chosenId = Number(e.target.value);
+                      const row = standings.find((r) => r.teamId === chosenId);
+                      if (row) {
+                        loadComparisonOpponentTeam(row.teamId, row.club);
+                      }
+                    }}
+                    className="w-full px-3 py-2 rounded-xl bg-[#0b131e] border border-[#1e3045] text-xs font-bold text-white focus:outline-none focus:border-[#43f08a]"
+                  >
+                    <option value="">
+                      {language === 'bg' ? '-- Избери отбор от класирането --' : '-- Choose team from league --'}
+                    </option>
+                    {standings
+                      .filter(
+                        (r) =>
+                          (teamId ? r.teamId !== teamId : true) &&
+                          r.club.toLowerCase() !== teamName.toLowerCase()
+                      )
+                      .map((r) => (
+                        <option key={r.rank} value={r.teamId || r.club}>
+                          #{r.rank} {r.club} ({r.pts} pts)
+                        </option>
+                      ))}
+                  </select>
+                </div>
+
+                <div className="relative">
+                  <label className="text-[11px] font-mono text-cyan-300 uppercase font-bold block mb-1.5">
+                    2. {language === 'bg' ? 'Или потърси всеки друг отбор в света по име:' : 'Or search any club worldwide by name:'}
+                  </label>
+                  <input
+                    type="text"
+                    value={compareTeamQuery}
+                    onChange={(e) => setCompareTeamQuery(e.target.value)}
+                    placeholder={
+                      language === 'bg'
+                        ? '🔍 Напиши отбор (напр. Arsenal, Real Madrid, Bayern)...'
+                        : '🔍 Type club name (e.g. Arsenal, Real Madrid, Bayern)...'
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#0b131e] border border-[#1e3045] text-xs text-white placeholder-[#8f9cae] focus:outline-none focus:border-cyan-400"
+                  />
+                  {compareTeamSearching && (
+                    <div className="text-[11px] text-cyan-300 font-mono mt-1">
+                      {language === 'bg' ? 'Търсене на отбори...' : 'Searching clubs...'}
+                    </div>
+                  )}
+                  {compareTeamSearchResults.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl bg-[#08111c] border border-cyan-400/50 shadow-2xl max-h-56 overflow-y-auto divide-y divide-[#142234]">
+                      {compareTeamSearchResults.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => loadComparisonOpponentTeam(t.id, t.name)}
+                          className="w-full px-3 py-2 text-left hover:bg-[#102033] flex items-center justify-between gap-2 text-xs cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2">
+                            <img src={t.logo} alt={t.name} className="w-5 h-5 object-contain" />
+                            <span className="font-bold text-white">{t.name}</span>
+                          </div>
+                          {t.country && <span className="text-[10px] text-[#8f9cae]">{t.country}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {compareOpponentLoading && (
+                <div className="p-8 text-center text-xs font-mono text-cyan-300">
+                  {language === 'bg'
+                    ? 'Зареждане на пълната статистика за втория отбор...'
+                    : 'Loading full statistics for comparison team...'}
+                </div>
+              )}
+
+              {!compareOpponentLoading && detailedStats && compareOpponentIntel?.detailedTeamStats && (
+                <div className="space-y-4">
+                  {/* Header vs Header */}
+                  <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-gradient-to-r from-[#091c16] via-[#0a1420] to-[#0a1a28] border border-[#1d3147]">
+                    <div className="flex items-center gap-3">
+                      <TeamBadge name={teamName} logoUrl={teamLogo} teamId={teamId} size="md" />
+                      <div>
+                        <div className="text-sm sm:text-base font-black text-[#43f08a]">
+                          {teamName}
+                        </div>
+                        {intel?.league?.name && (
+                          <div className="text-[11px] text-[#8f9cae]">{intel.league.name}</div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-end gap-3 text-right">
+                      <div>
+                        <div className="text-sm sm:text-base font-black text-cyan-300">
+                          {compareOpponentIntel.team?.name}
+                        </div>
+                        {compareOpponentIntel.league?.name && (
+                          <div className="text-[11px] text-[#8f9cae]">
+                            {compareOpponentIntel.league.name}
+                          </div>
+                        )}
+                      </div>
+                      <TeamBadge
+                        name={compareOpponentIntel.team?.name || 'Team B'}
+                        logoUrl={compareOpponentIntel.team?.logo}
+                        teamId={compareOpponentIntel.team?.id}
+                        size="md"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Side-by-side comparison bars (strictly hiding rows where both teams have 0 or null) */}
+                  {(() => {
+                    const a = detailedStats;
+                    const b = compareOpponentIntel.detailedTeamStats!;
+                    const isBg = language === 'bg';
+
+                    const metrics: Array<{
+                      label: string;
+                      valA: number | null | undefined;
+                      valB: number | null | undefined;
+                      suffix?: string;
+                      lowerIsBetter?: boolean;
+                    }> = [
+                      { label: isBg ? 'Точки в класирането' : 'League Points', valA: a.points, valB: b.points },
+                      { label: isBg ? 'Изиграни мачове' : 'Matches Played', valA: a.played, valB: b.played },
+                      { label: isBg ? 'Победи' : 'Wins', valA: a.wins, valB: b.wins },
+                      { label: isBg ? 'Вкарани голове (Общо)' : 'Goals Scored (Total)', valA: a.goalsFor, valB: b.goalsFor },
+                      { label: isBg ? 'Вкарани голове (Средно на мач)' : 'Goals Scored per Match', valA: a.avgGoalsFor, valB: b.avgGoalsFor },
+                      { label: isBg ? 'Пропуснати голове (Общо)' : 'Goals Conceded (Total)', valA: a.goalsAgainst, valB: b.goalsAgainst, lowerIsBetter: true },
+                      { label: isBg ? 'Пропуснати голове (Средно на мач)' : 'Goals Conceded per Match', valA: a.avgGoalsAgainst, valB: b.avgGoalsAgainst, lowerIsBetter: true },
+                      { label: isBg ? 'Очаквани голове xG (Средно на мач)' : 'Expected Goals xG (Per Match)', valA: a.avgXgFor, valB: b.avgXgFor },
+                      { label: isBg ? 'Допуснати очаквани голове xGA (Ср./мач)' : 'Expected Goals Against xGA (Per Match)', valA: a.avgXgAgainst, valB: b.avgXgAgainst, lowerIsBetter: true },
+                      { label: isBg ? 'Притежание на топката (%)' : 'Ball Possession (%)', valA: a.avgPossessionPct, valB: b.avgPossessionPct, suffix: '%' },
+                      { label: isBg ? 'Общо удари средно на мач' : 'Total Shots per Match', valA: a.avgShotsTotal, valB: b.avgShotsTotal },
+                      { label: isBg ? 'Точни удари средно на мач' : 'Shots on Target per Match', valA: a.avgShotsOnTarget, valB: b.avgShotsOnTarget },
+                      { label: isBg ? 'Неточни удари средно на мач' : 'Shots off Target per Match', valA: a.avgShotsOffTarget, valB: b.avgShotsOffTarget },
+                      { label: isBg ? 'Блокирани удари средно на мач' : 'Blocked Shots per Match', valA: a.avgShotsBlocked, valB: b.avgShotsBlocked },
+                      { label: isBg ? 'Удари от наказателното поле (ср./мач)' : 'Shots Inside Box per Match', valA: a.avgShotsInsideBox, valB: b.avgShotsInsideBox },
+                      { label: isBg ? 'Точност на ударите (%)' : 'Shot Accuracy (%)', valA: a.shotAccuracyPct, valB: b.shotAccuracyPct, suffix: '%' },
+                      { label: isBg ? 'Корнери средно на мач' : 'Corner Kicks per Match', valA: a.avgCornersFor, valB: b.avgCornersFor },
+                      { label: isBg ? 'Общо пасове средно на мач' : 'Total Passes per Match', valA: a.avgPassesTotal, valB: b.avgPassesTotal },
+                      { label: isBg ? 'Точни пасове средно на мач' : 'Accurate Passes per Match', valA: a.avgPassesAccurate, valB: b.avgPassesAccurate },
+                      { label: isBg ? 'Точност на пасовете (%)' : 'Pass Accuracy (%)', valA: a.avgPassesAccuracyPct, valB: b.avgPassesAccuracyPct, suffix: '%' },
+                      { label: isBg ? 'Вратарски спасявания средно на мач' : 'Goalkeeper Saves per Match', valA: a.avgGoalkeeperSaves, valB: b.avgGoalkeeperSaves },
+                      { label: isBg ? 'Сухи мрежи (Clean Sheets)' : 'Clean Sheets', valA: a.cleanSheets, valB: b.cleanSheets },
+                      { label: isBg ? 'Извършени фалове средно на мач' : 'Fouls Committed per Match', valA: a.avgFoulsCommitted, valB: b.avgFoulsCommitted },
+                      { label: isBg ? 'Засади средно на мач' : 'Offsides per Match', valA: a.avgOffsides, valB: b.avgOffsides },
+                      { label: isBg ? 'Жълти картони (Общо)' : 'Yellow Cards (Total)', valA: a.yellowCardsTotal, valB: b.yellowCardsTotal },
+                      { label: isBg ? 'Червени картони (Общо)' : 'Red Cards (Total)', valA: a.redCardsTotal, valB: b.redCardsTotal },
+                      { label: isBg ? 'Вкарани дузпи' : 'Penalties Scored', valA: a.penaltiesScored, valB: b.penaltiesScored },
+                    ].filter((m) => isPositiveStat(m.valA) && isPositiveStat(m.valB));
+
+                    return (
+                      <div className="space-y-2.5">
+                        {metrics.map((m, idx) => {
+                          const numA = Number(m.valA || 0);
+                          const numB = Number(m.valB || 0);
+                          const sum = numA + numB || 1;
+                          const pctA = Math.round((numA / sum) * 100);
+                          const pctB = 100 - pctA;
+                          const aWins = m.lowerIsBetter ? numA < numB : numA > numB;
+                          const bWins = m.lowerIsBetter ? numB < numA : numB > numA;
+
+                          return (
+                            <div
+                              key={idx}
+                              className="p-3 rounded-xl bg-[#080e16] border border-[#152232] space-y-1.5"
+                            >
+                              <div className="flex items-center justify-between text-xs font-mono">
+                                <span
+                                  className={`font-black ${
+                                    aWins ? 'text-[#43f08a] text-sm' : 'text-neutral-300'
+                                  }`}
+                                >
+                                  {numA}
+                                  {m.suffix || ''}
+                                </span>
+                                <span className="font-sans font-bold text-white text-center">
+                                  {m.label}
+                                </span>
+                                <span
+                                  className={`font-black ${
+                                    bWins ? 'text-cyan-300 text-sm' : 'text-neutral-300'
+                                  }`}
+                                >
+                                  {numB}
+                                  {m.suffix || ''}
+                                </span>
+                              </div>
+                              <div className="h-2 rounded-full bg-[#111c2a] overflow-hidden flex">
+                                <div
+                                  className="h-full bg-[#43f08a] transition-all"
+                                  style={{ width: `${pctA}%` }}
+                                />
+                                <div
+                                  className="h-full bg-cyan-400 transition-all"
+                                  style={{ width: `${pctB}%` }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* MODE 2: PLAYER VS PLAYER COMPARISON */}
+          {compareMode === 'players' && (
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 p-4 rounded-xl bg-[#080e16] border border-[#162232]">
+                <div>
+                  <label className="text-[11px] font-mono text-[#43f08a] uppercase font-bold block mb-1.5">
+                    1. {language === 'bg' ? `Играч 1 (от ${teamName}):` : `Player 1 (from ${teamName}):`}
+                  </label>
+                  <select
+                    value={comparePlayerAId}
+                    onChange={(e) => setComparePlayerAId(Number(e.target.value))}
+                    className="w-full px-3 py-2 rounded-xl bg-[#0b131e] border border-[#1e3045] text-xs font-bold text-white focus:outline-none focus:border-[#43f08a]"
+                  >
+                    {squad.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({positionLabel(p.position)})
+                        {p.stats?.goals ? ` · ⚽ ${p.stats.goals}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="text-[11px] font-mono text-cyan-300 uppercase font-bold block mb-1.5">
+                    2. {language === 'bg' ? `Играч 2 (от ${teamName}):` : `Player 2 (from ${teamName}):`}
+                  </label>
+                  <select
+                    value={extPlayerBStats ? '' : comparePlayerBId}
+                    onChange={(e) => {
+                      setExtPlayerBStats(null);
+                      setComparePlayerBId(Number(e.target.value));
+                    }}
+                    className="w-full px-3 py-2 rounded-xl bg-[#0b131e] border border-[#1e3045] text-xs font-bold text-white focus:outline-none focus:border-cyan-400"
+                  >
+                    {squad.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({positionLabel(p.position)})
+                        {p.stats?.goals ? ` · ⚽ ${p.stats.goals}` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="relative">
+                  <label className="text-[11px] font-mono text-amber-300 uppercase font-bold block mb-1.5">
+                    3. {language === 'bg' ? 'Или потърси Играч 2 от всеки друг отбор:' : 'Or search Player 2 from any club:'}
+                  </label>
+                  <input
+                    type="text"
+                    value={extPlayerQuery}
+                    onChange={(e) => setExtPlayerQuery(e.target.value)}
+                    placeholder={
+                      language === 'bg'
+                        ? '🔍 Напиши име (напр. Salah, Haaland, Mbappe)...'
+                        : '🔍 Search player (e.g. Salah, Haaland, Mbappe)...'
+                    }
+                    className="w-full px-3 py-2 rounded-xl bg-[#0b131e] border border-[#1e3045] text-xs text-white placeholder-[#8f9cae] focus:outline-none focus:border-amber-400"
+                  />
+                  {extPlayerSearching && (
+                    <div className="text-[11px] text-amber-300 font-mono mt-1">
+                      {language === 'bg' ? 'Търсене на играч...' : 'Searching player...'}
+                    </div>
+                  )}
+                  {extPlayerResults.length > 0 && (
+                    <div className="absolute left-0 right-0 top-full mt-1 z-30 rounded-xl bg-[#08111c] border border-amber-400/50 shadow-2xl max-h-56 overflow-y-auto divide-y divide-[#142234]">
+                      {extPlayerResults.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => loadExternalComparisonPlayerB(p.id, p.name)}
+                          className="w-full px-3 py-2 text-left hover:bg-[#102033] flex items-center justify-between gap-2 text-xs cursor-pointer"
+                        >
+                          <div className="flex items-center gap-2">
+                            <img src={p.photo} alt={p.name} className="w-6 h-6 rounded-full object-cover" />
+                            <span className="font-bold text-white">{p.fullName || p.name}</span>
+                          </div>
+                          {p.position && <span className="text-[10px] text-[#8f9cae]">{p.position}</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {extPlayerBLoading && (
+                <div className="p-6 text-center text-xs font-mono text-amber-300">
+                  {language === 'bg' ? 'Зареждане на статистика за избрания играч...' : 'Loading player statistics...'}
+                </div>
+              )}
+
+              {(() => {
+                const pAObj = squad.find((p) => p.id === comparePlayerAId) || squad[0];
+                const pBObj = squad.find((p) => p.id === comparePlayerBId) || squad[1] || squad[0];
+                const stA = pAObj?.stats;
+                const stB = extPlayerBStats || pBObj?.stats;
+                if (!pAObj || (!pBObj && !extPlayerBStats)) return null;
+
+                const isBg = language === 'bg';
+                const pBName = extPlayerBStats ? extPlayerBStats.name : pBObj.name;
+                const pBPhoto = extPlayerBStats ? extPlayerBStats.photo : pBObj.photo;
+                const pBPos = extPlayerBStats ? extPlayerBStats.position : pBObj.position;
+                const pBClubLabel = extPlayerBStats ? extPlayerBClub : teamName;
+
+                const playerMetrics: Array<{
+                  label: string;
+                  valA: number | null | undefined;
+                  valB: number | null | undefined;
+                  suffix?: string;
+                }> = [
+                  { label: isBg ? 'Среден Рейтинг' : 'Average Rating', valA: stA?.rating, valB: stB?.rating },
+                  { label: isBg ? 'Изиграни мачове' : 'Appearances', valA: stA?.appearances, valB: stB?.appearances },
+                  { label: isBg ? 'Мачове като титуляр' : 'Lineups (Starts)', valA: stA?.lineups, valB: stB?.lineups },
+                  { label: isBg ? 'Изиграни минути' : 'Minutes Played', valA: stA?.minutes, valB: stB?.minutes, suffix: "'" },
+                  { label: isBg ? 'Отбелязани голове' : 'Goals Scored', valA: stA?.goals, valB: stB?.goals },
+                  { label: isBg ? 'Голови асистенции' : 'Goal Assists', valA: stA?.assists, valB: stB?.assists },
+                  { label: isBg ? 'Общо удари' : 'Total Shots', valA: stA?.shotsTotal, valB: stB?.shotsTotal },
+                  { label: isBg ? 'Точни удари в очертанията' : 'Shots on Target', valA: stA?.shotsOn, valB: stB?.shotsOn },
+                  { label: isBg ? 'Неточни удари извън вратата' : 'Shots off Target', valA: stA?.shotsOff, valB: stB?.shotsOff },
+                  { label: isBg ? 'Ключови пасове (Голови шансове)' : 'Key Passes', valA: stA?.passesKey, valB: stB?.passesKey },
+                  { label: isBg ? 'Общо пасове' : 'Total Passes', valA: stA?.passesTotal, valB: stB?.passesTotal },
+                  { label: isBg ? 'Точност на пасовете (%)' : 'Pass Accuracy (%)', valA: stA?.passesAccuracy, valB: stB?.passesAccuracy, suffix: '%' },
+                  { label: isBg ? 'Успешни дрибъли' : 'Successful Dribbles', valA: stA?.dribblesSuccess, valB: stB?.dribblesSuccess },
+                  { label: isBg ? 'Опити за дрибъл' : 'Dribble Attempts', valA: stA?.dribblesAttempts, valB: stB?.dribblesAttempts },
+                  { label: isBg ? 'Шпагати / Отнети топки' : 'Tackles', valA: stA?.tacklesTotal, valB: stB?.tacklesTotal },
+                  { label: isBg ? 'Пресечени пасове' : 'Interceptions', valA: stA?.interceptions, valB: stB?.interceptions },
+                  { label: isBg ? 'Блокирани удари' : 'Blocks', valA: stA?.blocks, valB: stB?.blocks },
+                  { label: isBg ? 'Спечелени единоборства' : 'Duels Won', valA: stA?.duelsWon, valB: stB?.duelsWon },
+                  { label: isBg ? 'Спечелени фалове' : 'Fouls Drawn', valA: stA?.foulsDrawn, valB: stB?.foulsDrawn },
+                  { label: isBg ? 'Извършени фалове' : 'Fouls Committed', valA: stA?.foulsCommitted, valB: stB?.foulsCommitted },
+                  { label: isBg ? 'Вратарски спасявания' : 'Goalkeeper Saves', valA: stA?.saves, valB: stB?.saves },
+                  { label: isBg ? 'Вкарани дузпи' : 'Penalties Scored', valA: stA?.penaltiesScored, valB: stB?.penaltiesScored },
+                  { label: isBg ? 'Жълти картони' : 'Yellow Cards', valA: stA?.yellowCards, valB: stB?.yellowCards },
+                  { label: isBg ? 'Червени картони' : 'Red Cards', valA: stA?.redCards, valB: stB?.redCards },
+                ].filter((m) => isPositiveStat(m.valA) || isPositiveStat(m.valB));
+
+                return (
+                  <div className="space-y-4">
+                    <div className="grid grid-cols-2 gap-4 p-4 rounded-xl bg-gradient-to-r from-[#091c16] via-[#0a1420] to-[#0a1a28] border border-[#1d3147]">
+                      <div className="flex items-center gap-3">
+                        <img
+                          src={pAObj.photo}
+                          alt={pAObj.name}
+                          className="w-12 h-12 rounded-full object-cover border border-[#43f08a]"
+                        />
+                        <div>
+                          <div className="text-sm sm:text-base font-black text-[#43f08a]">
+                            {pAObj.name}
+                          </div>
+                          <div className="text-[11px] text-[#8f9cae]">
+                            {teamName} · {positionLabel(pAObj.position)}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-end gap-3 text-right">
+                        <div>
+                          <div className="text-sm sm:text-base font-black text-cyan-300">
+                            {pBName}
+                          </div>
+                          <div className="text-[11px] text-[#8f9cae]">
+                            {pBClubLabel} · {positionLabel(pBPos)}
+                          </div>
+                        </div>
+                        <img
+                          src={pBPhoto}
+                          alt={pBName}
+                          className="w-12 h-12 rounded-full object-cover border border-cyan-400"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {playerMetrics.map((m, idx) => {
+                        const hasA = isPositiveStat(m.valA);
+                        const hasB = isPositiveStat(m.valB);
+                        const numA = hasA ? Number(m.valA) : 0;
+                        const numB = hasB ? Number(m.valB) : 0;
+                        const sum = numA + numB || 1;
+                        const pctA = Math.round((numA / sum) * 100);
+                        const pctB = 100 - pctA;
+
+                        return (
+                          <div
+                            key={idx}
+                            className="p-3 rounded-xl bg-[#080e16] border border-[#152232] space-y-1.5"
+                          >
+                            <div className="flex items-center justify-between text-xs font-mono">
+                              <span
+                                className={`font-black ${
+                                  numA > numB ? 'text-[#43f08a] text-sm' : 'text-neutral-300'
+                                }`}
+                              >
+                                {hasA ? `${numA}${m.suffix || ''}` : ''}
+                              </span>
+                              <span className="font-sans font-bold text-white text-center">
+                                {m.label}
+                              </span>
+                              <span
+                                className={`font-black ${
+                                  numB > numA ? 'text-cyan-300 text-sm' : 'text-neutral-300'
+                                }`}
+                              >
+                                {hasB ? `${numB}${m.suffix || ''}` : ''}
+                              </span>
+                            </div>
+                            <div className="h-2 rounded-full bg-[#111c2a] overflow-hidden flex">
+                              <div
+                                className="h-full bg-[#43f08a] transition-all"
+                                style={{ width: `${pctA}%` }}
+                              />
+                              <div
+                                className="h-full bg-cyan-400 transition-all"
+                                style={{ width: `${pctB}%` }}
+                              />
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
         </div>
@@ -2320,11 +3755,11 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
       )}
 
       {/* =================================================================== */}
-      {/* TAB 3: FULL SQUAD & PLAYERS BY POSITION */}
+      {/* TAB 3: FULL SQUAD & PLAYERS WITH COMPLETE NON-ZERO API STATISTICS   */}
       {/* =================================================================== */}
       {!loading && subTab === 'squad' && hasSquad && (
         <div className="rounded-2xl border border-[#182434] bg-[#0b111a] p-5 space-y-4 shadow-xl">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#162232] pb-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#162232] pb-4">
             <div>
               <h3 className="text-base font-extrabold text-white">
                 👕 {teamName} — {tt.officialClubSquad} ({squad.length})
@@ -2370,65 +3805,280 @@ export const TeamDetailPage: React.FC<TeamDetailPageProps> = ({
             </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-            {filteredSquad.map((player) => (
-              <div
-                key={player.id || player.name}
-                onClick={(e) =>
-                  openPlayerProfile(
-                    {
-                      playerId: player.id || undefined,
-                      playerName: player.name,
-                      playerPhoto: player.photo || undefined,
-                      teamId: teamId || undefined,
-                      teamName,
-                      teamLogo: teamLogo || undefined,
-                      leagueId: intel?.league?.id || undefined,
-                      leagueName: intel?.league?.name || undefined,
-                      position: player.position,
-                      number: player.number,
-                    },
-                    e
-                  )
+          {/* Sort Players by Real API Metrics */}
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-mono text-[#8f9cae] mr-1">
+                {language === 'bg' ? 'Подреди играчите по:' : 'Sort players by:'}
+              </span>
+              {[
+                { key: 'default' as const, label: language === 'bg' ? 'По позиция' : 'By Position' },
+                { key: 'goals' as const, label: language === 'bg' ? '⚽ Голове & Асист.' : '⚽ Goals & Assists' },
+                { key: 'shots' as const, label: language === 'bg' ? '🥅 Удари' : '🥅 Shots' },
+                { key: 'passesKey' as const, label: language === 'bg' ? '🔑 Пасове' : '🔑 Passes' },
+                { key: 'foulsCards' as const, label: language === 'bg' ? '🟨 Фалове & Картони' : '🟨 Fouls & Cards' },
+                { key: 'rating' as const, label: language === 'bg' ? '⭐ Рейтинг' : '⭐ Rating' },
+                { key: 'minutes' as const, label: language === 'bg' ? '⏱️ Минути' : '⏱️ Minutes' },
+              ].map((s) => (
+                <button
+                  key={s.key}
+                  type="button"
+                  onClick={() => setPlayerSort(s.key)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                    playerSort === s.key
+                      ? 'bg-cyan-400 text-[#04131d]'
+                      : 'bg-[#080e16] border border-[#162232] text-[#8f9cae] hover:text-white'
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                setCompareMode('players');
+                setSubTab('compare');
+              }}
+              className="px-3 py-1.5 rounded-xl bg-[#0f291e] border border-[#22c55e]/50 text-xs font-extrabold text-[#43f08a] cursor-pointer"
+            >
+              ⚔️ {language === 'bg' ? 'Сравни двама играчи' : 'Compare Two Players'}
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            {filteredSquad.map((player) => {
+              const st = player.stats;
+              const isBg = language === 'bg';
+              const statRows: Array<{ label: string; value: string; accent?: string }> = [];
+              if (st) {
+                if (isPositiveStat(st.appearances)) {
+                  statRows.push({
+                    label: isBg ? 'Мачове (Титуляр)' : 'Matches (Starts)',
+                    value: `${st.appearances}${isPositiveStat(st.lineups) ? ` (${st.lineups})` : ''}`,
+                  });
                 }
-                className="flex items-center gap-3.5 p-3.5 rounded-xl border border-[#15202e] bg-[#080e16] hover:border-[#43f08a]/50 hover:bg-[#0c1521] transition-all cursor-pointer group"
-              >
-                <img
-                  src={player.photo}
-                  alt={player.name}
-                  loading="lazy"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                  }}
-                  className="w-12 h-12 rounded-full object-cover bg-[#111c2a] border border-[#22354a] shrink-0"
-                />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="text-sm font-extrabold text-white group-hover:text-[#43f08a] transition-colors truncate">
-                      {player.name}
-                    </span>
-                    {player.number && (
-                      <span className="px-2 py-0.5 rounded-md bg-[#111d2c] border border-[#21344a] font-mono text-xs font-black text-[#43f08a]">
-                        #{player.number}
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-xs text-[#8f9cae] flex items-center gap-2 mt-1">
-                    <span className="text-neutral-300 font-semibold">
-                      {positionLabel(player.position)}
-                    </span>
-                    {player.age && (
-                      <>
-                        <span>·</span>
-                        <span className="font-mono">
-                          {player.age} {tt.yearsOld}
+                if (isPositiveStat(st.minutes)) {
+                  statRows.push({
+                    label: isBg ? 'Изиграни минути' : 'Minutes Played',
+                    value: `${st.minutes}'`,
+                  });
+                }
+                if (isPositiveStat(st.rating)) {
+                  statRows.push({
+                    label: isBg ? 'Среден рейтинг' : 'Average Rating',
+                    value: `⭐ ${st.rating}`,
+                    accent: 'text-[#43f08a]',
+                  });
+                }
+                if (isPositiveStat(st.goals)) {
+                  statRows.push({
+                    label: isBg ? 'Голове' : 'Goals',
+                    value: `⚽ ${st.goals}`,
+                    accent: 'text-[#43f08a]',
+                  });
+                }
+                if (isPositiveStat(st.assists)) {
+                  statRows.push({
+                    label: isBg ? 'Асистенции' : 'Assists',
+                    value: `🎯 ${st.assists}`,
+                    accent: 'text-cyan-300',
+                  });
+                }
+                if (isPositiveStat(st.shotsTotal)) {
+                  statRows.push({
+                    label: isBg ? 'Общо удари' : 'Total Shots',
+                    value: `${st.shotsTotal}`,
+                  });
+                }
+                if (isPositiveStat(st.shotsOn)) {
+                  statRows.push({
+                    label: isBg ? 'Точни удари' : 'Shots on Target',
+                    value: `${st.shotsOn}`,
+                    accent: 'text-[#43f08a]',
+                  });
+                }
+                if (isPositiveStat(st.shotsOff)) {
+                  statRows.push({
+                    label: isBg ? 'Неточни удари' : 'Shots off Target',
+                    value: `${st.shotsOff}`,
+                  });
+                }
+                if (isPositiveStat(st.passesTotal)) {
+                  statRows.push({
+                    label: isBg ? 'Общо пасове' : 'Total Passes',
+                    value: `${st.passesTotal}${isPositiveStat(st.passesAccuracy) ? ` (${st.passesAccuracy}%)` : ''}`,
+                  });
+                }
+                if (isPositiveStat(st.passesKey)) {
+                  statRows.push({
+                    label: isBg ? 'Ключови пасове' : 'Key Passes',
+                    value: `${st.passesKey}`,
+                    accent: 'text-amber-300',
+                  });
+                }
+                if (isPositiveStat(st.dribblesSuccess)) {
+                  statRows.push({
+                    label: isBg ? 'Успешни дрибъли' : 'Successful Dribbles',
+                    value: `${st.dribblesSuccess}${isPositiveStat(st.dribblesAttempts) ? `/${st.dribblesAttempts}` : ''}`,
+                  });
+                }
+                if (isPositiveStat(st.tacklesTotal)) {
+                  statRows.push({
+                    label: isBg ? 'Шпагати' : 'Tackles',
+                    value: `${st.tacklesTotal}`,
+                  });
+                }
+                if (isPositiveStat(st.interceptions)) {
+                  statRows.push({
+                    label: isBg ? 'Пресечени пасове' : 'Interceptions',
+                    value: `${st.interceptions}`,
+                  });
+                }
+                if (isPositiveStat(st.duelsWon)) {
+                  statRows.push({
+                    label: isBg ? 'Спечелени единоборства' : 'Duels Won',
+                    value: `${st.duelsWon}${isPositiveStat(st.duelsTotal) ? `/${st.duelsTotal}` : ''}`,
+                  });
+                }
+                if (isPositiveStat(st.foulsCommitted)) {
+                  statRows.push({
+                    label: isBg ? 'Извършени фалове' : 'Fouls Committed',
+                    value: `${st.foulsCommitted}`,
+                    accent: 'text-amber-300',
+                  });
+                }
+                if (isPositiveStat(st.foulsDrawn)) {
+                  statRows.push({
+                    label: isBg ? 'Спечелени фалове' : 'Fouls Drawn',
+                    value: `${st.foulsDrawn}`,
+                  });
+                }
+                if (isPositiveStat(st.saves)) {
+                  statRows.push({
+                    label: isBg ? 'Вратарски спасявания' : 'Goalkeeper Saves',
+                    value: `🧤 ${st.saves}`,
+                    accent: 'text-cyan-300',
+                  });
+                }
+                if (isPositiveStat(st.penaltiesScored)) {
+                  statRows.push({
+                    label: isBg ? 'Вкарани дузпи' : 'Penalties Scored',
+                    value: `${st.penaltiesScored}`,
+                    accent: 'text-[#43f08a]',
+                  });
+                }
+                if (isPositiveStat(st.yellowCards)) {
+                  statRows.push({
+                    label: isBg ? 'Жълти картони' : 'Yellow Cards',
+                    value: `🟨 ${st.yellowCards}`,
+                    accent: 'text-yellow-300',
+                  });
+                }
+                if (isPositiveStat(st.redCards)) {
+                  statRows.push({
+                    label: isBg ? 'Червени картони' : 'Red Cards',
+                    value: `🟥 ${st.redCards}`,
+                    accent: 'text-rose-400',
+                  });
+                }
+              }
+
+              return (
+                <div
+                  key={player.id || player.name}
+                  onClick={(e) =>
+                    openPlayerProfile(
+                      {
+                        playerId: player.id || undefined,
+                        playerName: player.name,
+                        playerPhoto: player.photo || undefined,
+                        teamId: teamId || undefined,
+                        teamName,
+                        teamLogo: teamLogo || undefined,
+                        leagueId: intel?.league?.id || undefined,
+                        leagueName: intel?.league?.name || undefined,
+                        position: player.position,
+                        number: player.number,
+                      },
+                      e
+                    )
+                  }
+                  className="p-4 rounded-xl border border-[#15202e] bg-[#080e16] hover:border-[#43f08a]/50 hover:bg-[#0c1521] transition-all cursor-pointer group flex flex-col justify-between space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <img
+                        src={player.photo}
+                        alt={player.name}
+                        loading="lazy"
+                        onError={(e) => {
+                          e.currentTarget.style.display = 'none';
+                        }}
+                        className="w-12 h-12 rounded-full object-cover bg-[#111c2a] border border-[#22354a] shrink-0"
+                      />
+                      <div className="min-w-0">
+                        <div className="text-sm font-extrabold text-white group-hover:text-[#43f08a] transition-colors truncate">
+                          {player.name}
+                        </div>
+                        <div className="text-xs text-[#8f9cae] flex items-center gap-1.5 mt-0.5 flex-wrap">
+                          <span className="text-neutral-300 font-semibold">
+                            {positionLabel(player.position)}
+                          </span>
+                          {isPositiveStat(player.age) && (
+                            <>
+                              <span>·</span>
+                              <span className="font-mono">
+                                {player.age} {tt.yearsOld}
+                              </span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end gap-1 shrink-0">
+                      {isPositiveStat(player.number) && (
+                        <span className="px-2 py-0.5 rounded-md bg-[#111d2c] border border-[#21344a] font-mono text-xs font-black text-[#43f08a]">
+                          #{player.number}
                         </span>
-                      </>
-                    )}
+                      )}
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          if (player.id) {
+                            setComparePlayerAId(player.id);
+                            setCompareMode('players');
+                            setSubTab('compare');
+                          }
+                        }}
+                        className="px-2 py-0.5 rounded bg-[#0f291e] hover:bg-[#173d2c] border border-[#22c55e]/40 text-[10px] font-bold text-[#43f08a] cursor-pointer"
+                      >
+                        ⚔️ {isBg ? 'Сравни' : 'Compare'}
+                      </button>
+                    </div>
                   </div>
+
+                  {statRows.length > 0 && (
+                    <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 pt-2.5 border-t border-[#141f2d] text-[11px]">
+                      {statRows.map((r, rIdx) => (
+                        <div
+                          key={rIdx}
+                          className="flex items-center justify-between gap-1 bg-[#0b131e] px-2 py-1 rounded-lg border border-[#142232]"
+                        >
+                          <span className="text-[#8f9cae] truncate">{r.label}</span>
+                          <span className={`font-mono font-bold ${r.accent || 'text-white'} shrink-0`}>
+                            {r.value}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
