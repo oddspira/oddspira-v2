@@ -1032,7 +1032,7 @@ export function AdminSocialStudioTab({
 
   const download28sReelViaBlob = async (includeCover = true) => {
     const captionText =
-      'When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately.\n\n#math #statistics #datascience #probabilities';
+      'Raw implied percentages often add up to more than 100% before kickoff. Strip out the built-in overround margin to reveal a clean no-vig probability baseline and compare it against statistical models on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira';
     navigator.clipboard?.writeText(captionText).catch(() => {});
     setCopyToast('⏳ Подготвяне и сваляне на 28s MP4 Видео (9:16) + Обложка...');
     try {
@@ -1041,7 +1041,7 @@ export function AdminSocialStudioTab({
         const blob = await res.blob();
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'probability-normalization-28s-9x16.mp4';
+        a.download = 'oddspira-overround-novig-28s-9x16.mp4';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1053,7 +1053,7 @@ export function AdminSocialStudioTab({
           setTimeout(() => {
             const aCov = document.createElement('a');
             aCov.href = URL.createObjectURL(covBlob);
-            aCov.download = 'probability-normalization-28s-cover.png';
+            aCov.download = 'oddspira-overround-novig-28s-cover.png';
             document.body.appendChild(aCov);
             aCov.click();
             aCov.remove();
@@ -1061,7 +1061,7 @@ export function AdminSocialStudioTab({
         }
       }
       setCopyToast(
-        '🟢 ГОТОВО! Свали се 28s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 4-те хаштага е копиран!'
+        '🟢 ГОТОВО! Свали се 28s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 5-те хаштага е копиран!'
       );
       setTimeout(() => setCopyToast(null), 7000);
     } catch {
@@ -1079,7 +1079,7 @@ export function AdminSocialStudioTab({
               🎬 ГОТОВО ЗА СВАЛЯНЕ • 28.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
             </div>
             <div className="text-sm sm:text-base font-black text-white">
-              „WHY PERCENTAGES PASS 100%“ — 28s 9:16 Видео + 9:16 Обложка + Основен Британски Глас
+              „WHY PROBABILITIES PASS 100%“ — Overround & No-Vig Normalization (Oddspira.com + Основен Британски Глас)
             </div>
           </div>
           <button
@@ -2369,21 +2369,21 @@ export function AdminSocialStudioTab({
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-white">
-              „WHY PERCENTAGES PASS 100%“ — Чиста Математическа Нормализация (100% TikTok Safe + Основен Британски Глас)
+              „WHY PROBABILITIES PASS 100%“ — Overround & No-Vig Normalization (Oddspira.com + Основен Британски Глас)
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:04 Hook:</strong> Percentage Bar Readout (106.6%) •{' '}
-              <strong>00:04–00:11 Shot 2:</strong> Raw Percentages Summing Above 100% (+6.6% Excess) •{' '}
-              <strong>00:11–00:19 Shot 3:</strong> Proportional Normalization (÷ 1.066 → 100.0% Baseline) •{' '}
-              <strong>00:19–00:25 Shot 4:</strong> Adjusted Baseline Distribution •{' '}
-              <strong>00:25–00:28 Outro:</strong> Clean 100.0% Baseline Closing Frame
+              <strong>00:00–00:04 Hook:</strong> Why Probabilities Pass 100% (106.6% Readout) •{' '}
+              <strong>00:04–00:11 Shot 2:</strong> Raw Implied Percentages & Overround Margin (+6.6%) •{' '}
+              <strong>00:11–00:19 Shot 3:</strong> No-Vig Normalization Side-by-Side (100.0% Baseline) •{' '}
+              <strong>00:19–00:25 Shot 4:</strong> No-Vig Baseline (58.3%) vs. Statistical Model (64.0%) •{' '}
+              <strong>00:25–00:28 Outro:</strong> See full probability breakdowns on oddspira.com
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
-                📋 Готов английски текст за поста + 4 неутрални математически хаштага (без линкове и спортни думи):
+                📋 Готов английски текст за поста + 5 аналитични хаштага (без забранени хазартни думи):
               </div>
               <div className="text-white select-all">
-                When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately. #math #statistics #datascience #probabilities
+                Raw implied percentages often add up to more than 100% before kickoff. Strip out the built-in overround margin to reveal a clean no-vig probability baseline and compare it against statistical models on oddspira.com. #footballanalytics #sportsanalytics #probabilities #datascience #oddspira
               </div>
             </div>
           </div>
@@ -2407,7 +2407,7 @@ export function AdminSocialStudioTab({
                       const covBlob = await covRes.blob();
                       const aCov = document.createElement('a');
                       aCov.href = URL.createObjectURL(covBlob);
-                      aCov.download = 'probability-normalization-28s-cover.png';
+                      aCov.download = 'oddspira-overround-novig-28s-cover.png';
                       document.body.appendChild(aCov);
                       aCov.click();
                       aCov.remove();
@@ -2427,10 +2427,10 @@ export function AdminSocialStudioTab({
                 onClick={() => {
                   navigator.clipboard
                     ?.writeText(
-                      'When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately.\n\n#math #statistics #datascience #probabilities'
+                      'Raw implied percentages often add up to more than 100% before kickoff. Strip out the built-in overround margin to reveal a clean no-vig probability baseline and compare it against statistical models on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira'
                     )
                     .catch(() => {});
-                  setCopyToast('✓ Английският текст + 4-те хаштага са копирани в клипборда!');
+                  setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
                   setTimeout(() => setCopyToast(null), 4000);
                 }}
                 className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
