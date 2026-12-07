@@ -2310,21 +2310,21 @@ export function AdminSocialStudioTab({
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-white">
-              „THE NUMBERS BEHIND THE ODDS“ — Активна Zoom/Pan Хореография върху Реалния Скрийншот
+              „WHY PERCENTAGES PASS 100%“ — Чиста Математическа Нормализация (100% TikTok Safe + Основен Британски Глас)
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:04 Hook:</strong> Focused Zoom (1.61 vs 65.8% / +5.7% Gap) •{' '}
-              <strong>00:04–00:11 Shot 2:</strong> Market Pricing vs. No-Vig Fair Probability •{' '}
-              <strong>00:11–00:19 Shot 3:</strong> Expected Goals (λ₁ 1.99 : λ₂ 0.71) &amp; Lineup Impact •{' '}
-              <strong>00:19–00:24 Shot 4:</strong> 6×6 Scoreline Matrix •{' '}
-              <strong>00:24–00:28 Outro:</strong> Clean Closing Frame on oddspira.com
+              <strong>00:00–00:04 Hook:</strong> Percentage Bar Readout (106.6%) •{' '}
+              <strong>00:04–00:11 Shot 2:</strong> Raw Percentages Summing Above 100% (+6.6% Excess) •{' '}
+              <strong>00:11–00:19 Shot 3:</strong> Proportional Normalization (÷ 1.066 → 100.0% Baseline) •{' '}
+              <strong>00:19–00:25 Shot 4:</strong> Adjusted Baseline Distribution •{' '}
+              <strong>00:25–00:28 Outro:</strong> Clean 100.0% Baseline Closing Frame
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
-                📋 Готов английски текст за поста + 5 хаштага (100% спазени правила):
+                📋 Готов английски текст за поста + 4 неутрални математически хаштага (без линкове и спортни думи):
               </div>
               <div className="text-white select-all">
-                Market prices rarely tell the full story. Strip out the margin, model the probabilities, and explore the full 6×6 scoreline matrix on oddspira.com. #footballanalytics #sportsanalytics #probabilities #datascience #oddspira
+                When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately. #math #statistics #datascience #probabilities
               </div>
             </div>
           </div>
@@ -2332,15 +2332,15 @@ export function AdminSocialStudioTab({
           <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full lg:w-72 shrink-0">
             <a
               href="/api/admin/social-studio/download-28s-reel"
-              download="oddspira-28s-numbers-behind-the-odds.mp4"
+              download="probability-normalization-28s-9x16.mp4"
               onClick={() => {
                 navigator.clipboard
                   ?.writeText(
-                    'Market prices rarely tell the full story. Strip out the margin, model the probabilities, and explore the full 6×6 scoreline matrix on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira'
+                    'When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately.\n\n#math #statistics #datascience #probabilities'
                   )
                   .catch(() => {});
                 setCopyToast(
-                  '🟢 Свалянето на 28-секундното 9:16 MP4 видео започна + английският текст с 5-те хаштага е копиран в клипборда!'
+                  '🟢 Свалянето на 28-секундното 9:16 MP4 видео започна + английският текст с 4-те хаштага е копиран в клипборда!'
                 );
                 setTimeout(() => setCopyToast(null), 7000);
               }}
@@ -2352,7 +2352,7 @@ export function AdminSocialStudioTab({
             <div className="grid grid-cols-2 gap-2">
               <a
                 href="/api/admin/social-studio/download-28s-cover"
-                download="oddspira-28s-numbers-behind-the-odds-cover.png"
+                download="probability-normalization-28s-cover.png"
                 className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center no-underline"
               >
                 🖼️ Свали Обложка
@@ -2362,10 +2362,10 @@ export function AdminSocialStudioTab({
                 onClick={() => {
                   navigator.clipboard
                     ?.writeText(
-                      'Market prices rarely tell the full story. Strip out the margin, run a 6×6 Poisson model, and see where true match probabilities diverge on oddspira.com.\n\n#footballanalytics #sportsanalytics #probabilities #datascience #oddspira'
+                      'When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately.\n\n#math #statistics #datascience #probabilities'
                     )
                     .catch(() => {});
-                  setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
+                  setCopyToast('✓ Английският текст + 4-те хаштага са копирани в клипборда!');
                   setTimeout(() => setCopyToast(null), 4000);
                 }}
                 className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
