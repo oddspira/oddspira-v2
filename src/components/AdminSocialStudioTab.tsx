@@ -1030,10 +1030,69 @@ export function AdminSocialStudioTab({
     platformTab,
   ]);
 
+  const download28sReelViaBlob = async (includeCover = true) => {
+    const captionText =
+      'When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately.\n\n#math #statistics #datascience #probabilities';
+    navigator.clipboard?.writeText(captionText).catch(() => {});
+    setCopyToast('⏳ Подготвяне и сваляне на 28s MP4 Видео (9:16) + Обложка...');
+    try {
+      const res = await fetch('/api/admin/social-studio/download-28s-reel');
+      if (res.ok) {
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'probability-normalization-28s-9x16.mp4';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      if (includeCover) {
+        const covRes = await fetch('/api/admin/social-studio/download-28s-cover');
+        if (covRes.ok) {
+          const covBlob = await covRes.blob();
+          setTimeout(() => {
+            const aCov = document.createElement('a');
+            aCov.href = URL.createObjectURL(covBlob);
+            aCov.download = 'probability-normalization-28s-cover.png';
+            document.body.appendChild(aCov);
+            aCov.click();
+            aCov.remove();
+          }, 450);
+        }
+      }
+      setCopyToast(
+        '🟢 ГОТОВО! Свали се 28s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 4-те хаштага е копиран!'
+      );
+      setTimeout(() => setCopyToast(null), 7000);
+    } catch {
+      setCopyToast('⚠️ Грешка при сваляне — опитай пак след секунда.');
+      setTimeout(() => setCopyToast(null), 5000);
+    }
+  };
+
   if (!currentMatch) {
     return (
-      <div className="p-6 rounded-xl bg-[#0e1524] border border-[#223049] text-center text-xs font-mono text-[#94a3b8]">
-        Зареждане на реалните предстоящи мачове в Социалното Студио...
+      <div className="space-y-4">
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-[#071f17] via-[#091826] to-[#081320] border-2 border-[#43f08a] shadow-[0_0_30px_rgba(67,240,138,0.22)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="text-xs font-black text-[#43f08a] uppercase">
+              🎬 ГОТОВО ЗА СВАЛЯНЕ • 28.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
+            </div>
+            <div className="text-sm sm:text-base font-black text-white">
+              „WHY PERCENTAGES PASS 100%“ — 28s 9:16 Видео + 9:16 Обложка + Основен Британски Глас
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => download28sReelViaBlob(true)}
+            className="py-3 px-5 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] shrink-0"
+          >
+            ⬇️ СВАЛИ 28s MP4 ВИДЕО + ОБЛОЖКА (9:16)
+          </button>
+        </div>
+        <div className="p-6 rounded-xl bg-[#0e1524] border border-[#223049] text-center text-xs font-mono text-[#94a3b8]">
+          Зареждане на реалните предстоящи мачове в Социалното Студио...
+        </div>
       </div>
     );
   }
@@ -2330,33 +2389,39 @@ export function AdminSocialStudioTab({
           </div>
 
           <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full lg:w-72 shrink-0">
-            <a
-              href="/api/admin/social-studio/download-28s-reel"
-              download="probability-normalization-28s-9x16.mp4"
-              onClick={() => {
-                navigator.clipboard
-                  ?.writeText(
-                    'When raw percentages add up to more than 100%, proportional normalization scales every share back to a clean, level 100% baseline so distributions can be compared accurately.\n\n#math #statistics #datascience #probabilities'
-                  )
-                  .catch(() => {});
-                setCopyToast(
-                  '🟢 Свалянето на 28-секундното 9:16 MP4 видео започна + английският текст с 4-те хаштага е копиран в клипборда!'
-                );
-                setTimeout(() => setCopyToast(null), 7000);
-              }}
-              className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] no-underline flex items-center justify-center gap-2"
+            <button
+              type="button"
+              onClick={() => download28sReelViaBlob(true)}
+              className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] flex items-center justify-center gap-2"
             >
               <span>⬇️ СВАЛИ 28s MP4 ВИДЕО (9:16)</span>
-            </a>
+            </button>
 
             <div className="grid grid-cols-2 gap-2">
-              <a
-                href="/api/admin/social-studio/download-28s-cover"
-                download="probability-normalization-28s-cover.png"
-                className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center no-underline"
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const covRes = await fetch('/api/admin/social-studio/download-28s-cover');
+                    if (covRes.ok) {
+                      const covBlob = await covRes.blob();
+                      const aCov = document.createElement('a');
+                      aCov.href = URL.createObjectURL(covBlob);
+                      aCov.download = 'probability-normalization-28s-cover.png';
+                      document.body.appendChild(aCov);
+                      aCov.click();
+                      aCov.remove();
+                      setCopyToast('🖼️ 9:16 Обложката е свалена успешно!');
+                      setTimeout(() => setCopyToast(null), 4000);
+                    }
+                  } catch {
+                    // ignore
+                  }
+                }}
+                className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center cursor-pointer"
               >
                 🖼️ Свали Обложка
-              </a>
+              </button>
               <button
                 type="button"
                 onClick={() => {
