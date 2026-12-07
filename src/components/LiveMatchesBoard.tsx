@@ -1443,38 +1443,10 @@ export function LiveMatchesBoard({
     },
   });
 
-  // Quick Bet Slip state (initialized with the 3 items from the reference screenshot)
+  // Quick Bet Slip state (auto-synced with top 3 real +EV / live fixtures from API-Football)
   const [slipOpen, setSlipOpen] = useState<boolean>(true);
   const [slipStake, setSlipStake] = useState<number>(100);
-  const [slipItems, setSlipItems] = useState<SlipItem[]>([
-    {
-      id: 'slip-1',
-      matchId: 'match-leverkusen-roma',
-      matchTitle: 'Bayer Leverkusen vs AS Roma',
-      market: 'Total Goals',
-      selection: 'Over 2.5 Goals',
-      odds: 1.78,
-      evPercent: 10.4,
-    },
-    {
-      id: 'slip-2',
-      matchId: 'match-mancity-youngboys',
-      matchTitle: 'Man City vs Young Boys',
-      market: 'Full Time Result',
-      selection: 'Man City',
-      odds: 1.32,
-      evPercent: 6.9,
-    },
-    {
-      id: 'slip-3',
-      matchId: 'match-sporting-sturm',
-      matchTitle: 'Sporting CP vs Sturm Graz',
-      market: 'Total Goals',
-      selection: 'Over 1.5 Goals',
-      odds: 1.45,
-      evPercent: 7.3,
-    },
-  ]);
+  const [slipItems, setSlipItems] = useState<SlipItem[]>([]);
 
   // My Bets sidebar sub-tab ('live' | 'cashout' | 'settled')
   const [myBetsTab, setMyBetsTab] = useState<'live' | 'cashout' | 'settled'>('live');
@@ -1486,18 +1458,32 @@ export function LiveMatchesBoard({
   // Sync initial Quick Bet Slip with top 3 real matches when real API-Football fixtures load
   useEffect(() => {
     if (slipSyncedWithLive || matches.length === 0) return;
-    const hasRealApiFixtures = matches.some((m) => /^\d+$/.test(String(m.id).replace(/^apif-/, '')));
+    const hasRealApiFixtures = matches.some((m) =>
+      /^\d+$/.test(String(m.id).replace(/^api-|^apif-/, ''))
+    );
     if (!hasRealApiFixtures) return;
-    const topReal = matches.slice(0, 3);
-    if (topReal.length > 0) {
+    const realMatches = matches.filter((m) =>
+      /^\d+$/.test(String(m.id).replace(/^api-|^apif-/, ''))
+    );
+    const prioritized = [
+      ...realMatches.filter((m) => m.valueBetDetected && m.status !== 'FINISHED'),
+      ...realMatches.filter((m) => !m.valueBetDetected && m.status !== 'FINISHED'),
+      ...realMatches,
+    ];
+    const uniqueTop: Match[] = [];
+    for (const m of prioritized) {
+      if (!uniqueTop.some((u) => u.id === m.id)) uniqueTop.push(m);
+      if (uniqueTop.length >= 3) break;
+    }
+    if (uniqueTop.length > 0) {
       setSlipItems(
-        topReal.map((m, idx) => ({
+        uniqueTop.map((m, idx) => ({
           id: `slip-real-${m.id}-${idx}`,
           matchId: m.id,
           matchTitle: `${m.homeTeam} vs ${m.awayTeam}`,
           market:
             m.valueBetDetected?.selection === 'over25'
-              ? 'Over/Under 2.5'
+              ? 'Total Goals'
               : m.valueBetDetected
               ? 'Value Edge (1X2)'
               : 'Full Time Result',
