@@ -711,8 +711,6 @@ async function synthesizeMainVoiceover() {
 
   const synthesized = [];
 
-  const targetSlotDurations = [3.75, 5.75, 5.75, 6.25, 7.65, 1.95];
-
   for (let i = 0; i < sentenceTexts.length; i++) {
     const text = sentenceTexts[i];
     const rawPath = path.join(TMP_DIR, `vo_raw_${i}.mp3`);
@@ -755,28 +753,14 @@ async function synthesizeMainVoiceover() {
       }
     }
 
-    // First trim redundant leading/trailing/internal pauses
-    const trimmedPath = path.join(TMP_DIR, `vo_trimmed_${i}.wav`);
+    // 100% NATURAL SPEAKER TEMPO (atempo=1.00 — zero speed-up, pure studio voice!)
+    const pacedPath = path.join(TMP_DIR, `vo_natural_${i}.wav`);
     execFileSync('ffmpeg', [
       '-y',
       '-i',
       rawPath,
       '-af',
-      'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB:stop_periods=-1:stop_duration=0.14:stop_threshold=-42dB',
-      trimmedPath,
-    ]);
-
-    const trimmedDur = getAudioDurationSec(trimmedPath);
-    const targetDur = targetSlotDurations[i];
-    const ratio = Math.min(1.92, Math.max(1.0, trimmedDur / targetDur));
-
-    const pacedPath = path.join(TMP_DIR, `vo_paced_${i}.wav`);
-    execFileSync('ffmpeg', [
-      '-y',
-      '-i',
-      trimmedPath,
-      '-af',
-      `atempo=${ratio.toFixed(3)},aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo`,
+      'aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo',
       pacedPath,
     ]);
 
@@ -812,28 +796,29 @@ async function main() {
     buildEditorialCoverImage();
   }
 
-  console.log('Synthesizing English voiceover with official main voice (en_uk_003)...');
+  console.log('Synthesizing English voiceover at 100% natural tempo with official main voice (en_uk_003)...');
   const voSentences = await synthesizeMainVoiceover();
 
-  // Exact 34.0s Shot Plan:
-  // 00:00–00:04 (4.0s): Hook
-  // 00:04–00:10 (6.0s = 3.0s + 3.0s): 1st Half Goal pick (Swansea vs Bolton 88.7%, 10/10, 1.79 avg 1H)
-  // 00:10–00:16 (6.0s = 3.0s + 3.0s): Over 9.5 Corners pick (Swansea vs Bolton 88.0%, 10/10, 12.0 corners)
-  // 00:16–00:22 (6.0s = 3.0s + 3.0s): Over 2.5 Goals picks (Swansea vs Bolton 77.8% & West Brom vs Cardiff 72.9%)
-  // 00:22–00:29 (7.0s = 3.5s + 3.5s): BTTS Yes picks (Swansea vs Bolton 77.9% & Ascoli vs Juve Stabia 66.2%)
-  // 00:29–00:34 (5.0s): Branded Oddspira closing frame ("Full breakdown on oddspira.com")
-  const d0 = 4.0;
-  const d1A = 3.0;
-  const d1B = 3.0;
-  const d2A = 3.0;
-  const d2B = 3.0;
-  const d3A = 3.0;
-  const d3B = 3.0;
-  const d4A = 3.5;
-  const d4B = 3.5;
-  const d5 = 5.0;
-  const totalVideoSec = 34.0;
-  console.log('Exact Shot Plan total video duration:', totalVideoSec, 'seconds');
+  // Set each visual shot duration to the exact natural speech duration + a natural 0.25s breath between sentences!
+  const breath = 0.25;
+  const d0 = Number((voSentences[0].dur + 0.30).toFixed(2));
+  const d1 = Number((voSentences[1].dur + breath).toFixed(2));
+  const d2 = Number((voSentences[2].dur + breath).toFixed(2));
+  const d3 = Number((voSentences[3].dur + breath).toFixed(2));
+  const d4 = Number((voSentences[4].dur + breath).toFixed(2));
+  const d5 = Number((voSentences[5].dur + 0.45).toFixed(2));
+
+  const d1A = Number((d1 / 2).toFixed(2));
+  const d1B = Number((d1 - d1A).toFixed(2));
+  const d2A = Number((d2 / 2).toFixed(2));
+  const d2B = Number((d2 - d2A).toFixed(2));
+  const d3A = Number((d3 / 2).toFixed(2));
+  const d3B = Number((d3 - d3A).toFixed(2));
+  const d4A = Number((d4 / 2).toFixed(2));
+  const d4B = Number((d4 - d4A).toFixed(2));
+
+  const totalVideoSec = Number((d0 + d1 + d2 + d3 + d4 + d5).toFixed(2));
+  console.log('Natural speech total video duration:', totalVideoSec, 'seconds');
 
   const segments = [
     // Shot 1: Hook (zooming onto Oddspira radar tabs from attached screenshots)
@@ -1018,44 +1003,42 @@ async function main() {
     },
   ];
 
-  const silentMp4 = path.join(TMP_DIR, 'silent_top6.mp4');
-  if (!fs.existsSync(silentMp4) || fs.statSync(silentMp4).size < 100000) {
-    const segFiles = [];
-    for (const seg of segments) {
-      console.log('Rendering segment', seg.segIdx, seg.topHeadline, `(${seg.durationSec}s)`);
-      segFiles.push(render916Segment(seg));
-    }
-
-    const concatTxt = path.join(TMP_DIR, 'segments.txt');
-    fs.writeFileSync(
-      concatTxt,
-      segFiles.map((f) => `file '${f}'`).join('\n'),
-      'utf8'
-    );
-
-    execFileSync('ffmpeg', [
-      '-y',
-      '-f',
-      'concat',
-      '-safe',
-      '0',
-      '-i',
-      concatTxt,
-      '-c',
-      'copy',
-      silentMp4,
-    ]);
+  const silentMp4 = path.join(TMP_DIR, 'silent_top6_natural.mp4');
+  const segFiles = [];
+  for (const seg of segments) {
+    console.log('Rendering segment', seg.segIdx, seg.topHeadline, `(${seg.durationSec}s)`);
+    segFiles.push(render916Segment(seg));
   }
 
-  // Align each voiceover sentence to its shot window and ensure zero overlap & zero dead air in 00:32-00:34
-  const nominalStarts = [0.1, 4.02, 9.95, 15.88, 22.25, 31.55];
-  const shotStartTimes = [];
-  let prevEnd = 0;
-  for (let i = 0; i < voSentences.length; i++) {
-    const startSec = Math.max(nominalStarts[i], prevEnd + 0.14);
-    shotStartTimes.push(startSec);
-    prevEnd = startSec + voSentences[i].dur;
-  }
+  const concatTxt = path.join(TMP_DIR, 'segments_natural.txt');
+  fs.writeFileSync(
+    concatTxt,
+    segFiles.map((f) => `file '${f}'`).join('\n'),
+    'utf8'
+  );
+
+  execFileSync('ffmpeg', [
+    '-y',
+    '-f',
+    'concat',
+    '-safe',
+    '0',
+    '-i',
+    concatTxt,
+    '-c',
+    'copy',
+    silentMp4,
+  ]);
+
+  // Align each voiceover sentence to the exact start of its visual shot
+  const shotStartTimes = [
+    0.12,
+    d0 + 0.08,
+    d0 + d1 + 0.08,
+    d0 + d1 + d2 + 0.08,
+    d0 + d1 + d2 + d3 + 0.08,
+    d0 + d1 + d2 + d3 + d4 + 0.10,
+  ];
 
   const inputArgs = ['-y', '-i', silentMp4];
   const filterParts = [];

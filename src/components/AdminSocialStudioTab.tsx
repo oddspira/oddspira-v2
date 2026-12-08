@@ -1034,14 +1034,14 @@ export function AdminSocialStudioTab({
     const captionText =
       "Today's top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com.\n\n#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira";
     navigator.clipboard?.writeText(captionText).catch(() => {});
-    setCopyToast('⏳ Подготвяне и сваляне на 34s MP4 Видео (9:16) + Обложка...');
+    setCopyToast('⏳ Подготвяне и сваляне на 58s MP4 Видео (9:16, 100% нормален говор) + Обложка...');
     try {
       const res = await fetch('/api/admin/social-studio/download-28s-reel');
       if (res.ok) {
         const blob = await res.blob();
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'oddspira-top6-picks-34s-9x16.mp4';
+        a.download = 'oddspira-top6-picks-58s-9x16.mp4';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1061,7 +1061,7 @@ export function AdminSocialStudioTab({
         }
       }
       setCopyToast(
-        '🟢 ГОТОВО! Свали се 34s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 5-те хаштага е копиран!'
+        '🟢 ГОТОВО! Свали се 58s MP4 Видео (9:16, 100% нормален говор) + Обложката + английският текст с 5-те хаштага е копиран!'
       );
       setTimeout(() => setCopyToast(null), 7000);
     } catch {
@@ -1076,10 +1076,10 @@ export function AdminSocialStudioTab({
         <div className="p-4 rounded-2xl bg-gradient-to-r from-[#071f17] via-[#091826] to-[#081320] border-2 border-[#43f08a] shadow-[0_0_30px_rgba(67,240,138,0.22)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="text-xs font-black text-[#43f08a] uppercase">
-              🎬 ГОТОВО ЗА СВАЛЯНЕ • 34.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
+              🎬 ГОТОВО ЗА СВАЛЯНЕ • 57.7 СЕКУНДИ (100% НОРМАЛЕН ГОВОР) • 9:16 FULL HD (1080×1920)
             </div>
             <div className="text-sm sm:text-base font-black text-white">
-              „TODAY’S TOP 6 PICKS BY PROBABILITY“ — Oddspira.com (34s 9:16 Видео от твоите скрийншоти + Обложка + Основен Британски Глас)
+              „TODAY’S TOP 6 PICKS BY PROBABILITY“ — Oddspira.com (58s 9:16 Видео с нормално темпо на спийкъра + Обложка)
             </div>
           </div>
           <button
@@ -1087,7 +1087,7 @@ export function AdminSocialStudioTab({
             onClick={() => download28sReelViaBlob(true)}
             className="py-3 px-5 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] shrink-0"
           >
-            ⬇️ СВАЛИ 34s MP4 ВИДЕО + ОБЛОЖКА (9:16)
+            ⬇️ СВАЛИ 58s MP4 ВИДЕО + ОБЛОЖКА (9:16)
           </button>
         </div>
         <div className="p-6 rounded-xl bg-[#0e1524] border border-[#223049] text-center text-xs font-mono text-[#94a3b8]">
@@ -2362,22 +2362,22 @@ export function AdminSocialStudioTab({
           <div className="space-y-1.5 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-md bg-[#43f08a] text-[#04130a] font-black text-[11px] uppercase">
-                🎬 ГОТОВО ЗА СВАЛЯНЕ • 34.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
+                🎬 ГОТОВО ЗА СВАЛЯНЕ • 57.7 СЕКУНДИ (100% НОРМАЛЕН ГОВОР 1.00x) • 9:16 FULL HD
               </span>
               <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-black text-[11px]">
-                🇬🇧 ОФИЦИАЛЕН БРИТАНСКИ ГЛАС (en_uk_003) + ТВОИТЕ СКРИЙНШОТИ
+                🇬🇧 ОФИЦИАЛЕН БРИТАНСКИ ГЛАС (en_uk_003 БЕЗ ЗАБЪРЗВАНЕ) + ТВОИТЕ СКРИЙНШОТИ
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-white">
               „TODAY’S TOP 6 PICKS BY PROBABILITY“ — Oddspira.com (1st Half Goal, Over 9.5 Corners, Over 2.5 Goals, BTTS Yes)
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:04 Hook:</strong> Today’s Top 6 Picks by Probability •{' '}
-              <strong>00:04–00:10 1st Half Goal:</strong> Swansea vs Bolton (88.7%, 10/10, 1.79 avg 1H) •{' '}
-              <strong>00:10–00:16 Over 9.5 Corners:</strong> Swansea vs Bolton (88.0%, 10/10, 12.0 corners) •{' '}
-              <strong>00:16–00:22 Over 2.5 Goals:</strong> Swansea vs Bolton (77.8%, 9/10) &amp; West Brom vs Cardiff (72.9%, 8/10) •{' '}
-              <strong>00:22–00:29 BTTS Yes:</strong> Swansea vs Bolton (77.9%, 9/10) &amp; Ascoli vs Juve Stabia (66.2%, 7/10, 18:15) •{' '}
-              <strong>00:29–00:34 Outro:</strong> Full breakdown on oddspira.com
+              <strong>00:00–00:06 Hook:</strong> Today’s Top 6 Picks by Probability •{' '}
+              <strong>00:06–00:17 1st Half Goal:</strong> Swansea vs Bolton (88.7%, 10/10, 1.79 avg 1H) •{' '}
+              <strong>00:17–00:27 Over 9.5 Corners:</strong> Swansea vs Bolton (88.0%, 10/10, 12.0 corners) •{' '}
+              <strong>00:27–00:42 Over 2.5 Goals:</strong> Swansea vs Bolton (77.8%, 9/10) &amp; West Brom vs Cardiff (72.9%, 8/10) •{' '}
+              <strong>00:42–00:55 BTTS Yes:</strong> Swansea vs Bolton (77.9%, 9/10) &amp; Ascoli vs Juve Stabia (66.2%, 7/10, 18:15) •{' '}
+              <strong>00:55–00:58 Outro:</strong> Full breakdown on oddspira.com
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
@@ -2395,7 +2395,7 @@ export function AdminSocialStudioTab({
               onClick={() => download28sReelViaBlob(true)}
               className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] flex items-center justify-center gap-2"
             >
-              <span>⬇️ СВАЛИ 34s MP4 ВИДЕО (9:16)</span>
+              <span>⬇️ СВАЛИ 58s MP4 ВИДЕО (9:16)</span>
             </button>
 
             <div className="grid grid-cols-2 gap-2">
