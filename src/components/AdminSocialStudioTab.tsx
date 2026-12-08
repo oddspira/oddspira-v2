@@ -2389,55 +2389,83 @@ export function AdminSocialStudioTab({
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full lg:w-72 shrink-0">
-            <button
-              type="button"
-              onClick={() => download28sReelViaBlob(true)}
-              className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] flex items-center justify-center gap-2"
-            >
-              <span>⬇️ СВАЛИ 58s MP4 ВИДЕО (9:16)</span>
-            </button>
-
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={async () => {
-                  try {
-                    const covRes = await fetch('/api/admin/social-studio/download-28s-cover');
-                    if (covRes.ok) {
-                      const covBlob = await covRes.blob();
-                      const aCov = document.createElement('a');
-                      aCov.href = URL.createObjectURL(covBlob);
-                      aCov.download = 'oddspira-top6-picks-cover.png';
-                      document.body.appendChild(aCov);
-                      aCov.click();
-                      aCov.remove();
-                      setCopyToast('🖼️ 9:16 Обложката е свалена успешно!');
-                      setTimeout(() => setCopyToast(null), 4000);
-                    }
-                  } catch {
-                    // ignore
+          <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto shrink-0">
+            {/* Мини преглед на новата бомбастична 9:16 обложка */}
+            <img
+              src="/oddspira-28s-numbers-behind-the-odds-cover.png?v=top6bombastic"
+              alt="Today's Top 6 Picks 9:16 Cover"
+              title="Кликни за сваляне на новата бомбастична 9:16 обложка (1080x1920)"
+              onClick={async () => {
+                try {
+                  const covRes = await fetch('/api/admin/social-studio/download-28s-cover');
+                  if (covRes.ok) {
+                    const covBlob = await covRes.blob();
+                    const aCov = document.createElement('a');
+                    aCov.href = URL.createObjectURL(covBlob);
+                    aCov.download = 'oddspira-top6-picks-cover.png';
+                    document.body.appendChild(aCov);
+                    aCov.click();
+                    aCov.remove();
+                    setCopyToast('🖼️ Бомбастичната 9:16 обложка (1080x1920) е свалена успешно!');
+                    setTimeout(() => setCopyToast(null), 4000);
                   }
-                }}
-                className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center cursor-pointer"
-              >
-                🖼️ Свали Обложка
-              </button>
+                } catch {
+                  // ignore
+                }
+              }}
+              className="w-24 sm:w-28 h-auto rounded-xl border-2 border-[#43f08a] shadow-[0_0_25px_rgba(67,240,138,0.35)] shrink-0 cursor-pointer hover:scale-105 transition-transform"
+            />
+
+            <div className="flex flex-col sm:flex-row lg:flex-col gap-2.5 w-full lg:w-72 shrink-0">
               <button
                 type="button"
-                onClick={() => {
-                  navigator.clipboard
-                    ?.writeText(
-                      "Today's top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com.\n\n#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira"
-                    )
-                    .catch(() => {});
-                  setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
-                  setTimeout(() => setCopyToast(null), 4000);
-                }}
-                className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
+                onClick={() => download28sReelViaBlob(true)}
+                className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] flex items-center justify-center gap-2"
               >
-                📋 Копирай Поста
+                <span>⬇️ СВАЛИ 58s MP4 ВИДЕО (9:16)</span>
               </button>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      const covRes = await fetch('/api/admin/social-studio/download-28s-cover');
+                      if (covRes.ok) {
+                        const covBlob = await covRes.blob();
+                        const aCov = document.createElement('a');
+                        aCov.href = URL.createObjectURL(covBlob);
+                        aCov.download = 'oddspira-top6-picks-cover.png';
+                        document.body.appendChild(aCov);
+                        aCov.click();
+                        aCov.remove();
+                        setCopyToast('🖼️ Бомбастичната 9:16 обложка (1080x1920) е свалена успешно!');
+                        setTimeout(() => setCopyToast(null), 4000);
+                      }
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center cursor-pointer"
+                >
+                  🖼️ Свали Обложка
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard
+                      ?.writeText(
+                        "Today's top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com.\n\n#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira"
+                      )
+                      .catch(() => {});
+                    setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
+                    setTimeout(() => setCopyToast(null), 4000);
+                  }}
+                  className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
+                >
+                  📋 Копирай Поста
+                </button>
+              </div>
             </div>
           </div>
         </div>
