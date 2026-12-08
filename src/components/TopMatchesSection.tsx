@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile, openCompetitionLeague, openCalculatorTool } from './TeamBadge';
+import { QuickRadar48h } from './QuickRadar48h';
 
 interface TopMatchesSectionProps {
   language: Language;
@@ -1495,6 +1496,17 @@ export function TopMatchesSection({
 
   return (
     <div className="space-y-5">
+      {/* =================================================================== */}
+      {/* 48-HOUR QUICK RADAR: Top Teams & Real API-Football Statistical Streaks */}
+      {/* =================================================================== */}
+      <QuickRadar48h
+        language={language}
+        matches={matches}
+        setActiveTab={setActiveTab}
+        onLogBet={onLogBet}
+        onOpenMatch={(m) => (onOpenMatch ? onOpenMatch(m) : setSelectedStatsMatch(m))}
+      />
+
       {/* =================================================================== */}
       {/* ROW 1: Top Matches Today (6) | Odds & Value Insights (3) | Bet Tracker (3) */}
       {/* =================================================================== */}
