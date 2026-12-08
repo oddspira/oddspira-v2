@@ -1032,7 +1032,7 @@ export function AdminSocialStudioTab({
 
   const download28sReelViaBlob = async (includeCover = true) => {
     const captionText =
-      'Two discrete probability distributions can both sum to 100% while shifting weight across individual states. Comparing the spread in percentage points (+6.0 pp, -3.5 pp, -2.5 pp) shows how positive and negative shifts always balance out to zero net difference.\n\n#mathematics #statistics #probability #datascience';
+      'Statistical model probabilities and normalized implied baselines rarely match. Comparing both 100% distributions side by side reveals the exact percentage-point spread (+6.0 pp, -3.5 pp, -2.5 pp) across every outcome on oddspira.com.\n\n#footballanalytics #sportsanalytics #statisticalmodels #probabilities #oddspira';
     navigator.clipboard?.writeText(captionText).catch(() => {});
     setCopyToast('⏳ Подготвяне и сваляне на 28s MP4 Видео (9:16) + Обложка...');
     try {
@@ -1041,7 +1041,7 @@ export function AdminSocialStudioTab({
         const blob = await res.blob();
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'probability-distributions-spread-28s-9x16.mp4';
+        a.download = 'oddspira-model-vs-baseline-28s-9x16.mp4';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1053,7 +1053,7 @@ export function AdminSocialStudioTab({
           setTimeout(() => {
             const aCov = document.createElement('a');
             aCov.href = URL.createObjectURL(covBlob);
-            aCov.download = 'probability-distributions-spread-28s-cover.png';
+            aCov.download = 'oddspira-model-vs-baseline-28s-cover.png';
             document.body.appendChild(aCov);
             aCov.click();
             aCov.remove();
@@ -1061,7 +1061,7 @@ export function AdminSocialStudioTab({
         }
       }
       setCopyToast(
-        '🟢 ГОТОВО! Свали се 28s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 4-те хаштага е копиран!'
+        '🟢 ГОТОВО! Свали се 28s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 5-те хаштага е копиран!'
       );
       setTimeout(() => setCopyToast(null), 7000);
     } catch {
@@ -1079,7 +1079,7 @@ export function AdminSocialStudioTab({
               🎬 ГОТОВО ЗА СВАЛЯНЕ • 28.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
             </div>
             <div className="text-sm sm:text-base font-black text-white">
-              „TWO DISTRIBUTIONS, ONE SPREAD“ — Чисто Математическо Видео (100% Safe + Основен Британски Глас)
+              „MODEL VS. BASELINE: WHERE THEY DIVERGE“ — Oddspira.com (28s 9:16 Видео + Обложка + Основен Британски Глас)
             </div>
           </div>
           <button
@@ -2369,21 +2369,21 @@ export function AdminSocialStudioTab({
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-white">
-              „TWO DISTRIBUTIONS, ONE SPREAD“ — Statistical Probability Comparison (100% Safe + Основен Британски Глас)
+              „MODEL VS. BASELINE: WHERE THEY DIVERGE“ — Oddspira.com (100% Safe + Основен Британски Глас)
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:04 Hook:</strong> Two Distributions, One Spread (Side-by-Side Bars) •{' '}
-              <strong>00:04–00:11 Shot 2:</strong> Distribution A (52.0% | 28.0% | 20.0% = 100.0%) •{' '}
-              <strong>00:11–00:19 Shot 3:</strong> Distribution B (46.0% | 31.5% | 22.5%) & Gap (+6.0, -3.5, -2.5 pp) •{' '}
-              <strong>00:19–00:25 Shot 4:</strong> Net Spread Balance (0.0 pp Net Difference) •{' '}
-              <strong>00:25–00:28 Outro:</strong> Compare every percentage point clearly
+              <strong>00:00–00:04 Hook:</strong> Model vs. Baseline: Where They Diverge •{' '}
+              <strong>00:04–00:11 Shot 2:</strong> Oddspira Model (52.0 | 28.0 | 20.0%) vs. Implied Baseline (46.0 | 31.5 | 22.5%) •{' '}
+              <strong>00:11–00:19 Shot 3:</strong> Percentage-Point Spread (+6.0 pp, -3.5 pp, -2.5 pp) •{' '}
+              <strong>00:19–00:25 Shot 4:</strong> Why Two Clean 100% Distributions Give a Clearer Read •{' '}
+              <strong>00:25–00:28 Outro:</strong> Compare full model breakdowns on oddspira.com
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
-                📋 Готов английски текст за поста + 4 математически хаштага (без спортни думи, без брандове и без URL):
+                📋 Готов английски текст за поста + 5 аналитични хаштага (без забранени хазартни думи):
               </div>
               <div className="text-white select-all">
-                Two discrete probability distributions can both sum to 100% while shifting weight across individual states. Comparing the spread in percentage points (+6.0 pp, -3.5 pp, -2.5 pp) shows how positive and negative shifts always balance out to zero net difference. #mathematics #statistics #probability #datascience
+                Statistical model probabilities and normalized implied baselines rarely match. Comparing both 100% distributions side by side reveals the exact percentage-point spread (+6.0 pp, -3.5 pp, -2.5 pp) across every outcome on oddspira.com. #footballanalytics #sportsanalytics #statisticalmodels #probabilities #oddspira
               </div>
             </div>
           </div>
@@ -2407,7 +2407,7 @@ export function AdminSocialStudioTab({
                       const covBlob = await covRes.blob();
                       const aCov = document.createElement('a');
                       aCov.href = URL.createObjectURL(covBlob);
-                      aCov.download = 'probability-distributions-spread-28s-cover.png';
+                      aCov.download = 'oddspira-model-vs-baseline-28s-cover.png';
                       document.body.appendChild(aCov);
                       aCov.click();
                       aCov.remove();
@@ -2427,10 +2427,10 @@ export function AdminSocialStudioTab({
                 onClick={() => {
                   navigator.clipboard
                     ?.writeText(
-                      'Two discrete probability distributions can both sum to 100% while shifting weight across individual states. Comparing the spread in percentage points (+6.0 pp, -3.5 pp, -2.5 pp) shows how positive and negative shifts always balance out to zero net difference.\n\n#mathematics #statistics #probability #datascience'
+                      'Statistical model probabilities and normalized implied baselines rarely match. Comparing both 100% distributions side by side reveals the exact percentage-point spread (+6.0 pp, -3.5 pp, -2.5 pp) across every outcome on oddspira.com.\n\n#footballanalytics #sportsanalytics #statisticalmodels #probabilities #oddspira'
                     )
                     .catch(() => {});
-                  setCopyToast('✓ Английският текст + 4-те хаштага са копирани в клипборда!');
+                  setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
                   setTimeout(() => setCopyToast(null), 4000);
                 }}
                 className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
