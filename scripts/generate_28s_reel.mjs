@@ -3,9 +3,11 @@ import path from 'path';
 import { execFileSync } from 'child_process';
 
 const WORKSPACE = '/app/applet';
+const IMG_OVER25 = path.join(WORKSPACE, 'public/assets/aistudio/image_6c97aa85.png');
+const IMG_BTTS = path.join(WORKSPACE, 'public/assets/aistudio/image_fd8d81cf.png');
 const OUT_MP4 = path.join(WORKSPACE, 'public/oddspira-28s-numbers-behind-the-odds.mp4');
 const OUT_COVER = path.join(WORKSPACE, 'public/oddspira-28s-numbers-behind-the-odds-cover.png');
-const TMP_DIR = '/tmp/oddspira_model_vs_baseline_28s';
+const TMP_DIR = '/tmp/oddspira_top6_picks_reel';
 
 fs.mkdirSync(TMP_DIR, { recursive: true });
 
@@ -17,440 +19,571 @@ function esc(text) {
   return String(text)
     .replace(/'/g, '’')
     .replace(/\\/g, '\\\\')
-    .replace(/:/g, '\\:');
+    .replace(/:/g, '\\:')
+    .replace(/%/g, '\\%');
 }
 
 function dt(font, text, x, y, size, color) {
   return `drawtext=fontfile='${font}':text='${esc(text)}':expansion=none:x=${x}:y=${y}:fontsize=${size}:fontcolor=${color}`;
 }
 
-// 1. Build Stage 1 (1032x1140 padded to 1160x1282 -> scaled 2x to 2320x2564)
-// Focus: Oddspira Model Probability (52.0%, 28.0%, 20.0%) vs. Normalized Implied Baseline (46.0%, 31.5%, 22.5%)
-function buildStage1ModelVsBaseline() {
-  const stageOut = path.join(TMP_DIR, 'stage1_model_baseline_2320x2564.png');
+function tenDotsDraw(startX, y, greenCount) {
+  const cmds = [];
+  for (let i = 0; i < 10; i++) {
+    const cx = startX + i * 24;
+    const col = i < greenCount ? '#43f08a@1.0' : '#ef4444@0.95';
+    cmds.push(`drawbox=x=${cx}:y=${y}:w=16:h=16:color=${col}:t=fill`);
+  }
+  return cmds;
+}
 
-  const drawCommands = [
-    // Top Side-by-Side Probability Bar Readout Card (y=24..254)
-    'drawbox=x=32:y=24:w=968:h=230:color=#0a1422@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=230:color=#43f08a@0.85:t=3',
-    dt(FONT_MONO, 'ODDSPIRA MODEL VS. IMPLIED BASELINE', 64, 46, 21, '#43f08a'),
-    dt(FONT_MONO, 'BOTH NORMALIZED TO 100.0%', 618, 46, 21, '#38bdf8'),
+// 1. Stage 1 (Hook 00:00-00:04): Real Screenshot Crop of Oddspira Radar Tabs + Top 6 Picks Overview
+function buildStage1Hook() {
+  const stageOut = path.join(TMP_DIR, 'stage1_hook_2320x2564.png');
 
-    // Bar 1: Oddspira Model (52.0% | 28.0% | 20.0%)
-    dt(FONT_MONO, 'MODEL', 64, 96, 19, '#43f08a'),
-    'drawbox=x=184:y=86:w=456:h=42:color=#43f08a@0.95:t=fill',
-    dt(FONT_MONO, '52.0%', 372, 96, 21, '#050a12'),
-    'drawbox=x=644:y=86:w=244:h=42:color=#38bdf8@0.95:t=fill',
-    dt(FONT_MONO, '28.0%', 728, 96, 21, '#050a12'),
-    'drawbox=x=892:y=86:w=76:h=42:color=#a7f3d0@0.95:t=fill',
-    dt(FONT_MONO, '20%', 906, 96, 19, '#050a12'),
+  const overlayDraws = [
+    // Frame around top real screenshot (x=32, y=24, w=968, h=500)
+    'drawbox=x=28:y=20:w=976:h=508:color=#43f08a@0.95:t=3',
+    // Highlight box around the 7 radar tabs inside the real screenshot (y=130..182)
+    'drawbox=x=54:y=128:w=916:h=54:color=#43f08a@0.95:t=3',
 
-    // Bar 2: Implied Baseline (46.0% | 31.5% | 22.5%)
-    dt(FONT_MONO, 'BASELINE', 64, 152, 19, '#fbbf24'),
-    'drawbox=x=184:y=142:w=404:h=42:color=#f59e0b@0.95:t=fill',
-    dt(FONT_MONO, '46.0%', 348, 152, 21, '#050a12'),
-    'drawbox=x=592:y=142:w=276:h=42:color=#38bdf8@0.85:t=fill',
-    dt(FONT_MONO, '31.5%', 692, 152, 21, '#050a12'),
-    'drawbox=x=872:y=142:w=96:h=42:color=#fde68a@0.95:t=fill',
-    dt(FONT_MONO, '22.5%', 888, 152, 19, '#050a12'),
+    // Zoomed Crop Frame of the Radar Tabs Bar (x=32, y=546, w=968, h=110)
+    'drawbox=x=28:y=542:w=976:h=118:color=#38bdf8@0.95:t=3',
 
-    dt(FONT_MONO_REG, 'Outcome 1 Gap: +6.0 pp', 184, 206, 19, '#43f08a'),
-    dt(FONT_MONO_REG, 'Outcome 2: -3.5 pp  •  Outcome 3: -2.5 pp', 514, 206, 19, '#94a3b8'),
+    // Bottom Summary Grid: Today's 6 Highest-Probability Picks across the 4 Tabs (y=680..1116)
+    'drawbox=x=32:y=680:w=968:h=436:color=#07131f@1.0:t=fill',
+    'drawbox=x=32:y=680:w=968:h=436:color=#43f08a@0.95:t=3',
+    'drawbox=x=32:y=680:w=968:h=54:color=#0b281d@1.0:t=fill',
+    dt(FONT_MONO, 'TODAY’S TOP 6 PICKS BY POISSON MODEL PROBABILITY', 58, 697, 21, '#43f08a'),
 
-    // 3 Large High-Contrast Comparison Cards (y=278..678)
-    // Card 1: Outcome 1 (52.0% Model vs 46.0% Baseline)
-    'drawbox=x=32:y=278:w=308:h=390:color=#071e16@1.0:t=fill',
-    'drawbox=x=32:y=278:w=308:h=390:color=#43f08a@0.95:t=3',
-    'drawbox=x=32:y=278:w=308:h=54:color=#0b2e21@1.0:t=fill',
-    dt(FONT_MONO, 'OUTCOME 1 • MODEL', 56, 295, 19, '#43f08a'),
-    dt(FONT_MONO, '52.0%', 54, 375, 72, '#43f08a'),
-    dt(FONT_BOLD, 'vs 46.0% Baseline', 58, 488, 23, '#ffffff'),
-    'drawbox=x=60:y=548:w=252:h=22:color=#0e1c2e@1.0:t=fill',
-    'drawbox=x=60:y=548:w=145:h=22:color=#43f08a@1.0:t=fill',
-    dt(FONT_MONO_REG, 'Spread: +6.0 pp', 60, 598, 20, '#43f08a'),
+    // Card 1: 1st Half Goal (1 Pick)
+    'drawbox=x=54:y=752:w=450:h=164:color=#081f17@1.0:t=fill',
+    'drawbox=x=54:y=752:w=450:h=164:color=#43f08a@0.9:t=2',
+    dt(FONT_MONO, '1. 1ST HALF GOAL (1 PICK)', 74, 772, 18, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton (Today 21:45)', 74, 808, 22, '#ffffff'),
+    dt(FONT_MONO, '88.7% Model  •  10/10 (100%)', 74, 848, 22, '#43f08a'),
+    dt(FONT_MONO_REG, 'Avg 1H Goals: 1.79', 74, 882, 17, '#a7f3d0'),
 
-    // Card 2: Outcome 2 (28.0% Model vs 31.5% Baseline)
-    'drawbox=x=362:y=278:w=308:h=390:color=#091524@1.0:t=fill',
-    'drawbox=x=362:y=278:w=308:h=390:color=#38bdf8@0.9:t=3',
-    'drawbox=x=362:y=278:w=308:h=54:color=#0e2036@1.0:t=fill',
-    dt(FONT_MONO, 'OUTCOME 2 • MODEL', 386, 295, 19, '#38bdf8'),
-    dt(FONT_MONO, '28.0%', 384, 375, 72, '#ffffff'),
-    dt(FONT_BOLD, 'vs 31.5% Baseline', 388, 488, 23, '#38bdf8'),
-    'drawbox=x=390:y=548:w=252:h=22:color=#0e1c2e@1.0:t=fill',
-    'drawbox=x=390:y=548:w=78:h=22:color=#38bdf8@1.0:t=fill',
-    dt(FONT_MONO_REG, 'Spread: -3.5 pp', 390, 598, 20, '#fbbf24'),
+    // Card 2: Over 9.5 Corners (1 Pick)
+    'drawbox=x=526:y=752:w=450:h=164:color=#091728@1.0:t=fill',
+    'drawbox=x=526:y=752:w=450:h=164:color=#38bdf8@0.9:t=2',
+    dt(FONT_MONO, '2. OVER 9.5 CORNERS (1 PICK)', 546, 772, 18, '#38bdf8'),
+    dt(FONT_BOLD, 'Swansea vs Bolton (Today 21:45)', 546, 808, 22, '#ffffff'),
+    dt(FONT_MONO, '88.0% Model  •  10/10 (100%)', 546, 848, 22, '#38bdf8'),
+    dt(FONT_MONO_REG, 'Avg Corners/Match: 12.0', 546, 882, 17, '#bae6fd'),
 
-    // Card 3: Outcome 3 (20.0% Model vs 22.5% Baseline)
-    'drawbox=x=692:y=278:w=308:h=390:color=#161209@1.0:t=fill',
-    'drawbox=x=692:y=278:w=308:h=390:color=#fbbf24@0.85:t=3',
-    'drawbox=x=692:y=278:w=308:h=54:color=#241c0d@1.0:t=fill',
-    dt(FONT_MONO, 'OUTCOME 3 • MODEL', 716, 295, 19, '#fbbf24'),
-    dt(FONT_MONO, '20.0%', 714, 375, 72, '#fbbf24'),
-    dt(FONT_BOLD, 'vs 22.5% Baseline', 718, 488, 23, '#fde68a'),
-    'drawbox=x=720:y=548:w=252:h=22:color=#0e1c2e@1.0:t=fill',
-    'drawbox=x=720:y=548:w=56:h=22:color=#fbbf24@1.0:t=fill',
-    dt(FONT_MONO_REG, 'Spread: -2.5 pp', 720, 598, 20, '#fbbf24'),
+    // Card 3: Over 2.5 Goals (2 Picks)
+    'drawbox=x=54:y=932:w=450:h=164:color=#081f17@1.0:t=fill',
+    'drawbox=x=54:y=932:w=450:h=164:color=#43f08a@0.9:t=2',
+    dt(FONT_MONO, '3. OVER 2.5 GOALS (2 PICKS)', 74, 952, 18, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton  (77.8% • 9/10)', 74, 988, 20, '#ffffff'),
+    dt(FONT_BOLD, 'West Brom vs Cardiff (72.9% • 8/10)', 74, 1024, 20, '#ffffff'),
+    dt(FONT_MONO_REG, 'Avg Goals: 3.9 & 3.8 Goals/Match', 74, 1062, 17, '#a7f3d0'),
 
-    // Bottom Hero Card: Model vs Implied Baseline (y=696..1112)
-    'drawbox=x=32:y=696:w=968:h=416:color=#081722@1.0:t=fill',
-    'drawbox=x=32:y=696:w=968:h=416:color=#43f08a@0.95:t=3',
-    'drawbox=x=32:y=696:w=968:h=58:color=#0b281d@1.0:t=fill',
-    dt(FONT_MONO, 'ODDSPIRA STATISTICAL MODEL VS. IMPLIED BASELINE', 64, 715, 21, '#43f08a'),
-
-    // Left Giant Box: Oddspira Model Outcome 1 (52.0%)
-    'drawbox=x=60:y=782:w=430:h=196:color=#071e16@1.0:t=fill',
-    'drawbox=x=60:y=782:w=430:h=196:color=#43f08a@0.95:t=2',
-    dt(FONT_MONO, 'ODDSPIRA MODEL (1)', 88, 804, 21, '#43f08a'),
-    dt(FONT_MONO, '52.0%', 86, 846, 82, '#43f08a'),
-    dt(FONT_BOLD, '52.0 + 28.0 + 20.0 = 100%', 88, 940, 20, '#ffffff'),
-
-    // Right Giant Box: Normalized Implied Baseline (46.0%)
-    'drawbox=x=514:y=782:w=456:h=196:color=#161209@1.0:t=fill',
-    'drawbox=x=514:y=782:w=456:h=196:color=#fbbf24@0.95:t=2',
-    dt(FONT_MONO, 'IMPLIED BASELINE (1)', 544, 804, 21, '#fbbf24'),
-    dt(FONT_MONO, '46.0%', 540, 846, 82, '#fbbf24'),
-    dt(FONT_BOLD, '46.0 + 31.5 + 22.5 = 100%', 544, 940, 20, '#fde68a'),
-
-    // Bottom Equation Strip
-    'drawbox=x=60:y=1004:w=910:h=80:color=#0b1624@1.0:t=fill',
-    'drawbox=x=60:y=1004:w=910:h=80:color=#1e3148@1.0:t=2',
-    dt(FONT_MONO, '52.0% MODEL   vs   46.0% BASELINE   =   +6.0 pp SPREAD', '(w-text_w)/2', 1032, 23, '#ffffff')
+    // Card 4: BTTS Yes (2 Picks)
+    'drawbox=x=526:y=932:w=450:h=164:color=#161209@1.0:t=fill',
+    'drawbox=x=526:y=932:w=450:h=164:color=#fbbf24@0.9:t=2',
+    dt(FONT_MONO, '4. BTTS YES (2 PICKS)', 546, 952, 18, '#fbbf24'),
+    dt(FONT_BOLD, 'Swansea vs Bolton  (77.9% • 9/10)', 546, 988, 20, '#ffffff'),
+    dt(FONT_BOLD, 'Ascoli vs Juve Stabia (66.2% • 7/10)', 546, 1024, 20, '#ffffff'),
+    dt(FONT_MONO_REG, 'Today 21:45 & Today 18:15 Kickoffs', 546, 1062, 17, '#fde68a'),
   ];
 
-  const filterComplex = `color=c=#060b13:s=1032x1140:d=1,${drawCommands.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos`;
+  const fc = [
+    `color=c=#060b13:s=1032x1140:d=1[base]`,
+    // Real screenshot 1 cropped without browser top chrome (x=16, y=54, w=992, h=480) -> scaled to 968x500
+    `[0:v]crop=992:480:16:54,scale=968:500:flags=lanczos[ss_full]`,
+    // Real screenshot radar tabs bar crop (x=54, y=144, w=916, h=46) -> scaled to 968x110
+    `[0:v]crop=916:46:54:144,scale=968:110:flags=lanczos[ss_tabs]`,
+    `[base][ss_full]overlay=32:24[tmp1]`,
+    `[tmp1][ss_tabs]overlay=32:546[tmp2]`,
+    `[tmp2]${overlayDraws.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos[out]`,
+  ].join(';');
 
-  execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', filterComplex, '-frames:v', '1', stageOut]);
+  execFileSync('ffmpeg', [
+    '-y',
+    '-i',
+    IMG_OVER25,
+    '-filter_complex',
+    fc,
+    '-map',
+    '[out]',
+    '-frames:v',
+    '1',
+    stageOut,
+  ]);
   return stageOut;
 }
 
-// 2. Build Stage 2 (1032x1140 padded -> 2320x2564)
-// Focus: Percentage-Point Spread Readout (+6.0 pp on Outcome 1, -3.5 pp on Outcome 2, -2.5 pp on Outcome 3)
-function buildStage2SpreadReadout() {
-  const stageOut = path.join(TMP_DIR, 'stage2_spread_2320x2564.png');
+// 2. Stage 2 (00:04-00:10): 1st Half Goal Pick — Swansea vs Bolton (Today 21:45) — 88.7% Poisson, 10/10 (100%), Avg 1.79 1H Goals
+function buildStage2FirstHalfGoal() {
+  const stageOut = path.join(TMP_DIR, 'stage2_1h_goal_2320x2564.png');
 
-  const drawCommands = [
-    // Top Header Banner (y=24..136)
-    'drawbox=x=32:y=24:w=968:h=112:color=#071f17@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=112:color=#43f08a@0.9:t=3',
-    dt(FONT_MONO, 'PERCENTAGE-POINT SPREAD READOUT  •  ODDSPIRA.COM', '(w-text_w)/2', 44, 21, '#43f08a'),
-    dt(FONT_MONO, 'Outcome 1: +6.0 pp   |   Outcome 2: -3.5 pp   |   Outcome 3: -2.5 pp', '(w-text_w)/2', 84, 24, '#ffffff'),
+  const overlayDraws = [
+    // Top Real Screenshot Context Frame (x=32, y=24, w=968, h=310)
+    'drawbox=x=28:y=20:w=976:h=318:color=#43f08a@0.9:t=3',
+    // Highlight active tab "1st Half Goal" on the real screenshot tab bar
+    'drawbox=x=330:y=118:w=114:h=36:color=#43f08a@1.0:t=3',
 
-    // 3 Large Spread Readout Cards (y=156..522)
-    // Card 1: Outcome 1 (+6.0 pp)
-    'drawbox=x=32:y=156:w=308:h=366:color=#071e16@1.0:t=fill',
-    'drawbox=x=32:y=156:w=308:h=366:color=#43f08a@1.0:t=3',
-    'drawbox=x=32:y=156:w=308:h=52:color=#0b2e21@1.0:t=fill',
-    dt(FONT_MONO, 'OUTCOME 1 SPREAD', 56, 172, 19, '#43f08a'),
-    dt(FONT_MONO, '+6.0 pp', 46, 238, 62, '#43f08a'),
-    dt(FONT_BOLD, 'Stronger Model Share', 54, 336, 22, '#ffffff'),
-    'drawbox=x=58:y=386:w=256:h=56:color=#051610@1.0:t=fill',
-    'drawbox=x=58:y=386:w=256:h=56:color=#43f08a@1.0:t=2',
-    dt(FONT_MONO, '52.0% vs 46.0%', 84, 401, 23, '#43f08a'),
-    dt(FONT_MONO_REG, 'Model Above Baseline', 58, 466, 18, '#a7f3d0'),
+    // Enlarged Real Swansea vs Bolton Matchup Crop Frame (x=32, y=354, w=450, h=124)
+    'drawbox=x=28:y=350:w=458:h=132:color=#43f08a@0.95:t=3',
 
-    // Card 2: Outcome 2 (-3.5 pp)
-    'drawbox=x=362:y=156:w=308:h=366:color=#161209@1.0:t=fill',
-    'drawbox=x=362:y=156:w=308:h=366:color=#fbbf24@0.95:t=3',
-    'drawbox=x=362:y=156:w=308:h=52:color=#241c0d@1.0:t=fill',
-    dt(FONT_MONO, 'OUTCOME 2 SPREAD', 386, 172, 19, '#fbbf24'),
-    dt(FONT_MONO, '-3.5 pp', 376, 238, 62, '#fbbf24'),
-    dt(FONT_BOLD, 'Lower Model Share', 386, 336, 22, '#fde68a'),
-    'drawbox=x=388:y=386:w=256:h=56:color=#120f07@1.0:t=fill',
-    'drawbox=x=388:y=386:w=256:h=56:color=#fbbf24@0.95:t=2',
-    dt(FONT_MONO, '28.0% vs 31.5%', 414, 401, 23, '#fbbf24'),
-    dt(FONT_MONO_REG, 'Model Below Baseline', 388, 466, 18, '#fde68a'),
+    // Right badge next to enlarged team crop (x=504, y=354, w=496, h=124)
+    'drawbox=x=504:y=354:w=496:h=124:color=#071f17@1.0:t=fill',
+    'drawbox=x=504:y=354:w=496:h=124:color=#43f08a@0.95:t=3',
+    dt(FONT_MONO, 'PICK #1  •  1ST HALF GOAL', 528, 376, 22, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton  (Today 21:45)', 528, 412, 23, '#ffffff'),
+    dt(FONT_MONO_REG, 'Championship  •  1H Over 0.5 Goals', 528, 446, 18, '#a7f3d0'),
 
-    // Card 3: Outcome 3 (-2.5 pp)
-    'drawbox=x=692:y=156:w=308:h=366:color=#091524@1.0:t=fill',
-    'drawbox=x=692:y=156:w=308:h=366:color=#38bdf8@0.95:t=3',
-    'drawbox=x=692:y=156:w=308:h=52:color=#0e2036@1.0:t=fill',
-    dt(FONT_MONO, 'OUTCOME 3 SPREAD', 716, 172, 19, '#38bdf8'),
-    dt(FONT_MONO, '-2.5 pp', 706, 238, 62, '#38bdf8'),
-    dt(FONT_BOLD, 'Lower Model Share', 716, 336, 22, '#cbd5e1'),
-    'drawbox=x=718:y=386:w=256:h=56:color=#061220@1.0:t=fill',
-    'drawbox=x=718:y=386:w=256:h=56:color=#38bdf8@0.95:t=2',
-    dt(FONT_MONO, '20.0% vs 22.5%', 744, 401, 23, '#38bdf8'),
-    dt(FONT_MONO_REG, 'Model Below Baseline', 718, 466, 18, '#94a3b8'),
+    // Hero Pick Breakdown Panel (y=502..1114)
+    'drawbox=x=32:y=502:w=968:h=612:color=#07131f@1.0:t=fill',
+    'drawbox=x=32:y=502:w=968:h=612:color=#43f08a@0.95:t=3',
+    'drawbox=x=32:y=502:w=968:h=58:color=#0b281d@1.0:t=fill',
+    dt(FONT_MONO, '1ST HALF GOAL PICK  •  SWANSEA VS BOLTON (TODAY 21:45)', 58, 520, 21, '#43f08a'),
 
-    // Bottom Side-by-Side Spread Comparison Panel (y=544..1112)
-    'drawbox=x=32:y=544:w=968:h=568:color=#09131f@1.0:t=fill',
-    'drawbox=x=32:y=544:w=968:h=568:color=#38bdf8@0.9:t=3',
-    'drawbox=x=32:y=544:w=968:h=56:color=#0e1e32@1.0:t=fill',
-    dt(FONT_MONO, 'WHERE THE STATISTICAL MODEL SEES A DIFFERENT DISTRIBUTION', 64, 562, 19, '#38bdf8'),
+    // Authentic Oddspira Row Readout Card inside Hero Panel (y=582..736)
+    'drawbox=x=56:y=582:w=920:h=154:color=#0b1522@1.0:t=fill',
+    'drawbox=x=56:y=582:w=920:h=154:color=#43f08a@0.9:t=2',
+    ...tenDotsDraw(84, 610, 10),
+    dt(FONT_MONO, '10/10 Matches (100%)', 348, 608, 23, '#43f08a'),
+    dt(FONT_MONO_REG, 'Avg 1H Goals: 1.79  •  HT Over 0.5', 84, 654, 21, '#cbd5e1'),
+    'drawbox=x=84:y=690:w=240:h=32:color=#0a281e@1.0:t=fill',
+    dt(FONT_MONO, '1H Over 0.5 Goals', 98, 697, 17, '#43f08a'),
 
-    // Row 1: Outcome 1 (52.0% Model vs 46.0% Baseline -> +6.0 pp)
-    'drawbox=x=60:y=620:w=912:h=142:color=#0c1828@1.0:t=fill',
-    'drawbox=x=60:y=620:w=912:h=142:color=#43f08a@0.85:t=2',
-    dt(FONT_BOLD, 'Outcome 1', 88, 642, 24, '#ffffff'),
-    dt(FONT_MONO, 'Model 52.0%  vs  Baseline 46.0%', 256, 640, 26, '#cbd5e1'),
-    dt(FONT_MONO, '+6.0 pp', 776, 638, 34, '#43f08a'),
-    'drawbox=x=88:y=700:w=856:h=26:color=#07101a@1.0:t=fill',
-    'drawbox=x=88:y=700:w=445:h=26:color=#43f08a@1.0:t=fill',
-    'drawbox=x=88:y=700:w=394:h=26:color=#38bdf8@0.95:t=fill',
+    // Right Poisson Model Readout Box inside Row Card
+    'drawbox=x=630:y=598:w=324:h=122:color=#07101a@1.0:t=fill',
+    'drawbox=x=630:y=598:w=324:h=122:color=#38bdf8@0.9:t=2',
+    dt(FONT_MONO, 'POISSON MODEL', 654, 616, 18, '#94a3b8'),
+    dt(FONT_MONO, '88.7%', 652, 648, 52, '#38bdf8'),
 
-    // Row 2: Outcome 2 (28.0% Model vs 31.5% Baseline -> -3.5 pp)
-    'drawbox=x=60:y=780:w=912:h=142:color=#0c1828@1.0:t=fill',
-    'drawbox=x=60:y=780:w=912:h=142:color=#fbbf24@0.85:t=2',
-    dt(FONT_BOLD, 'Outcome 2', 88, 802, 24, '#ffffff'),
-    dt(FONT_MONO, 'Model 28.0%  vs  Baseline 31.5%', 256, 800, 26, '#cbd5e1'),
-    dt(FONT_MONO, '-3.5 pp', 776, 798, 34, '#fbbf24'),
-    'drawbox=x=88:y=860:w=856:h=26:color=#07101a@1.0:t=fill',
-    'drawbox=x=88:y=860:w=270:h=26:color=#fbbf24@0.95:t=fill',
-    'drawbox=x=88:y=860:w=240:h=26:color=#38bdf8@0.95:t=fill',
+    // 3 Analytical Reason Cards (Why this pick was chosen) (y=762..1090)
+    'drawbox=x=56:y=762:w=292:h=324:color=#071e16@1.0:t=fill',
+    'drawbox=x=56:y=762:w=292:h=324:color=#43f08a@0.95:t=2',
+    dt(FONT_MONO, 'POISSON PROBABILITY', 76, 788, 18, '#43f08a'),
+    dt(FONT_MONO, '88.7%', 74, 842, 64, '#43f08a'),
+    dt(FONT_BOLD, 'Highest 1H Model', 76, 940, 22, '#ffffff'),
+    dt(FONT_MONO_REG, 'Bivariate Poisson', 76, 982, 18, '#a7f3d0'),
+    dt(FONT_MONO_REG, 'Today 21:45 Kickoff', 76, 1016, 18, '#a7f3d0'),
 
-    // Row 3: Outcome 3 (20.0% Model vs 22.5% Baseline -> -2.5 pp)
-    'drawbox=x=60:y=940:w=912:h=142:color=#0c1828@1.0:t=fill',
-    'drawbox=x=60:y=940:w=912:h=142:color=#38bdf8@0.85:t=2',
-    dt(FONT_BOLD, 'Outcome 3', 88, 962, 24, '#ffffff'),
-    dt(FONT_MONO, 'Model 20.0%  vs  Baseline 22.5%', 256, 960, 26, '#cbd5e1'),
-    dt(FONT_MONO, '-2.5 pp', 776, 958, 34, '#38bdf8'),
-    'drawbox=x=88:y=1020:w=856:h=26:color=#07101a@1.0:t=fill',
-    'drawbox=x=88:y=1020:w=193:h=26:color=#38bdf8@0.95:t=fill',
-    'drawbox=x=88:y=1020:w=171:h=26:color=#a7f3d0@0.95:t=fill'
+    'drawbox=x=370:y=762:w=292:h=324:color=#091626@1.0:t=fill',
+    'drawbox=x=370:y=762:w=292:h=324:color=#38bdf8@0.95:t=2',
+    dt(FONT_MONO, 'LAST-10 STREAK', 390, 788, 18, '#38bdf8'),
+    dt(FONT_MONO, '10/10', 388, 842, 64, '#ffffff'),
+    dt(FONT_BOLD, '100% Consistency', 390, 940, 22, '#38bdf8'),
+    dt(FONT_MONO_REG, 'Every Recent FT Match', 390, 982, 18, '#cbd5e1'),
+    dt(FONT_MONO_REG, 'Had a 1st Half Goal', 390, 1016, 18, '#cbd5e1'),
+
+    'drawbox=x=684:y=762:w=292:h=324:color=#161209@1.0:t=fill',
+    'drawbox=x=684:y=762:w=292:h=324:color=#fbbf24@0.95:t=2',
+    dt(FONT_MONO, '1ST HALF PACE', 704, 788, 18, '#fbbf24'),
+    dt(FONT_MONO, '1.79', 702, 842, 64, '#fbbf24'),
+    dt(FONT_BOLD, 'Avg 1H Goals/Match', 704, 940, 22, '#ffffff'),
+    dt(FONT_MONO_REG, 'Fast Early Scoring', 704, 982, 18, '#fde68a'),
+    dt(FONT_MONO_REG, 'Swansea vs Bolton', 704, 1016, 18, '#fde68a'),
   ];
 
-  const filterComplex = `color=c=#060b13:s=1032x1140:d=1,${drawCommands.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos`;
+  const fc = [
+    `color=c=#060b13:s=1032x1140:d=1[base]`,
+    `[0:v]crop=992:215:16:54,scale=968:310:flags=lanczos[ss_top]`,
+    // Exact crop of #1 Swansea vs Bolton team crests + Today 21:45 Championship badge from real screenshot
+    `[0:v]crop=260:66:64:194,scale=450:124:flags=lanczos[swansea_team]`,
+    `[base][ss_top]overlay=32:24[tmp1]`,
+    `[tmp1][swansea_team]overlay=32:354[tmp2]`,
+    `[tmp2]${overlayDraws.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos[out]`,
+  ].join(';');
 
-  execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', filterComplex, '-frames:v', '1', stageOut]);
+  execFileSync('ffmpeg', [
+    '-y',
+    '-i',
+    IMG_OVER25,
+    '-filter_complex',
+    fc,
+    '-map',
+    '[out]',
+    '-frames:v',
+    '1',
+    stageOut,
+  ]);
   return stageOut;
 }
 
-// 3. Build Stage 3 (1032x1140 padded -> 2320x2564)
-// Focus: Analytical Takeaway — Comparing Two Clean 100% Distributions Side-by-Side
-function buildStage3AnalyticalTakeaway() {
-  const stageOut = path.join(TMP_DIR, 'stage3_takeaway_2320x2564.png');
+// 3. Stage 3 (00:10-00:16): Over 9.5 Corners Pick — Swansea vs Bolton (Today 21:45) — 88.0% Poisson, 10/10 (100%), Avg 12.0 Corners
+function buildStage3Corners() {
+  const stageOut = path.join(TMP_DIR, 'stage3_corners_2320x2564.png');
 
-  const drawCommands = [
-    // Top Header Pill (y=24..92)
-    'drawbox=x=32:y=24:w=968:h=64:color=#072118@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=64:color=#43f08a@0.9:t=2',
-    dt(FONT_MONO, 'ANALYTICAL TAKEAWAY  •  TWO CLEAN 100% DISTRIBUTIONS', '(w-text_w)/2', 44, 21, '#43f08a'),
+  const overlayDraws = [
+    // Top Real Screenshot Context Frame (x=32, y=24, w=968, h=310)
+    'drawbox=x=28:y=20:w=976:h=318:color=#38bdf8@0.9:t=3',
+    // Highlight active tab "Over 9.5 Corners" on the real screenshot tab bar
+    'drawbox=x=448:y=118:w=134:h=36:color=#43f08a@1.0:t=3',
 
-    // 3 Giant Takeaway Cards (y=112..502)
-    // Card 1: Model Share (+6.0 pp)
-    'drawbox=x=32:y=112:w=308:h=390:color=#072118@1.0:t=fill',
-    'drawbox=x=32:y=112:w=308:h=390:color=#43f08a@1.0:t=3',
-    'drawbox=x=32:y=112:w=308:h=54:color=#0b2f22@1.0:t=fill',
-    dt(FONT_MONO, 'MODEL DIVERGENCE', 56, 129, 19, '#43f08a'),
-    dt(FONT_MONO, '+6.0', 58, 204, 74, '#43f08a'),
-    dt(FONT_BOLD, 'Percentage Points', 58, 314, 23, '#ffffff'),
-    'drawbox=x=60:y=372:w=252:h=56:color=#051610@1.0:t=fill',
-    'drawbox=x=60:y=372:w=252:h=56:color=#43f08a@0.95:t=2',
-    dt(FONT_MONO, 'Outcome 1 Gap', 88, 388, 23, '#43f08a'),
-    dt(FONT_MONO_REG, '52.0% Model vs 46.0%', 58, 450, 18, '#a7f3d0'),
+    // Enlarged Real Swansea vs Bolton Matchup Crop Frame (x=32, y=354, w=450, h=124)
+    'drawbox=x=28:y=350:w=458:h=132:color=#38bdf8@0.95:t=3',
 
-    // Card 2: Offsetting Shifts (-3.5 pp & -2.5 pp)
-    'drawbox=x=362:y=112:w=308:h=390:color=#161209@1.0:t=fill',
-    'drawbox=x=362:y=112:w=308:h=390:color=#fbbf24@0.95:t=3',
-    'drawbox=x=362:y=112:w=308:h=54:color=#241c0d@1.0:t=fill',
-    dt(FONT_MONO, 'OFFSET OUTCOMES', 388, 129, 19, '#fbbf24'),
-    dt(FONT_MONO, '-6.0', 388, 204, 74, '#fbbf24'),
-    dt(FONT_BOLD, 'Percentage Points', 388, 314, 23, '#fde68a'),
-    'drawbox=x=390:y=372:w=252:h=56:color=#120f07@1.0:t=fill',
-    'drawbox=x=390:y=372:w=252:h=56:color=#fbbf24@0.9:t=2',
-    dt(FONT_MONO, '-3.5 & -2.5 pp', 416, 388, 22, '#fbbf24'),
-    dt(FONT_MONO_REG, 'Outcomes 2 & 3 Shift', 388, 450, 18, '#fde68a'),
+    // Right badge next to enlarged team crop (x=504, y=354, w=496, h=124)
+    'drawbox=x=504:y=354:w=496:h=124:color=#081828@1.0:t=fill',
+    'drawbox=x=504:y=354:w=496:h=124:color=#38bdf8@0.95:t=3',
+    dt(FONT_MONO, 'PICK #2  •  OVER 9.5 CORNERS', 528, 376, 22, '#38bdf8'),
+    dt(FONT_BOLD, 'Swansea vs Bolton  (Today 21:45)', 528, 412, 23, '#ffffff'),
+    dt(FONT_MONO_REG, 'Championship  •  12.0 Avg Corners', 528, 446, 18, '#bae6fd'),
 
-    // Card 3: Clean 100% Scale (100.0%)
-    'drawbox=x=692:y=112:w=308:h=390:color=#091524@1.0:t=fill',
-    'drawbox=x=692:y=112:w=308:h=390:color=#38bdf8@1.0:t=3',
-    'drawbox=x=692:y=112:w=308:h=54:color=#0e2036@1.0:t=fill',
-    dt(FONT_MONO, 'NORMALIZED SCALE', 716, 129, 19, '#38bdf8'),
-    dt(FONT_MONO, '100%', 714, 204, 74, '#ffffff'),
-    dt(FONT_BOLD, 'Level Comparison', 720, 314, 23, '#38bdf8'),
-    'drawbox=x=720:y=372:w=252:h=56:color=#061220@1.0:t=fill',
-    'drawbox=x=720:y=372:w=252:h=56:color=#38bdf8@0.9:t=2',
-    dt(FONT_MONO, '0.0 pp Net Sum', 742, 388, 22, '#38bdf8'),
-    dt(FONT_MONO_REG, 'oddspira.com Analytics', 720, 450, 18, '#cbd5e1'),
+    // Hero Pick Breakdown Panel (y=502..1114)
+    'drawbox=x=32:y=502:w=968:h=612:color=#07131f@1.0:t=fill',
+    'drawbox=x=32:y=502:w=968:h=612:color=#38bdf8@0.95:t=3',
+    'drawbox=x=32:y=502:w=968:h=58:color=#0c2238@1.0:t=fill',
+    dt(FONT_MONO, 'OVER 9.5 CORNERS PICK  •  SWANSEA VS BOLTON (TODAY 21:45)', 58, 520, 20, '#38bdf8'),
 
-    // Bottom Comparison Panel: Side-by-Side 100% Distribution Bars (y=528..1112)
-    'drawbox=x=32:y=528:w=968:h=584:color=#08131f@1.0:t=fill',
-    'drawbox=x=32:y=528:w=968:h=584:color=#43f08a@0.95:t=3',
-    'drawbox=x=32:y=528:w=968:h=58:color=#0b281d@1.0:t=fill',
-    dt(FONT_MONO, 'WHY TWO CLEAN 100% DISTRIBUTIONS GIVE A CLEARER READ', 64, 546, 20, '#43f08a'),
+    // Authentic Oddspira Row Readout Card inside Hero Panel (y=582..736)
+    'drawbox=x=56:y=582:w=920:h=154:color=#0b1522@1.0:t=fill',
+    'drawbox=x=56:y=582:w=920:h=154:color=#43f08a@0.9:t=2',
+    ...tenDotsDraw(84, 610, 10),
+    dt(FONT_MONO, '10/10 Matches (100%)', 348, 608, 23, '#43f08a'),
+    dt(FONT_MONO_REG, 'Avg Corners/Match: 12.0', 84, 654, 22, '#cbd5e1'),
+    'drawbox=x=84:y=690:w=230:h=32:color=#0a281e@1.0:t=fill',
+    dt(FONT_MONO, 'Over 9.5 Corners', 98, 697, 17, '#43f08a'),
 
-    // Bar 1: Oddspira Model Probability (100.0%)
-    dt(FONT_BOLD, '1. Oddspira Statistical Model Distribution (52.0 | 28.0 | 20.0%)', 68, 616, 21, '#ffffff'),
-    dt(FONT_MONO, '100.0%', 848, 614, 26, '#43f08a'),
-    'drawbox=x=68:y=658:w=880:h=60:color=#0d1826@1.0:t=fill',
-    'drawbox=x=68:y=658:w=458:h=60:color=#43f08a@1.0:t=fill',
-    dt(FONT_MONO, '52.0%', 256, 675, 25, '#050a12'),
-    'drawbox=x=530:y=658:w=244:h=60:color=#38bdf8@1.0:t=fill',
-    dt(FONT_MONO, '28.0%', 614, 675, 25, '#050a12'),
-    'drawbox=x=778:y=658:w=170:h=60:color=#a7f3d0@1.0:t=fill',
-    dt(FONT_MONO, '20.0%', 828, 675, 23, '#050a12'),
+    // Right Poisson Model Readout Box inside Row Card
+    'drawbox=x=630:y=598:w=324:h=122:color=#07101a@1.0:t=fill',
+    'drawbox=x=630:y=598:w=324:h=122:color=#43f08a@0.9:t=2',
+    dt(FONT_MONO, 'POISSON MODEL', 654, 616, 18, '#94a3b8'),
+    dt(FONT_MONO, '88.0%', 652, 648, 52, '#43f08a'),
 
-    // Bar 2: Normalized Implied Baseline (100.0%)
-    dt(FONT_BOLD, '2. Normalized Implied Baseline Distribution (46.0 | 31.5 | 22.5%)', 68, 764, 21, '#cbd5e1'),
-    dt(FONT_MONO, '100.0%', 848, 762, 26, '#fbbf24'),
-    'drawbox=x=68:y=806:w=880:h=60:color=#0d1826@1.0:t=fill',
-    'drawbox=x=68:y=806:w=405:h=60:color=#f59e0b@0.95:t=fill',
-    dt(FONT_MONO, '46.0%', 232, 823, 25, '#050a12'),
-    'drawbox=x=477:y=806:w=275:h=60:color=#38bdf8@0.85:t=fill',
-    dt(FONT_MONO, '31.5%', 576, 823, 25, '#050a12'),
-    'drawbox=x=756:y=806:w=192:h=60:color=#fde68a@0.95:t=fill',
-    dt(FONT_MONO, '22.5%', 816, 823, 23, '#050a12'),
+    // 3 Analytical Reason Cards (y=762..1090)
+    'drawbox=x=56:y=762:w=292:h=324:color=#071e16@1.0:t=fill',
+    'drawbox=x=56:y=762:w=292:h=324:color=#43f08a@0.95:t=2',
+    dt(FONT_MONO, 'POISSON MODEL', 76, 788, 18, '#43f08a'),
+    dt(FONT_MONO, '88.0%', 74, 842, 64, '#43f08a'),
+    dt(FONT_BOLD, 'Top Corner Probability', 76, 940, 21, '#ffffff'),
+    dt(FONT_MONO_REG, 'Over 9.5 Corners Line', 76, 982, 18, '#a7f3d0'),
+    dt(FONT_MONO_REG, 'Today 21:45 Kickoff', 76, 1016, 18, '#a7f3d0'),
 
-    // Bottom Summary Box
-    'drawbox=x=68:y=926:w=896:h=148:color=#061a13@1.0:t=fill',
-    'drawbox=x=68:y=926:w=896:h=148:color=#43f08a@0.9:t=2',
-    dt(FONT_MONO, 'OUTCOME 1: +6.0 pp  •  OUTCOME 2: -3.5 pp  •  OUTCOME 3: -2.5 pp', '(w-text_w)/2', 958, 22, '#ffffff'),
-    dt(FONT_BOLD, 'Reading probability spreads side by side makes every divergence clear', '(w-text_w)/2', 1018, 20, '#a7f3d0')
+    'drawbox=x=370:y=762:w=292:h=324:color=#091626@1.0:t=fill',
+    'drawbox=x=370:y=762:w=292:h=324:color=#38bdf8@0.95:t=2',
+    dt(FONT_MONO, 'HIT RATE STREAK', 390, 788, 18, '#38bdf8'),
+    dt(FONT_MONO, '10/10', 388, 842, 64, '#ffffff'),
+    dt(FONT_BOLD, '100% Corner Trend', 390, 940, 22, '#38bdf8'),
+    dt(FONT_MONO_REG, '10 of Last 10 Matches', 390, 982, 18, '#cbd5e1'),
+    dt(FONT_MONO_REG, 'Cleared 9.5 Corners', 390, 1016, 18, '#cbd5e1'),
+
+    'drawbox=x=684:y=762:w=292:h=324:color=#161209@1.0:t=fill',
+    'drawbox=x=684:y=762:w=292:h=324:color=#fbbf24@0.95:t=2',
+    dt(FONT_MONO, 'CORNER VOLUME', 704, 788, 18, '#fbbf24'),
+    dt(FONT_MONO, '12.0', 702, 842, 64, '#fbbf24'),
+    dt(FONT_BOLD, 'Avg Corners/Match', 704, 940, 22, '#ffffff'),
+    dt(FONT_MONO_REG, '+2.5 Above 9.5 Line', 704, 982, 18, '#fde68a'),
+    dt(FONT_MONO_REG, 'Swansea vs Bolton', 704, 1016, 18, '#fde68a'),
   ];
 
-  const filterComplex = `color=c=#060b13:s=1032x1140:d=1,${drawCommands.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos`;
+  const fc = [
+    `color=c=#060b13:s=1032x1140:d=1[base]`,
+    `[0:v]crop=992:215:16:54,scale=968:310:flags=lanczos[ss_top]`,
+    `[0:v]crop=260:66:64:194,scale=450:124:flags=lanczos[swansea_team]`,
+    `[base][ss_top]overlay=32:24[tmp1]`,
+    `[tmp1][swansea_team]overlay=32:354[tmp2]`,
+    `[tmp2]${overlayDraws.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos[out]`,
+  ].join(';');
 
-  execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', filterComplex, '-frames:v', '1', stageOut]);
+  execFileSync('ffmpeg', [
+    '-y',
+    '-i',
+    IMG_OVER25,
+    '-filter_complex',
+    fc,
+    '-map',
+    '[out]',
+    '-frames:v',
+    '1',
+    stageOut,
+  ]);
   return stageOut;
 }
 
-// 4. Build Stage 4 (1032x1140 padded -> 2320x2564): Branded Oddspira Closing Frame (00:25-00:28)
-function buildStage4OddspiraClosing() {
-  const stageOut = path.join(TMP_DIR, 'stage4_closing_2320x2564.png');
+// 4. Stage 4 (00:16-00:22): Over 2.5 Goals (2 Picks from Screenshot 1: Swansea vs Bolton 77.8% & West Brom vs Cardiff 72.9%)
+function buildStage4Over25Goals() {
+  const stageOut = path.join(TMP_DIR, 'stage4_over25_2320x2564.png');
 
-  const drawCommands = [
-    // Top 3 Executive Summary Cards (y=36..316)
-    'drawbox=x=32:y=36:w=308:h=260:color=#072118@1.0:t=fill',
-    'drawbox=x=32:y=36:w=308:h=260:color=#43f08a@0.95:t=2',
-    dt(FONT_MONO, 'ODDSPIRA MODEL', 58, 64, 20, '#43f08a'),
-    dt(FONT_MONO, '52.0%', 54, 118, 64, '#43f08a'),
-    dt(FONT_BOLD, '52.0 | 28.0 | 20.0%', 58, 222, 20, '#ffffff'),
+  const overlayDraws = [
+    // Frame around exact Over 2.5 Goals screenshot crop (tabs + Row #1 + Row #2) (x=32, y=24, w=968, h=380)
+    'drawbox=x=28:y=20:w=976:h=388:color=#43f08a@0.95:t=3',
 
-    'drawbox=x=362:y=36:w=308:h=260:color=#161209@1.0:t=fill',
-    'drawbox=x=362:y=36:w=308:h=260:color=#fbbf24@0.9:t=2',
-    dt(FONT_MONO, 'IMPLIED BASELINE', 388, 64, 20, '#fbbf24'),
-    dt(FONT_MONO, '46.0%', 384, 118, 64, '#fbbf24'),
-    dt(FONT_BOLD, '46.0 | 31.5 | 22.5%', 388, 222, 20, '#fde68a'),
+    // Zoomed Crop Frame of Row #1 (Swansea vs Bolton) (x=32, y=424, w=968, h=110)
+    'drawbox=x=28:y=420:w=976:h=118:color=#43f08a@1.0:t=3',
 
-    'drawbox=x=692:y=36:w=308:h=260:color=#0a1422@1.0:t=fill',
-    'drawbox=x=692:y=36:w=308:h=260:color=#38bdf8@0.95:t=3',
-    dt(FONT_MONO, 'OUTCOME 1 SPREAD', 716, 64, 19, '#38bdf8'),
-    dt(FONT_MONO, '+6.0 pp', 706, 118, 58, '#ffffff'),
-    dt(FONT_BOLD, 'Clear Model Gap', 718, 222, 20, '#38bdf8'),
+    // Zoomed Crop Frame of Row #2 (West Brom vs Cardiff) (x=32, y=552, w=968, h=110)
+    'drawbox=x=28:y=548:w=976:h=118:color=#38bdf8@1.0:t=3',
 
-    // Center Branded Oddspira Hero Closing Card (y=332..1104)
-    'drawbox=x=32:y=332:w=968:h=772:color=#07131e@1.0:t=fill',
-    'drawbox=x=32:y=332:w=968:h=772:color=#43f08a@0.95:t=3',
+    // Two Large Side-by-Side Pick Breakdown Cards below the real screenshot crops (y=684..1112)
+    // Left Card: Pick #3 — Swansea vs Bolton (77.8%, 9/10, 3.9 Avg Goals)
+    'drawbox=x=32:y=684:w=472:h=428:color=#071e16@1.0:t=fill',
+    'drawbox=x=32:y=684:w=472:h=428:color=#43f08a@0.95:t=3',
+    'drawbox=x=32:y=684:w=472:h=54:color=#0b2e21@1.0:t=fill',
+    dt(FONT_MONO, 'PICK #3 • OVER 2.5 GOALS (#1 ROW)', 54, 701, 19, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton', 56, 756, 30, '#ffffff'),
+    dt(FONT_MONO_REG, 'Today 21:45  •  Championship', 56, 796, 18, '#a7f3d0'),
+    dt(FONT_MONO, '77.8%', 54, 842, 68, '#43f08a'),
+    dt(FONT_MONO, '9/10 Matches (90%)', 56, 940, 25, '#ffffff'),
+    dt(FONT_MONO_REG, 'Avg Goals/Match: 3.9  •  3.52 xG', 56, 984, 19, '#43f08a'),
+    dt(FONT_BOLD, 'Why: 90% strike rate & 3.9 goal avg', 56, 1042, 19, '#cbd5e1'),
 
-    'drawbox=x=206:y=404:w=620:h=56:color=#0b281d@1.0:t=fill',
-    'drawbox=x=206:y=404:w=620:h=56:color=#43f08a@0.85:t=2',
-    dt(FONT_MONO, 'STATISTICAL MODEL ANALYTICS', '(w-text_w)/2', 420, 23, '#43f08a'),
-
-    dt(FONT_MONO, 'ODDSPIRA.COM', '(w-text_w)/2', 524, 84, '#ffffff'),
-    'drawbox=x=216:y=642:w=600:h=4:color=#43f08a@0.9:t=fill',
-
-    dt(FONT_BOLD, 'Compare Full Model Breakdowns on oddspira.com', '(w-text_w)/2', 694, 30, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'Model Probabilities  •  Implied Baselines  •  Percentage-Point Spreads', '(w-text_w)/2', 756, 20, '#43f08a'),
-
-    // 3 Analytical Feature Pills at Bottom
-    'drawbox=x=68:y=842:w=280:h=178:color=#082219@1.0:t=fill',
-    'drawbox=x=68:y=842:w=280:h=178:color=#43f08a@0.9:t=2',
-    dt(FONT_MONO, 'OUTCOME 1', 128, 876, 23, '#43f08a'),
-    dt(FONT_MONO, '+6.0 pp', 120, 922, 36, '#ffffff'),
-    dt(FONT_MONO_REG, '52.0% vs 46.0%', 116, 976, 18, '#a7f3d0'),
-
-    'drawbox=x=376:y=842:w=280:h=178:color=#161209@1.0:t=fill',
-    'drawbox=x=376:y=842:w=280:h=178:color=#fbbf24@0.85:t=2',
-    dt(FONT_MONO, 'OUTCOME 2', 436, 876, 23, '#fbbf24'),
-    dt(FONT_MONO, '-3.5 pp', 430, 922, 36, '#fbbf24'),
-    dt(FONT_MONO_REG, '28.0% vs 31.5%', 424, 976, 18, '#fde68a'),
-
-    'drawbox=x=684:y=842:w=280:h=178:color=#0b1828@1.0:t=fill',
-    'drawbox=x=684:y=842:w=280:h=178:color=#38bdf8@0.85:t=2',
-    dt(FONT_MONO, 'OUTCOME 3', 744, 876, 23, '#38bdf8'),
-    dt(FONT_MONO, '-2.5 pp', 738, 922, 36, '#38bdf8'),
-    dt(FONT_MONO_REG, '20.0% vs 22.5%', 732, 976, 18, '#cbd5e1')
+    // Right Card: Pick #4 — West Brom vs Cardiff (72.9%, 8/10, 3.8 Avg Goals)
+    'drawbox=x=528:y=684:w=472:h=428:color=#081626@1.0:t=fill',
+    'drawbox=x=528:y=684:w=472:h=428:color=#38bdf8@0.95:t=3',
+    'drawbox=x=528:y=684:w=472:h=54:color=#0d233a@1.0:t=fill',
+    dt(FONT_MONO, 'PICK #4 • OVER 2.5 GOALS (#2 ROW)', 550, 701, 19, '#38bdf8'),
+    dt(FONT_BOLD, 'West Brom vs Cardiff', 552, 756, 30, '#ffffff'),
+    dt(FONT_MONO_REG, 'Today 21:45  •  Championship', 552, 796, 18, '#bae6fd'),
+    dt(FONT_MONO, '72.9%', 550, 842, 68, '#38bdf8'),
+    dt(FONT_MONO, '8/10 Matches (80%)', 552, 940, 25, '#ffffff'),
+    dt(FONT_MONO_REG, 'Avg Goals/Match: 3.8  •  3.48 xG', 552, 984, 19, '#38bdf8'),
+    dt(FONT_BOLD, 'Why: 80% recent trend & 3.8 goal avg', 552, 1042, 19, '#cbd5e1'),
   ];
 
-  const filterComplex = `color=c=#060b13:s=1032x1140:d=1,${drawCommands.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos`;
+  const fc = [
+    `color=c=#060b13:s=1032x1140:d=1[base]`,
+    // Crop Over 2.5 Goals tabs + top 2 rows from IMG_OVER25 (x=48, y=136, w=900, h=202) -> scaled to 968x380
+    `[0:v]crop=900:202:48:136,scale=968:380:flags=lanczos[ss_o25]`,
+    // Direct zoomed crop of Row #1 Swansea vs Bolton (x=60, y=192, w=880, h=66) -> scaled to 968x110
+    `[0:v]crop=880:66:60:192,scale=968:110:flags=lanczos[row1_swansea]`,
+    // Direct zoomed crop of Row #2 West Brom vs Cardiff (x=60, y=262, w=880, h=66) -> scaled to 968x110
+    `[0:v]crop=880:66:60:262,scale=968:110:flags=lanczos[row2_westbrom]`,
+    `[base][ss_o25]overlay=32:24[tmp1]`,
+    `[tmp1][row1_swansea]overlay=32:424[tmp2]`,
+    `[tmp2][row2_westbrom]overlay=32:552[tmp3]`,
+    `[tmp3]${overlayDraws.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos[out]`,
+  ].join(';');
 
-  execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', filterComplex, '-frames:v', '1', stageOut]);
+  execFileSync('ffmpeg', [
+    '-y',
+    '-i',
+    IMG_OVER25,
+    '-filter_complex',
+    fc,
+    '-map',
+    '[out]',
+    '-frames:v',
+    '1',
+    stageOut,
+  ]);
   return stageOut;
 }
 
-// 5. Build Dedicated Editorial 9:16 Cover Image (1080x1920)
-// Branded Oddspira editorial cover — no scrubbers, no restricted words, crisp mobile numbers!
+// 5. Stage 5 (00:22-00:29): BTTS Yes (2 Picks from Screenshot 2: Swansea vs Bolton 77.9% & Ascoli vs Juve Stabia 66.2%)
+function buildStage5BttsYes() {
+  const stageOut = path.join(TMP_DIR, 'stage5_btts_2320x2564.png');
+
+  const overlayDraws = [
+    // Frame around exact BTTS Yes screenshot crop (tabs + rows #1..#3) (x=32, y=24, w=968, h=380)
+    'drawbox=x=28:y=20:w=976:h=388:color=#43f08a@0.95:t=3',
+
+    // Zoomed Crop Frame of Row #1 (Swansea vs Bolton — 77.9%, 9/10) (x=32, y=424, w=968, h=110)
+    'drawbox=x=28:y=420:w=976:h=118:color=#43f08a@1.0:t=3',
+
+    // Zoomed Crop Frame of Row #3 (Ascoli vs Juve Stabia — Today 18:15, 66.2%, 7/10) (x=32, y=552, w=968, h=110)
+    'drawbox=x=28:y=548:w=976:h=118:color=#fbbf24@1.0:t=3',
+
+    // Two Large Side-by-Side Pick Breakdown Cards below the real screenshot crops (y=684..1112)
+    // Left Card: Pick #5 — Swansea vs Bolton (77.9%, 9/10, 3.9 Avg Goals)
+    'drawbox=x=32:y=684:w=472:h=428:color=#071e16@1.0:t=fill',
+    'drawbox=x=32:y=684:w=472:h=428:color=#43f08a@0.95:t=3',
+    'drawbox=x=32:y=684:w=472:h=54:color=#0b2e21@1.0:t=fill',
+    dt(FONT_MONO, 'PICK #5 • BTTS YES (#1 ROW)', 54, 701, 19, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton', 56, 756, 30, '#ffffff'),
+    dt(FONT_MONO_REG, 'Today 21:45  •  Championship', 56, 796, 18, '#a7f3d0'),
+    dt(FONT_MONO, '77.9%', 54, 842, 68, '#43f08a'),
+    dt(FONT_MONO, '9/10 Matches (90%)', 56, 940, 25, '#ffffff'),
+    dt(FONT_MONO_REG, 'BTTS: 90%  •  Avg Goals/Match: 3.9', 56, 984, 19, '#43f08a'),
+    dt(FONT_BOLD, 'Why: 90% BTTS frequency & 3.9 pace', 56, 1042, 19, '#cbd5e1'),
+
+    // Right Card: Pick #6 — Ascoli vs Juve Stabia (Today 18:15, 66.2%, 7/10, 3.2 Avg Goals)
+    'drawbox=x=528:y=684:w=472:h=428:color=#161209@1.0:t=fill',
+    'drawbox=x=528:y=684:w=472:h=428:color=#fbbf24@0.95:t=3',
+    'drawbox=x=528:y=684:w=472:h=54:color=#241c0d@1.0:t=fill',
+    dt(FONT_MONO, 'PICK #6 • BTTS YES (TODAY 18:15)', 550, 701, 19, '#fbbf24'),
+    dt(FONT_BOLD, 'Ascoli vs Juve Stabia', 552, 756, 29, '#ffffff'),
+    dt(FONT_MONO_REG, 'Today 18:15  •  Serie B', 552, 796, 18, '#fde68a'),
+    dt(FONT_MONO, '66.2%', 550, 842, 68, '#fbbf24'),
+    dt(FONT_MONO, '7/10 Matches (70%)', 552, 940, 25, '#ffffff'),
+    dt(FONT_MONO_REG, 'BTTS: 70%  •  Avg Goals/Match: 3.2', 552, 984, 19, '#fbbf24'),
+    dt(FONT_BOLD, 'Why: 70% consistency & 18:15 kickoff', 552, 1042, 19, '#cbd5e1'),
+  ];
+
+  const fc = [
+    `color=c=#060b13:s=1032x1140:d=1[base]`,
+    // Crop BTTS Yes tabs + rows #1..#3 from IMG_BTTS (x=48, y=136, w=900, h=266) -> scaled to 968x380
+    `[0:v]crop=900:266:48:136,scale=968:380:flags=lanczos[ss_btts]`,
+    // Direct zoomed crop of Row #1 Swansea vs Bolton in BTTS tab (x=60, y=192, w=880, h=66) -> scaled to 968x110
+    `[0:v]crop=880:66:60:192,scale=968:110:flags=lanczos[row1_swansea_btts]`,
+    // Direct zoomed crop of Row #3 Ascoli vs Juve Stabia in BTTS tab (x=60, y=330, w=880, h=66) -> scaled to 968x110
+    `[0:v]crop=880:66:60:330,scale=968:110:flags=lanczos[row3_ascoli_btts]`,
+    `[base][ss_btts]overlay=32:24[tmp1]`,
+    `[tmp1][row1_swansea_btts]overlay=32:424[tmp2]`,
+    `[tmp2][row3_ascoli_btts]overlay=32:552[tmp3]`,
+    `[tmp3]${overlayDraws.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos[out]`,
+  ].join(';');
+
+  execFileSync('ffmpeg', [
+    '-y',
+    '-i',
+    IMG_BTTS,
+    '-filter_complex',
+    fc,
+    '-map',
+    '[out]',
+    '-frames:v',
+    '1',
+    stageOut,
+  ]);
+  return stageOut;
+}
+
+// 6. Stage 6 (00:29-00:34): Branded Oddspira Closing Frame ("Full breakdown on oddspira.com")
+function buildStage6Closing() {
+  const stageOut = path.join(TMP_DIR, 'stage6_closing_2320x2564.png');
+
+  const overlayDraws = [
+    // Real Oddspira Header & Tabs Crop at Top (x=32, y=24, w=968, h=220)
+    'drawbox=x=28:y=20:w=976:h=228:color=#43f08a@0.95:t=3',
+
+    // All 6 Picks Complete Recap Board (y=266..730)
+    'drawbox=x=32:y=266:w=968:h=464:color=#071420@1.0:t=fill',
+    'drawbox=x=32:y=266:w=968:h=464:color=#38bdf8@0.95:t=3',
+    'drawbox=x=32:y=266:w=968:h=52:color=#0c2136@1.0:t=fill',
+    dt(FONT_MONO, 'TODAY’S TOP 6 HIGHEST-PROBABILITY PICKS  •  RECAP', 58, 282, 20, '#38bdf8'),
+
+    dt(FONT_MONO, '1. 1ST HALF GOAL:', 58, 338, 20, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton (Today 21:45) — 88.7% Model | 10/10 (100%) | 1.79 1H Avg', 278, 338, 18, '#ffffff'),
+
+    dt(FONT_MONO, '2. OVER 9.5 CORNERS:', 58, 396, 20, '#38bdf8'),
+    dt(FONT_BOLD, 'Swansea vs Bolton (Today 21:45) — 88.0% Model | 10/10 (100%) | 12.0 Corners', 310, 396, 18, '#ffffff'),
+
+    dt(FONT_MONO, '3. OVER 2.5 GOALS #1:', 58, 454, 20, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton (Today 21:45) — 77.8% Model | 9/10 (90%) | 3.9 Goals Avg', 320, 454, 18, '#ffffff'),
+
+    dt(FONT_MONO, '4. OVER 2.5 GOALS #2:', 58, 512, 20, '#43f08a'),
+    dt(FONT_BOLD, 'West Brom vs Cardiff (Today 21:45) — 72.9% Model | 8/10 (80%) | 3.8 Goals Avg', 320, 512, 18, '#ffffff'),
+
+    dt(FONT_MONO, '5. BTTS YES #1:', 58, 570, 20, '#fbbf24'),
+    dt(FONT_BOLD, 'Swansea vs Bolton (Today 21:45) — 77.9% Model | 9/10 (90%) | 3.9 Goals Avg', 260, 570, 18, '#ffffff'),
+
+    dt(FONT_MONO, '6. BTTS YES #2:', 58, 628, 20, '#fbbf24'),
+    dt(FONT_BOLD, 'Ascoli vs Juve Stabia (Today 18:15) — 66.2% Model | 7/10 (70%) | 3.2 Goals Avg', 260, 628, 18, '#ffffff'),
+
+    dt(FONT_MONO_REG, 'All 6 picks selected from real last-10 FT match streaks & Bivariate Poisson probabilities', 58, 686, 17, '#a7f3d0'),
+
+    // Branded Oddspira Closing Hero Card (y=752..1112)
+    'drawbox=x=32:y=752:w=968:h=360:color=#071e16@1.0:t=fill',
+    'drawbox=x=32:y=752:w=968:h=360:color=#43f08a@1.0:t=3',
+    dt(FONT_MONO, '48-HOUR QUICK RADAR  •  POISSON MODEL ANALYTICS', '(w-text_w)/2', 788, 21, '#43f08a'),
+    dt(FONT_MONO, 'ODDSPIRA.COM', '(w-text_w)/2', 852, 78, '#ffffff'),
+    'drawbox=x=216:y=958:w=600:h=4:color=#43f08a@0.95:t=fill',
+    dt(FONT_BOLD, 'Full breakdown on oddspira.com', '(w-text_w)/2', 992, 34, '#43f08a'),
+    dt(FONT_MONO_REG, '1st Half Goal  •  Over 9.5 Corners  •  Over 2.5 Goals  •  BTTS Yes', '(w-text_w)/2', 1054, 19, '#cbd5e1'),
+  ];
+
+  const fc = [
+    `color=c=#060b13:s=1032x1140:d=1[base]`,
+    `[0:v]crop=992:140:16:54,scale=968:220:flags=lanczos[ss_hdr]`,
+    `[base][ss_hdr]overlay=32:24[tmp1]`,
+    `[tmp1]${overlayDraws.join(',')},pad=1160:1282:64:71:color=#060b13,scale=2320:2564:flags=lanczos[out]`,
+  ].join(';');
+
+  execFileSync('ffmpeg', [
+    '-y',
+    '-i',
+    IMG_OVER25,
+    '-filter_complex',
+    fc,
+    '-map',
+    '[out]',
+    '-frames:v',
+    '1',
+    stageOut,
+  ]);
+  return stageOut;
+}
+
+// 7. Dedicated 9:16 Editorial Cover Image (1080x1920) featuring the real attached screenshot + Top 6 Picks
 function buildEditorialCoverImage() {
-  const drawCommands = [
-    // Top Editorial Brand Pill
-    'drawbox=x=44:y=48:w=992:h=68:color=#0a1524@1.0:t=fill',
-    'drawbox=x=44:y=48:w=992:h=68:color=#43f08a@0.85:t=2',
-    dt(FONT_MONO, '● ODDSPIRA.COM', 78, 70, 26, '#43f08a'),
-    dt(FONT_MONO, 'MODEL VS. IMPLIED BASELINE', 590, 72, 21, '#38bdf8'),
+  const overlayDraws = [
+    // Top Brand Header
+    'drawbox=x=44:y=44:w=992:h=64:color=#0a1524@1.0:t=fill',
+    'drawbox=x=44:y=44:w=992:h=64:color=#43f08a@0.9:t=2',
+    dt(FONT_MONO, '● ODDSPIRA.COM', 74, 64, 25, '#43f08a'),
+    dt(FONT_MONO, '48-HOUR QUICK RADAR', 660, 66, 21, '#38bdf8'),
 
-    // Bold Editorial Cover Title
-    dt(FONT_BOLD, 'MODEL VS. BASELINE:', '(w-text_w)/2', 154, 54, '#ffffff'),
-    dt(FONT_BOLD, 'WHERE THEY DIVERGE', '(w-text_w)/2', 230, 58, '#43f08a'),
-    dt(FONT_MONO, 'STATISTICAL MODEL PROBABILITY VS. NORMALIZED BASELINE', '(w-text_w)/2', 318, 20, '#38bdf8'),
-    'drawbox=x=190:y=362:w=700:h=4:color=#43f08a@0.9:t=fill',
+    dt(FONT_BOLD, 'TODAY’S TOP 6 PICKS', '(w-text_w)/2', 142, 54, '#ffffff'),
+    dt(FONT_BOLD, 'BY POISSON PROBABILITY', '(w-text_w)/2', 214, 50, '#43f08a'),
 
-    // Two Giant Side-by-Side Comparison Cards (y=404..834)
-    // Left Card: Oddspira Model Probability (52.0%)
-    'drawbox=x=56:y=404:w=468:h=420:color=#071e16@1.0:t=fill',
-    'drawbox=x=56:y=404:w=468:h=420:color=#43f08a@1.0:t=3',
-    'drawbox=x=56:y=404:w=468:h=58:color=#0b2e21@1.0:t=fill',
-    dt(FONT_MONO, 'ODDSPIRA MODEL', 88, 422, 23, '#43f08a'),
-    dt(FONT_MONO, '52.0%', 82, 502, 92, '#43f08a'),
-    dt(FONT_BOLD, 'Outcome 1 Estimate', 88, 636, 28, '#ffffff'),
-    'drawbox=x=88:y=698:w=404:h=2:color=#174432@1.0:t=fill',
-    dt(FONT_MONO_REG, '52.0% + 28.0% + 20.0% = 100%', 88, 732, 21, '#a7f3d0'),
+    // Frame around embedded real screenshot (x=44, y=296, w=992, h=480)
+    'drawbox=x=40:y=292:w=1000:h=488:color=#43f08a@0.95:t=3',
 
-    // Right Card: Implied Baseline (46.0%)
-    'drawbox=x=556:y=404:w=468:h=420:color=#161209@1.0:t=fill',
-    'drawbox=x=556:y=404:w=468:h=420:color=#fbbf24@0.95:t=3',
-    'drawbox=x=556:y=404:w=468:h=58:color=#241c0d@1.0:t=fill',
-    dt(FONT_MONO, 'IMPLIED BASELINE', 588, 422, 23, '#fbbf24'),
-    dt(FONT_MONO, '46.0%', 582, 502, 92, '#fbbf24'),
-    dt(FONT_BOLD, 'Outcome 1 Baseline', 588, 636, 28, '#ffffff'),
-    'drawbox=x=588:y=698:w=404:h=2:color=#3a2e16@1.0:t=fill',
-    dt(FONT_MONO_REG, '46.0% + 31.5% + 22.5% = 100%', 588, 732, 21, '#fde68a'),
+    // 4 Market Category Cards Below Screenshot (y=808..1640)
+    // 1. 1st Half Goal
+    'drawbox=x=44:y=808:w=480:h=390:color=#071e16@1.0:t=fill',
+    'drawbox=x=44:y=808:w=480:h=390:color=#43f08a@0.95:t=3',
+    dt(FONT_MONO, '1ST HALF GOAL (1 PICK)', 72, 836, 21, '#43f08a'),
+    dt(FONT_BOLD, 'Swansea vs Bolton', 72, 886, 28, '#ffffff'),
+    dt(FONT_MONO, '88.7%', 70, 946, 72, '#43f08a'),
+    dt(FONT_MONO, '10/10 Matches (100%)', 72, 1054, 23, '#ffffff'),
+    dt(FONT_MONO_REG, 'Avg 1H Goals: 1.79 • Today 21:45', 72, 1104, 18, '#a7f3d0'),
 
-    // Center Hero Percentage-Point Spread Card (y=860..1420)
-    'drawbox=x=56:y=860:w=968:h=560:color=#081521@1.0:t=fill',
-    'drawbox=x=56:y=860:w=968:h=560:color=#38bdf8@0.95:t=4',
-    'drawbox=x=56:y=860:w=968:h=62:color=#0d2136@1.0:t=fill',
-    dt(FONT_MONO, 'PERCENTAGE-POINT SPREAD  (MODEL VS. BASELINE)', '(w-text_w)/2', 879, 23, '#38bdf8'),
+    // 2. Over 9.5 Corners
+    'drawbox=x=556:y=808:w=480:h=390:color=#081626@1.0:t=fill',
+    'drawbox=x=556:y=808:w=480:h=390:color=#38bdf8@0.95:t=3',
+    dt(FONT_MONO, 'OVER 9.5 CORNERS (1 PICK)', 584, 836, 21, '#38bdf8'),
+    dt(FONT_BOLD, 'Swansea vs Bolton', 584, 886, 28, '#ffffff'),
+    dt(FONT_MONO, '88.0%', 582, 946, 72, '#38bdf8'),
+    dt(FONT_MONO, '10/10 Matches (100%)', 584, 1054, 23, '#ffffff'),
+    dt(FONT_MONO_REG, 'Avg Corners: 12.0 • Today 21:45', 584, 1104, 18, '#bae6fd'),
 
-    // 3 Large Outcome Spread Bars inside Hero Card
-    'drawbox=x=92:y=956:w=896:h=118:color=#0b1a2a@1.0:t=fill',
-    'drawbox=x=92:y=956:w=896:h=118:color=#43f08a@0.85:t=2',
-    dt(FONT_MONO, 'OUTCOME 1:   52.0% vs 46.0%   →   +6.0 pp', 120, 976, 29, '#43f08a'),
-    'drawbox=x=124:y=1028:w=832:h=24:color=#06101a@1.0:t=fill',
-    'drawbox=x=124:y=1028:w=432:h=24:color=#43f08a@1.0:t=fill',
+    // 3. Over 2.5 Goals (2 Picks)
+    'drawbox=x=44:y=1224:w=480:h=410:color=#071e16@1.0:t=fill',
+    'drawbox=x=44:y=1224:w=480:h=410:color=#43f08a@0.95:t=3',
+    dt(FONT_MONO, 'OVER 2.5 GOALS (2 PICKS)', 72, 1252, 21, '#43f08a'),
+    dt(FONT_BOLD, '1. Swansea vs Bolton', 72, 1304, 24, '#ffffff'),
+    dt(FONT_MONO, '77.8%  •  9/10 (90%)  •  3.9 Avg', 72, 1344, 20, '#43f08a'),
+    dt(FONT_BOLD, '2. West Brom vs Cardiff', 72, 1412, 24, '#ffffff'),
+    dt(FONT_MONO, '72.9%  •  8/10 (80%)  •  3.8 Avg', 72, 1452, 20, '#38bdf8'),
+    dt(FONT_MONO_REG, 'Both Championship • Today 21:45', 72, 1528, 18, '#a7f3d0'),
 
-    'drawbox=x=92:y=1098:w=896:h=118:color=#0b1a2a@1.0:t=fill',
-    'drawbox=x=92:y=1098:w=896:h=118:color=#fbbf24@0.85:t=2',
-    dt(FONT_MONO, 'OUTCOME 2:   28.0% vs 31.5%   →   -3.5 pp', 120, 1118, 29, '#fbbf24'),
-    'drawbox=x=124:y=1170:w=832:h=24:color=#06101a@1.0:t=fill',
-    'drawbox=x=124:y=1170:w=262:h=24:color=#fbbf24@1.0:t=fill',
+    // 4. BTTS Yes (2 Picks)
+    'drawbox=x=556:y=1224:w=480:h=410:color=#161209@1.0:t=fill',
+    'drawbox=x=556:y=1224:w=480:h=410:color=#fbbf24@0.95:t=3',
+    dt(FONT_MONO, 'BTTS YES (2 PICKS)', 584, 1252, 21, '#fbbf24'),
+    dt(FONT_BOLD, '1. Swansea vs Bolton', 584, 1304, 24, '#ffffff'),
+    dt(FONT_MONO, '77.9%  •  9/10 (90%)  •  3.9 Avg', 584, 1344, 20, '#43f08a'),
+    dt(FONT_BOLD, '2. Ascoli vs Juve Stabia', 584, 1412, 24, '#ffffff'),
+    dt(FONT_MONO, '66.2%  •  7/10 (70%)  •  3.2 Avg', 584, 1452, 20, '#fbbf24'),
+    dt(FONT_MONO_REG, 'Today 21:45 & Today 18:15 Kickoffs', 584, 1528, 18, '#fde68a'),
 
-    'drawbox=x=92:y=1240:w=896:h=118:color=#0b1a2a@1.0:t=fill',
-    'drawbox=x=92:y=1240:w=896:h=118:color=#38bdf8@0.85:t=2',
-    dt(FONT_MONO, 'OUTCOME 3:   20.0% vs 22.5%   →   -2.5 pp', 120, 1260, 29, '#38bdf8'),
-    'drawbox=x=124:y=1312:w=832:h=24:color=#06101a@1.0:t=fill',
-    'drawbox=x=124:y=1312:w=187:h=24:color=#38bdf8@1.0:t=fill',
-
-    dt(FONT_MONO_REG, 'Reading probability spreads side by side makes every divergence clear', '(w-text_w)/2', 1378, 20, '#94a3b8'),
-
-    // Bottom Takeaway & Oddspira Banner (y=1456..1860)
-    'drawbox=x=56:y=1456:w=968:h=210:color=#071d16@1.0:t=fill',
-    'drawbox=x=56:y=1456:w=968:h=210:color=#43f08a@0.95:t=3',
-    dt(FONT_MONO, 'TWO CLEAN 100% PROBABILITY DISTRIBUTIONS', '(w-text_w)/2', 1486, 23, '#43f08a'),
-    dt(FONT_MONO, '52.0% MODEL  vs  46.0% BASELINE  (+6.0 pp)', '(w-text_w)/2', 1545, 31, '#ffffff'),
-    dt(FONT_BOLD, 'Where the statistical model sees a stronger share across outcomes', '(w-text_w)/2', 1612, 21, '#a7f3d0'),
-
-    'drawbox=x=56:y=1698:w=968:h=162:color=#0a1320@1.0:t=fill',
-    'drawbox=x=56:y=1698:w=968:h=162:color=#43f08a@0.9:t=3',
-    dt(FONT_MONO, 'ODDSPIRA.COM', '(w-text_w)/2', 1726, 46, '#ffffff'),
-    dt(FONT_MONO_REG, 'COMPARE FULL MODEL BREAKDOWNS ON ODDSPIRA.COM', '(w-text_w)/2', 1802, 21, '#43f08a')
+    // Footer Banner
+    'drawbox=x=44:y=1668:w=992:h=196:color=#081523@1.0:t=fill',
+    'drawbox=x=44:y=1668:w=992:h=196:color=#43f08a@0.95:t=3',
+    dt(FONT_MONO, 'ODDSPIRA.COM', '(w-text_w)/2', 1702, 54, '#ffffff'),
+    dt(FONT_MONO_REG, 'FULL BREAKDOWN ON ODDSPIRA.COM', '(w-text_w)/2', 1788, 24, '#43f08a'),
   ];
 
-  const filterComplex = `color=c=#050a12:s=1080x1920:d=1,${drawCommands.join(',')}`;
+  const fc = [
+    `color=c=#050a12:s=1080x1920:d=1[bg]`,
+    `[0:v]crop=992:480:16:54,scale=992:480:flags=lanczos[ss]`,
+    `[bg][ss]overlay=44:296[tmp]`,
+    `[tmp]${overlayDraws.join(',')}[out]`,
+  ].join(';');
 
-  execFileSync('ffmpeg', ['-y', '-f', 'lavfi', '-i', filterComplex, '-frames:v', '1', OUT_COVER]);
+  execFileSync('ffmpeg', [
+    '-y',
+    '-i',
+    IMG_OVER25,
+    '-filter_complex',
+    fc,
+    '-map',
+    '[out]',
+    '-frames:v',
+    '1',
+    OUT_COVER,
+  ]);
 }
 
-// 6. Render each 9:16 vertical segment (1080x1920 @ 30fps) with smooth zoom/pan every 3-4 seconds
 function render916Segment({
   segIdx,
   inputImg,
@@ -466,7 +599,7 @@ function render916Segment({
   metricRightTitle,
   metricRightVal,
   captionLine1,
-  captionLine2
+  captionLine2,
 }) {
   const frames = Math.round(durationSec * 30);
   const segOut = path.join(TMP_DIR, `seg_${segIdx}.mp4`);
@@ -481,15 +614,15 @@ function render916Segment({
         'drawbox=x=0:y=0:w=1080:h=265:color=#050a12@0.98:t=fill',
         'drawbox=x=20:y=276:w=1040:h=1148:color=#43f08a@0.75:t=3',
 
-        // Branded Oddspira Top Bar (no scrubbers or timecodes!)
+        // Branded Oddspira Top Bar
         'drawbox=x=36:y=36:w=1008:h=58:color=#0b1523@1.0:t=fill',
         'drawbox=x=36:y=36:w=1008:h=58:color=#1e3148@1.0:t=2',
         dt(FONT_MONO, '● ODDSPIRA.COM', 60, 55, 22, '#43f08a'),
         dt(FONT_MONO, sectionPill, 1020 - sectionPill.length * 12, 56, 19, '#38bdf8'),
 
         // Main Bold 9:16 Callout Headline & Sub-headline
-        dt(FONT_BOLD, topHeadline, '(w-text_w)/2', 122, 38, '#ffffff'),
-        dt(FONT_MONO, topSub, '(w-text_w)/2', 184, 22, '#43f08a'),
+        dt(FONT_BOLD, topHeadline, '(w-text_w)/2', 122, 36, '#ffffff'),
+        dt(FONT_MONO, topSub, '(w-text_w)/2', 184, 21, '#43f08a'),
         'drawbox=x=190:y=232:w=700:h=4:color=#43f08a@0.85:t=fill',
 
         // Bottom HUD frame (y=1435..1920)
@@ -498,24 +631,31 @@ function render916Segment({
         // Two mobile-readable Data Callout Cards (y=1455..1615)
         'drawbox=x=36:y=1455:w=492:h=152:color=#0a1422@1.0:t=fill',
         'drawbox=x=36:y=1455:w=492:h=152:color=#38bdf8@0.75:t=2',
-        dt(FONT_BOLD, metricLeftTitle, 60, 1480, 19, '#94a3b8'),
-        dt(FONT_MONO, metricLeftVal, 60, 1522, 30, '#38bdf8'),
+        dt(FONT_BOLD, metricLeftTitle, 60, 1480, 18, '#94a3b8'),
+        dt(FONT_MONO, metricLeftVal, 60, 1522, 26, '#38bdf8'),
 
         'drawbox=x=552:y=1455:w=492:h=152:color=#081f17@1.0:t=fill',
         'drawbox=x=552:y=1455:w=492:h=152:color=#43f08a@0.85:t=2',
-        dt(FONT_BOLD, metricRightTitle, 576, 1480, 19, '#94a3b8'),
-        dt(FONT_MONO, metricRightVal, 576, 1522, 30, '#43f08a'),
+        dt(FONT_BOLD, metricRightTitle, 576, 1480, 18, '#94a3b8'),
+        dt(FONT_MONO, metricRightVal, 576, 1522, 26, '#43f08a'),
 
         // Spoken Voiceover Subtitle Box (y=1635..1815)
         'drawbox=x=36:y=1635:w=1008:h=176:color=#0b1320@1.0:t=fill',
         'drawbox=x=36:y=1635:w=1008:h=176:color=#243752@1.0:t=2',
-        dt(FONT_BOLD, captionLine1, '(w-text_w)/2', 1672, 28, '#ffffff'),
-        dt(FONT_BOLD, captionLine2, '(w-text_w)/2', 1726, 28, '#43f08a'),
+        dt(FONT_BOLD, captionLine1, '(w-text_w)/2', 1672, 26, '#ffffff'),
+        dt(FONT_BOLD, captionLine2, '(w-text_w)/2', 1726, 26, '#43f08a'),
 
-        // Branded Analytical Footer Bar (y=1832..1890)
-        dt(FONT_MONO, 'MODEL PROBABILITY VS. IMPLIED BASELINE  •  SPREADS  •  ODDSPIRA.COM', '(w-text_w)/2', 1848, 18, '#94a3b8')
+        // Branded Analytical Footer Bar
+        dt(
+          FONT_MONO,
+          '48-HOUR QUICK RADAR  •  POISSON MODEL PROBABILITIES  •  ODDSPIRA.COM',
+          '(w-text_w)/2',
+          1848,
+          17,
+          '#94a3b8'
+        ),
       ].join(',') +
-      `[vout]`
+      `[vout]`,
   ].join(';');
 
   execFileSync('ffmpeg', [
@@ -540,7 +680,7 @@ function render916Segment({
     '18',
     '-pix_fmt',
     'yuv420p',
-    segOut
+    segOut,
   ]);
 
   return segOut;
@@ -554,309 +694,388 @@ function getAudioDurationSec(filePath) {
     'format=duration',
     '-of',
     'default=noprint_wrappers=1:nokey=1',
-    filePath
+    filePath,
   ]).toString();
   return parseFloat(out.trim()) || 4.5;
 }
 
-// 7. Synthesize the exact ~74-word script using our official main voice (en_uk_003 at 1.00x pure studio timbre)
-// Auto-paced across 00:00.15 to ~00:27.45 so speech finishes cleanly with zero silent dead air in 00:26-00:28!
 async function synthesizeMainVoiceover() {
   const sentenceTexts = [
-    'When you compare a statistical model against a normalized baseline, the two probability distributions rarely match.',
-    'Here, the Odds-pyra model gives fifty-two percent to the first outcome, while the baseline sits at forty-six percent.',
-    'That six-point gap shows exactly where the model sees a stronger share.',
-    'Reading probability spreads side by side makes every divergence clear.',
-    'Explore the full model breakdowns, on Odds-pyra dot com.'
+    "Here are today's top six highest-probability picks from the attached Oddspira screenshots.",
+    'For first-half goal, Swansea versus Bolton leads at eighty-eight point seven percent with ten from ten and one point seven-nine first-half goals on average.',
+    'For Over nine point five corners, Swansea versus Bolton tops the board at eighty-eight percent with ten from ten and twelve corners per match.',
+    'For Over two point five goals, we select Swansea versus Bolton at seventy-seven point eight percent and West Brom versus Cardiff at seventy-two point nine percent for their strong recent rates and high goal averages.',
+    'And for BTTS Yes, Swansea versus Bolton at seventy-seven point nine percent and Ascoli versus Juve Stabia at sixty-six point two percent stand out on solid scoring trends.',
+    'Explore more on oddspira dot com.',
   ];
 
   const synthesized = [];
 
+  const targetSlotDurations = [3.75, 5.75, 5.75, 6.25, 7.65, 1.95];
+
   for (let i = 0; i < sentenceTexts.length; i++) {
     const text = sentenceTexts[i];
-    let buf = null;
+    const rawPath = path.join(TMP_DIR, `vo_raw_${i}.mp3`);
 
-    // Official main voice chosen with the user: Neural UK Studio Commentator (en_uk_003)
-    for (const ukVoice of ['en_uk_003', 'en_uk_003', 'en_uk_003', 'en_uk_001']) {
-      try {
-        const res = await fetch('https://tiktok-tts.weilnet.workers.dev/api/generation', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text, voice: ukVoice })
-        });
-        if (res.ok) {
-          const j = await res.json();
-          if (j?.data && j.data.length > 500) {
-            buf = Buffer.from(j.data, 'base64');
-            break;
+    if (!fs.existsSync(rawPath) || fs.statSync(rawPath).size < 500) {
+      let buf = null;
+      // Official main voice chosen with the user: Neural UK Studio Commentator (en_uk_003)
+      for (const ukVoice of ['en_uk_003', 'en_uk_003', 'en_uk_003', 'en_uk_001']) {
+        try {
+          const res = await fetch('https://tiktok-tts.weilnet.workers.dev/api/generation', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text, voice: ukVoice }),
+          });
+          if (res.ok) {
+            const j = await res.json();
+            if (j?.data && j.data.length > 500) {
+              buf = Buffer.from(j.data, 'base64');
+              break;
+            }
           }
+        } catch {
+          // retry en_uk_003
         }
-      } catch {
-        // retry en_uk_003
+      }
+
+      if (buf) {
+        fs.writeFileSync(rawPath, buf);
+      } else {
+        execFileSync('ffmpeg', [
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          `flite=text='${text.replace(/'/g, '')}':voice=rms`,
+          '-t',
+          '4.5',
+          rawPath,
+        ]);
       }
     }
 
-    const rawPath = path.join(TMP_DIR, `vo_raw_${i}.mp3`);
-    if (buf) {
-      fs.writeFileSync(rawPath, buf);
-    } else {
-      execFileSync('ffmpeg', [
-        '-y',
-        '-f',
-        'lavfi',
-        '-i',
-        `flite=text='${text.replace(/'/g, '')}':voice=rms`,
-        '-t',
-        '4.5',
-        rawPath
-      ]);
-    }
-
-    // Keep 100% pure studio timbre of en_uk_003 (atempo=1.00)
-    const pacedPath = path.join(TMP_DIR, `vo_paced_${i}.wav`);
+    // First trim redundant leading/trailing/internal pauses
+    const trimmedPath = path.join(TMP_DIR, `vo_trimmed_${i}.wav`);
     execFileSync('ffmpeg', [
       '-y',
       '-i',
       rawPath,
       '-af',
-      'aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo',
-      pacedPath
+      'silenceremove=start_periods=1:start_silence=0.04:start_threshold=-42dB:stop_periods=-1:stop_duration=0.14:stop_threshold=-42dB',
+      trimmedPath,
+    ]);
+
+    const trimmedDur = getAudioDurationSec(trimmedPath);
+    const targetDur = targetSlotDurations[i];
+    const ratio = Math.min(1.92, Math.max(1.0, trimmedDur / targetDur));
+
+    const pacedPath = path.join(TMP_DIR, `vo_paced_${i}.wav`);
+    execFileSync('ffmpeg', [
+      '-y',
+      '-i',
+      trimmedPath,
+      '-af',
+      `atempo=${ratio.toFixed(3)},aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo`,
+      pacedPath,
     ]);
 
     const dur = getAudioDurationSec(pacedPath);
-    synthesized.push({ path: pacedPath, dur });
+    synthesized.push({ path: pacedPath, dur, text });
   }
 
-  const totalSpeechSec = synthesized.reduce((acc, s) => acc + s.dur, 0);
-  const targetStart = 0.15;
-  const targetFinish = 27.45;
-  const gapSec = Math.max(
-    0.22,
-    Math.min(0.85, (targetFinish - targetStart - totalSpeechSec) / Math.max(1, synthesized.length - 1))
-  );
-
-  const tracks = [];
-  let cursorSec = targetStart;
-  for (let i = 0; i < synthesized.length; i++) {
-    const item = synthesized[i];
-    const startSec = cursorSec;
-    const endSec = startSec + item.dur;
-    cursorSec = endSec + gapSec;
-    console.log(
-      `Main Voice (en_uk_003) sentence ${i}: start=${startSec.toFixed(2)}s, dur=${item.dur.toFixed(2)}s, end=${endSec.toFixed(2)}s`
-    );
-    tracks.push({
-      path: item.path,
-      delayMs: Math.round(startSec * 1000)
-    });
-  }
-
-  return tracks;
+  return synthesized;
 }
 
 async function main() {
-  const stage1 = buildStage1ModelVsBaseline();
-  const stage2 = buildStage2SpreadReadout();
-  const stage3 = buildStage3AnalyticalTakeaway();
-  const stage4 = buildStage4OddspiraClosing();
+  console.log('Preparing 6 stages from the real attached Oddspira screenshots...');
+  const stage1 = fs.existsSync(path.join(TMP_DIR, 'stage1_hook_2320x2564.png'))
+    ? path.join(TMP_DIR, 'stage1_hook_2320x2564.png')
+    : buildStage1Hook();
+  const stage2 = fs.existsSync(path.join(TMP_DIR, 'stage2_1h_goal_2320x2564.png'))
+    ? path.join(TMP_DIR, 'stage2_1h_goal_2320x2564.png')
+    : buildStage2FirstHalfGoal();
+  const stage3 = fs.existsSync(path.join(TMP_DIR, 'stage3_corners_2320x2564.png'))
+    ? path.join(TMP_DIR, 'stage3_corners_2320x2564.png')
+    : buildStage3Corners();
+  const stage4 = fs.existsSync(path.join(TMP_DIR, 'stage4_over25_2320x2564.png'))
+    ? path.join(TMP_DIR, 'stage4_over25_2320x2564.png')
+    : buildStage4Over25Goals();
+  const stage5 = fs.existsSync(path.join(TMP_DIR, 'stage5_btts_2320x2564.png'))
+    ? path.join(TMP_DIR, 'stage5_btts_2320x2564.png')
+    : buildStage5BttsYes();
+  const stage6 = fs.existsSync(path.join(TMP_DIR, 'stage6_closing_2320x2564.png'))
+    ? path.join(TMP_DIR, 'stage6_closing_2320x2564.png')
+    : buildStage6Closing();
 
-  console.log('Building dedicated 9:16 editorial Oddspira cover image...');
-  buildEditorialCoverImage();
+  if (!fs.existsSync(OUT_COVER)) {
+    buildEditorialCoverImage();
+  }
 
-  // 8 active camera movements (every 3.0 to 4.0 seconds) totaling 28.0 seconds:
-  // 00:00-00:04 (4.0s), 00:04-00:07.5 (3.5s), 00:07.5-00:11 (3.5s),
-  // 00:11-00:15 (4.0s), 00:15-00:19 (4.0s), 00:19-00:22 (3.0s), 00:22-00:25 (3.0s), 00:25-00:28 (3.0s)
+  console.log('Synthesizing English voiceover with official main voice (en_uk_003)...');
+  const voSentences = await synthesizeMainVoiceover();
+
+  // Exact 34.0s Shot Plan:
+  // 00:00–00:04 (4.0s): Hook
+  // 00:04–00:10 (6.0s = 3.0s + 3.0s): 1st Half Goal pick (Swansea vs Bolton 88.7%, 10/10, 1.79 avg 1H)
+  // 00:10–00:16 (6.0s = 3.0s + 3.0s): Over 9.5 Corners pick (Swansea vs Bolton 88.0%, 10/10, 12.0 corners)
+  // 00:16–00:22 (6.0s = 3.0s + 3.0s): Over 2.5 Goals picks (Swansea vs Bolton 77.8% & West Brom vs Cardiff 72.9%)
+  // 00:22–00:29 (7.0s = 3.5s + 3.5s): BTTS Yes picks (Swansea vs Bolton 77.9% & Ascoli vs Juve Stabia 66.2%)
+  // 00:29–00:34 (5.0s): Branded Oddspira closing frame ("Full breakdown on oddspira.com")
+  const d0 = 4.0;
+  const d1A = 3.0;
+  const d1B = 3.0;
+  const d2A = 3.0;
+  const d2B = 3.0;
+  const d3A = 3.0;
+  const d3B = 3.0;
+  const d4A = 3.5;
+  const d4B = 3.5;
+  const d5 = 5.0;
+  const totalVideoSec = 34.0;
+  console.log('Exact Shot Plan total video duration:', totalVideoSec, 'seconds');
+
   const segments = [
-    // 00:00 - 00:04 (4.0s — Shot 1: Hook): Energetic 9:16 hook zooming onto side-by-side probability bars
+    // Shot 1: Hook (zooming onto Oddspira radar tabs from attached screenshots)
     {
       segIdx: 0,
       inputImg: stage1,
-      durationSec: 4.0,
-      zExpr: '1.08+0.14*(on/120)',
-      xExpr: '90+120*(on/120)',
-      yExpr: '70+110*(on/120)',
-      sectionPill: 'PROBABILITY DISTRIBUTIONS',
-      topHeadline: 'MODEL VS. BASELINE: WHERE THEY DIVERGE',
-      topSub: 'STATISTICAL MODEL VS. NORMALIZED IMPLIED BASELINE',
-      metricLeftTitle: 'ODDSPIRA MODEL',
-      metricLeftVal: '52.0% | 28.0% | 20.0%',
-      metricRightTitle: 'IMPLIED BASELINE',
-      metricRightVal: '46.0% | 31.5% | 22.5%',
-      captionLine1: '"When you compare a statistical model against',
-      captionLine2: 'a normalized baseline, they rarely match."'
+      durationSec: d0,
+      zExpr: `1.06+0.14*(on/${Math.round(d0 * 30)})`,
+      xExpr: `80+120*(on/${Math.round(d0 * 30)})`,
+      yExpr: `60+90*(on/${Math.round(d0 * 30)})`,
+      sectionPill: '48-HOUR QUICK RADAR',
+      topHeadline: 'TODAY’S TOP 6 PICKS BY PROBABILITY',
+      topSub: '1ST HALF GOAL • CORNERS • OVER 2.5 • BTTS YES',
+      metricLeftTitle: 'RADAR MARKETS',
+      metricLeftVal: '4 Tabs  •  6 Top Picks',
+      metricRightTitle: 'POISSON MODEL',
+      metricRightVal: 'Up to 88.7% Probability',
+      captionLine1: '"Here are today’s top six highest-probability',
+      captionLine2: 'picks from the attached Oddspira screenshots."',
     },
-    // 00:04 - 00:07.5 (3.5s — Shot 2A): Zoom into Oddspira Model Probability (52.0%, 28.0%, 20.0%)
+    // Shot 2A: 1st Half Goal — Swansea vs Bolton (88.7%, 10/10)
     {
       segIdx: 1,
-      inputImg: stage1,
-      durationSec: 3.5,
-      zExpr: '1.22+0.06*(on/105)',
-      xExpr: '110+180*(on/105)',
-      yExpr: '200+90*(on/105)',
-      sectionPill: 'MODEL PROBABILITY',
-      topHeadline: 'ODDSPIRA MODEL: 52.0% SHARE',
-      topSub: 'OUTCOME 1: 52.0%  •  OUTCOME 2: 28.0%  •  OUTCOME 3: 20.0%',
-      metricLeftTitle: 'MODEL OUTCOME 1',
-      metricLeftVal: '52.0%  (Model Share)',
-      metricRightTitle: 'BASELINE OUTCOME 1',
-      metricRightVal: '46.0%  (Baseline)',
-      captionLine1: '"Here, the Oddspira model gives fifty-two percent',
-      captionLine2: 'to the first outcome..."'
+      inputImg: stage2,
+      durationSec: d1A,
+      zExpr: `1.10+0.12*(on/${Math.round(d1A * 30)})`,
+      xExpr: `90+140*(on/${Math.round(d1A * 30)})`,
+      yExpr: `120+110*(on/${Math.round(d1A * 30)})`,
+      sectionPill: 'PICK #1 • 1ST HALF GOAL',
+      topHeadline: 'SWANSEA VS BOLTON: 88.7% MODEL',
+      topSub: 'TODAY 21:45 • CHAMPIONSHIP • 1ST HALF GOAL',
+      metricLeftTitle: 'POISSON MODEL',
+      metricLeftVal: '88.7%  (1H Over 0.5)',
+      metricRightTitle: 'LAST-10 STREAK',
+      metricRightVal: '10/10 Matches (100%)',
+      captionLine1: '"For first-half goal, Swansea versus Bolton leads',
+      captionLine2: 'at eighty-eight point seven percent..."',
     },
-    // 00:07.5 - 00:11 (3.5s — Shot 2B): Pan down onto Model (52.0%) vs Normalized Implied Baseline (46.0%)
+    // Shot 2B: 1st Half Goal — Pan to 10/10 streak & 1.79 avg 1H goals reason
     {
       segIdx: 2,
-      inputImg: stage1,
-      durationSec: 3.5,
-      zExpr: '1.26-0.10*(on/105)',
-      xExpr: '250-110*(on/105)',
-      yExpr: '310+140*(on/105)',
-      sectionPill: 'IMPLIED BASELINE',
-      topHeadline: '52.0% MODEL VS. 46.0% BASELINE',
-      topSub: 'NORMALIZED BASELINE: 46.0%  •  31.5%  •  22.5%',
-      metricLeftTitle: 'STATISTICAL MODEL',
-      metricLeftVal: '52.0% Primary Share',
-      metricRightTitle: 'IMPLIED BASELINE',
-      metricRightVal: '46.0% Primary Share',
-      captionLine1: '"...while the baseline sits',
-      captionLine2: 'at forty-six percent."'
+      inputImg: stage2,
+      durationSec: d1B,
+      zExpr: `1.22-0.08*(on/${Math.round(d1B * 30)})`,
+      xExpr: `210-80*(on/${Math.round(d1B * 30)})`,
+      yExpr: `260+130*(on/${Math.round(d1B * 30)})`,
+      sectionPill: 'WHY IT WAS CHOSEN',
+      topHeadline: '10/10 STREAK & 1.79 AVG 1H GOALS',
+      topSub: '100% LAST-10 CONSISTENCY BACKS AN EARLY GOAL',
+      metricLeftTitle: 'RECENT HIT RATE',
+      metricLeftVal: '10/10 Matches (100%)',
+      metricRightTitle: '1ST HALF AVERAGE',
+      metricRightVal: '1.79 1H Goals/Match',
+      captionLine1: '"...with ten from ten and one point seven-nine',
+      captionLine2: 'first-half goals on average."',
     },
-    // 00:11 - 00:15 (4.0s — Shot 3A): Zoom into Percentage-Point Spread Readout (+6.0 pp on Outcome 1)
+    // Shot 3A: Over 9.5 Corners — Swansea vs Bolton (88.0%, 10/10)
     {
       segIdx: 3,
-      inputImg: stage2,
-      durationSec: 4.0,
-      zExpr: '1.10+0.14*(on/120)',
-      xExpr: '100+160*(on/120)',
-      yExpr: '110+120*(on/120)',
-      sectionPill: 'PERCENTAGE-POINT SPREAD',
-      topHeadline: '+6.0 pp GAP ON OUTCOME 1',
-      topSub: '52.0% MODEL  −  46.0% BASELINE  =  +6.0 pp',
-      metricLeftTitle: 'OUTCOME 1 SPREAD',
-      metricLeftVal: '+6.0 pp  (Stronger Share)',
-      metricRightTitle: 'OUTCOMES 2 & 3',
-      metricRightVal: '-3.5 pp  &  -2.5 pp',
-      captionLine1: '"That six-point gap shows exactly where',
-      captionLine2: 'the model sees a stronger share."'
+      inputImg: stage3,
+      durationSec: d2A,
+      zExpr: `1.08+0.14*(on/${Math.round(d2A * 30)})`,
+      xExpr: `90+150*(on/${Math.round(d2A * 30)})`,
+      yExpr: `120+110*(on/${Math.round(d2A * 30)})`,
+      sectionPill: 'PICK #2 • OVER 9.5 CORNERS',
+      topHeadline: 'SWANSEA VS BOLTON: 88.0% MODEL',
+      topSub: 'TODAY 21:45 • OVER 9.5 CORNERS LEADER',
+      metricLeftTitle: 'POISSON MODEL',
+      metricLeftVal: '88.0%  (Over 9.5)',
+      metricRightTitle: 'CORNER STREAK',
+      metricRightVal: '10/10 Matches (100%)',
+      captionLine1: '"For Over nine point five corners, Swansea versus',
+      captionLine2: 'Bolton tops the board at eighty-eight percent..."',
     },
-    // 00:15 - 00:19 (4.0s — Shot 3B): Pan down across all 3 outcome spreads (+6.0 pp, -3.5 pp, -2.5 pp)
+    // Shot 3B: Over 9.5 Corners — Pan to 10/10 & 12.0 corners/match reason
     {
       segIdx: 4,
-      inputImg: stage2,
-      durationSec: 4.0,
-      zExpr: '1.22-0.08*(on/120)',
-      xExpr: '210-80*(on/120)',
-      yExpr: '280+150*(on/120)',
-      sectionPill: 'SPREAD BREAKDOWN',
-      topHeadline: 'HOW THE GAP STANDS OUT',
-      topSub: 'OUTCOME 1: +6.0 pp  •  OUTCOME 2: -3.5 pp  •  OUTCOME 3: -2.5 pp',
-      metricLeftTitle: 'POSITIVE DIVERGENCE',
-      metricLeftVal: '+6.0 pp on Outcome 1',
-      metricRightTitle: 'NEGATIVE OFFSETS',
-      metricRightVal: '-3.5 pp & -2.5 pp',
-      captionLine1: '"Reading probability spreads side by side',
-      captionLine2: 'makes every divergence clear."'
+      inputImg: stage3,
+      durationSec: d2B,
+      zExpr: `1.22-0.08*(on/${Math.round(d2B * 30)})`,
+      xExpr: `220-90*(on/${Math.round(d2B * 30)})`,
+      yExpr: `260+130*(on/${Math.round(d2B * 30)})`,
+      sectionPill: 'CORNER CONSISTENCY',
+      topHeadline: '10/10 MATCHES & 12.0 AVG CORNERS',
+      topSub: 'WHY 100% CONSISTENCY & 12.0 CORNERS STAND OUT',
+      metricLeftTitle: 'HIT RATE',
+      metricLeftVal: '10/10 Matches (100%)',
+      metricRightTitle: 'CORNER AVERAGE',
+      metricRightVal: '12.0 Corners/Match',
+      captionLine1: '"...with ten from ten and twelve',
+      captionLine2: 'corners per match."',
     },
-    // 00:19 - 00:22 (3.0s — Shot 4A): Zoom onto Analytical Takeaway (Comparing two clean 100% distributions)
+    // Shot 4A: Over 2.5 Goals Pick #1 — Swansea vs Bolton (77.8%, 9/10, 3.9 avg goals)
     {
       segIdx: 5,
-      inputImg: stage3,
-      durationSec: 3.0,
-      zExpr: '1.10+0.14*(on/90)',
-      xExpr: '100+150*(on/90)',
-      yExpr: '110+120*(on/90)',
-      sectionPill: 'ANALYTICAL TAKEAWAY',
-      topHeadline: 'TWO CLEAN 100% DISTRIBUTIONS',
-      topSub: 'WHY SIDE-BY-SIDE SPREADS BEAT RAW NUMBERS ALONE',
-      metricLeftTitle: 'MODEL vs BASELINE',
-      metricLeftVal: '100.0%  vs  100.0%',
-      metricRightTitle: 'KEY DIVERGENCE',
-      metricRightVal: '+6.0 pp Model Edge',
-      captionLine1: '"Reading probability spreads side by side',
-      captionLine2: 'makes every divergence clear."'
+      inputImg: stage4,
+      durationSec: d3A,
+      zExpr: `1.10+0.14*(on/${Math.round(d3A * 30)})`,
+      xExpr: `80+110*(on/${Math.round(d3A * 30)})`,
+      yExpr: `110+120*(on/${Math.round(d3A * 30)})`,
+      sectionPill: 'PICKS #3 & #4 • OVER 2.5 GOALS',
+      topHeadline: 'SWANSEA VS BOLTON: 77.8% (9/10)',
+      topSub: '90% RECENT STRIKE RATE • 3.9 AVG GOALS/MATCH',
+      metricLeftTitle: 'PICK #3: SWANSEA vs BOLTON',
+      metricLeftVal: '77.8% • 9/10 (3.9 Avg)',
+      metricRightTitle: 'PICK #4: WEST BROM vs CARDIFF',
+      metricRightVal: '72.9% • 8/10 (3.8 Avg)',
+      captionLine1: '"For Over two point five goals, we select Swansea',
+      captionLine2: 'versus Bolton at seventy-seven point eight percent..."',
     },
-    // 00:22 - 00:25 (3.0s — Shot 4B): Pan down onto side-by-side 100% distribution bars
+    // Shot 4B: Over 2.5 Goals Pick #2 — West Brom vs Cardiff (72.9%, 8/10, 3.8 avg goals)
     {
       segIdx: 6,
-      inputImg: stage3,
-      durationSec: 3.0,
-      zExpr: '1.24-0.10*(on/90)',
-      xExpr: '220-90*(on/90)',
-      yExpr: '280+150*(on/90)',
-      sectionPill: 'DISTRIBUTION READOUT',
-      topHeadline: 'EVERY DIVERGENCE AT A GLANCE',
-      topSub: '+6.0 pp   |   -3.5 pp   |   -2.5 pp',
-      metricLeftTitle: 'OUTCOME SPREADS',
-      metricLeftVal: '+6.0 | -3.5 | -2.5 pp',
-      metricRightTitle: 'FULL BREAKDOWNS',
-      metricRightVal: 'oddspira.com',
-      captionLine1: '"Explore the full model breakdowns',
-      captionLine2: 'on oddspira.com."'
+      inputImg: stage4,
+      durationSec: d3B,
+      zExpr: `1.22-0.08*(on/${Math.round(d3B * 30)})`,
+      xExpr: `230-70*(on/${Math.round(d3B * 30)})`,
+      yExpr: `260+140*(on/${Math.round(d3B * 30)})`,
+      sectionPill: 'OVER 2.5 GOALS REASONS',
+      topHeadline: 'WEST BROM VS CARDIFF: 72.9% (8/10)',
+      topSub: '90% & 80% RECENT RATES • 3.9 & 3.8 GOAL AVERAGES',
+      metricLeftTitle: 'SWANSEA vs BOLTON',
+      metricLeftVal: '9/10 (90%) • 3.9 Goals',
+      metricRightTitle: 'WEST BROM vs CARDIFF',
+      metricRightVal: '8/10 (80%) • 3.8 Goals',
+      captionLine1: '"...and West Brom versus Cardiff at seventy-two point',
+      captionLine2: 'nine percent for strong rates and goal averages."',
     },
-    // 00:25 - 00:28 (3.0s — Shot 5: Branded Oddspira Closing Frame)
+    // Shot 5A: BTTS Yes Pick #1 — Swansea vs Bolton (77.9%, 9/10, 3.9 avg goals)
     {
       segIdx: 7,
-      inputImg: stage4,
-      durationSec: 3.0,
-      zExpr: '1.20-0.10*(on/90)',
-      xExpr: '190-70*(on/90)',
-      yExpr: '230-100*(on/90)',
-      sectionPill: 'STATISTICAL MODELS',
-      topHeadline: 'COMPARE FULL MODEL BREAKDOWNS',
-      topSub: 'MODEL PROBABILITIES • IMPLIED BASELINES • ODDSPIRA.COM',
-      metricLeftTitle: 'MODEL VS. BASELINE',
-      metricLeftVal: '52.0% vs 46.0% (+6.0 pp)',
-      metricRightTitle: 'ANALYTICAL PLATFORM',
+      inputImg: stage5,
+      durationSec: d4A,
+      zExpr: `1.10+0.14*(on/${Math.round(d4A * 30)})`,
+      xExpr: `80+110*(on/${Math.round(d4A * 30)})`,
+      yExpr: `110+120*(on/${Math.round(d4A * 30)})`,
+      sectionPill: 'PICKS #5 & #6 • BTTS YES',
+      topHeadline: 'SWANSEA VS BOLTON: 77.9% BTTS',
+      topSub: '9/10 MATCHES (90%) • 3.9 AVG GOALS/MATCH',
+      metricLeftTitle: 'PICK #5: SWANSEA vs BOLTON',
+      metricLeftVal: '77.9% • 9/10 (90%)',
+      metricRightTitle: 'PICK #6: ASCOLI vs JUVE STABIA',
+      metricRightVal: '66.2% • 7/10 (70%)',
+      captionLine1: '"And for BTTS Yes, Swansea versus Bolton',
+      captionLine2: 'at seventy-seven point nine percent..."',
+    },
+    // Shot 5B: BTTS Yes Pick #2 — Ascoli vs Juve Stabia (Today 18:15, 66.2%, 7/10, 3.2 avg goals)
+    {
+      segIdx: 8,
+      inputImg: stage5,
+      durationSec: d4B,
+      zExpr: `1.22-0.08*(on/${Math.round(d4B * 30)})`,
+      xExpr: `230-70*(on/${Math.round(d4B * 30)})`,
+      yExpr: `260+140*(on/${Math.round(d4B * 30)})`,
+      sectionPill: 'BTTS YES • TODAY 18:15 & 21:45',
+      topHeadline: 'ASCOLI VS JUVE STABIA: 66.2% (7/10)',
+      topSub: 'TODAY 18:15 SERIE B • 70% BTTS • 3.2 AVG GOALS',
+      metricLeftTitle: 'ASCOLI vs JUVE STABIA',
+      metricLeftVal: '66.2% • Today 18:15',
+      metricRightTitle: 'SCORING TREND',
+      metricRightVal: '7/10 (70%) • 3.2 Goals',
+      captionLine1: '"...and Ascoli versus Juve Stabia at sixty-six point',
+      captionLine2: 'two percent stand out on solid scoring trends."',
+    },
+    // Shot 6: Branded Oddspira Closing Frame
+    {
+      segIdx: 9,
+      inputImg: stage6,
+      durationSec: d5,
+      zExpr: `1.18-0.10*(on/${Math.round(d5 * 30)})`,
+      xExpr: `180-70*(on/${Math.round(d5 * 30)})`,
+      yExpr: `220-90*(on/${Math.round(d5 * 30)})`,
+      sectionPill: 'ODDSPIRA ANALYTICS',
+      topHeadline: 'FULL BREAKDOWN ON ODDSPIRA.COM',
+      topSub: 'ALL 6 PICKS • LAST-10 STREAKS • POISSON MODEL',
+      metricLeftTitle: 'TOP 6 PICKS READY',
+      metricLeftVal: '1H • Corners • O2.5 • BTTS',
+      metricRightTitle: 'EXPLORE MORE',
       metricRightVal: 'oddspira.com',
-      captionLine1: '"Explore the full model breakdowns',
-      captionLine2: 'on oddspira.com."'
-    }
+      captionLine1: '"Explore more on',
+      captionLine2: 'oddspira.com."',
+    },
   ];
 
-  const segFiles = [];
-  for (const seg of segments) {
-    console.log('Rendering segment', seg.segIdx, seg.topHeadline);
-    segFiles.push(render916Segment(seg));
+  const silentMp4 = path.join(TMP_DIR, 'silent_top6.mp4');
+  if (!fs.existsSync(silentMp4) || fs.statSync(silentMp4).size < 100000) {
+    const segFiles = [];
+    for (const seg of segments) {
+      console.log('Rendering segment', seg.segIdx, seg.topHeadline, `(${seg.durationSec}s)`);
+      segFiles.push(render916Segment(seg));
+    }
+
+    const concatTxt = path.join(TMP_DIR, 'segments.txt');
+    fs.writeFileSync(
+      concatTxt,
+      segFiles.map((f) => `file '${f}'`).join('\n'),
+      'utf8'
+    );
+
+    execFileSync('ffmpeg', [
+      '-y',
+      '-f',
+      'concat',
+      '-safe',
+      '0',
+      '-i',
+      concatTxt,
+      '-c',
+      'copy',
+      silentMp4,
+    ]);
   }
 
-  const concatTxt = path.join(TMP_DIR, 'segments.txt');
-  fs.writeFileSync(
-    concatTxt,
-    segFiles.map((f) => `file '${f}'`).join('\n'),
-    'utf8'
-  );
-
-  const silentMp4 = path.join(TMP_DIR, 'silent_28s.mp4');
-  execFileSync('ffmpeg', [
-    '-y',
-    '-f',
-    'concat',
-    '-safe',
-    '0',
-    '-i',
-    concatTxt,
-    '-c',
-    'copy',
-    silentMp4
-  ]);
-
-  console.log('Synthesizing English voiceover with main voice (en_uk_003)...');
-  const voTracks = await synthesizeMainVoiceover();
+  // Align each voiceover sentence to its shot window and ensure zero overlap & zero dead air in 00:32-00:34
+  const nominalStarts = [0.1, 4.02, 9.95, 15.88, 22.25, 31.55];
+  const shotStartTimes = [];
+  let prevEnd = 0;
+  for (let i = 0; i < voSentences.length; i++) {
+    const startSec = Math.max(nominalStarts[i], prevEnd + 0.14);
+    shotStartTimes.push(startSec);
+    prevEnd = startSec + voSentences[i].dur;
+  }
 
   const inputArgs = ['-y', '-i', silentMp4];
   const filterParts = [];
   const mixLabels = [];
 
-  voTracks.forEach((v, idx) => {
-    inputArgs.push('-i', v.path);
-    filterParts.push(
-      `[${idx + 1}:a]adelay=${v.delayMs}|${v.delayMs},volume=2.2[vo${idx}]`
+  voSentences.forEach((v, idx) => {
+    const startSec = shotStartTimes[idx];
+    const delayMs = Math.round(startSec * 1000);
+    console.log(
+      `Voiceover sentence ${idx}: start=${startSec.toFixed(2)}s, dur=${v.dur.toFixed(2)}s, end=${(
+        startSec + v.dur
+      ).toFixed(2)}s`
     );
+    inputArgs.push('-i', v.path);
+    filterParts.push(`[${idx + 1}:a]adelay=${delayMs}|${delayMs},volume=2.2[vo${idx}]`);
     mixLabels.push(`[vo${idx}]`);
   });
 
   filterParts.push(
-    `${mixLabels.join('')}amix=inputs=${voTracks.length}:duration=longest:dropout_transition=0:normalize=0,apad,atrim=0:28.0[aout]`
+    `${mixLabels.join('')}amix=inputs=${voSentences.length}:duration=longest:dropout_transition=0:normalize=0,apad,atrim=0:${totalVideoSec}[aout]`
   );
 
   execFileSync('ffmpeg', [
@@ -868,15 +1087,9 @@ async function main() {
     '-map',
     '[aout]',
     '-t',
-    '28.0',
+    totalVideoSec.toFixed(2),
     '-c:v',
-    'libx264',
-    '-preset',
-    'fast',
-    '-crf',
-    '18',
-    '-pix_fmt',
-    'yuv420p',
+    'copy',
     '-c:a',
     'aac',
     '-ar',
@@ -887,11 +1100,19 @@ async function main() {
     '192k',
     '-movflags',
     '+faststart',
-    OUT_MP4
+    OUT_MP4,
   ]);
 
   const stat = fs.statSync(OUT_MP4);
-  console.log('Successfully generated 28s 9:16 Oddspira Model vs Baseline MP4:', OUT_MP4, 'Size:', stat.size, 'bytes');
+  console.log(
+    'Successfully generated Top 6 Picks 9:16 MP4:',
+    OUT_MP4,
+    'Duration:',
+    totalVideoSec,
+    's, Size:',
+    stat.size,
+    'bytes'
+  );
 }
 
 main().catch((err) => {

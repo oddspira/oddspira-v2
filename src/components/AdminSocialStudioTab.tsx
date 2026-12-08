@@ -1032,16 +1032,16 @@ export function AdminSocialStudioTab({
 
   const download28sReelViaBlob = async (includeCover = true) => {
     const captionText =
-      'Statistical model probabilities and normalized implied baselines rarely match. Comparing both 100% distributions side by side reveals the exact percentage-point spread (+6.0 pp, -3.5 pp, -2.5 pp) across every outcome on oddspira.com.\n\n#footballanalytics #sportsanalytics #statisticalmodels #probabilities #oddspira';
+      "Today's top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com.\n\n#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira";
     navigator.clipboard?.writeText(captionText).catch(() => {});
-    setCopyToast('⏳ Подготвяне и сваляне на 28s MP4 Видео (9:16) + Обложка...');
+    setCopyToast('⏳ Подготвяне и сваляне на 34s MP4 Видео (9:16) + Обложка...');
     try {
       const res = await fetch('/api/admin/social-studio/download-28s-reel');
       if (res.ok) {
         const blob = await res.blob();
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'oddspira-model-vs-baseline-28s-9x16.mp4';
+        a.download = 'oddspira-top6-picks-34s-9x16.mp4';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1053,7 +1053,7 @@ export function AdminSocialStudioTab({
           setTimeout(() => {
             const aCov = document.createElement('a');
             aCov.href = URL.createObjectURL(covBlob);
-            aCov.download = 'oddspira-model-vs-baseline-28s-cover.png';
+            aCov.download = 'oddspira-top6-picks-cover.png';
             document.body.appendChild(aCov);
             aCov.click();
             aCov.remove();
@@ -1061,7 +1061,7 @@ export function AdminSocialStudioTab({
         }
       }
       setCopyToast(
-        '🟢 ГОТОВО! Свали се 28s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 5-те хаштага е копиран!'
+        '🟢 ГОТОВО! Свали се 34s MP4 Видео (9:16) + 9:16 Обложката + английският текст с 5-те хаштага е копиран!'
       );
       setTimeout(() => setCopyToast(null), 7000);
     } catch {
@@ -1076,10 +1076,10 @@ export function AdminSocialStudioTab({
         <div className="p-4 rounded-2xl bg-gradient-to-r from-[#071f17] via-[#091826] to-[#081320] border-2 border-[#43f08a] shadow-[0_0_30px_rgba(67,240,138,0.22)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="text-xs font-black text-[#43f08a] uppercase">
-              🎬 ГОТОВО ЗА СВАЛЯНЕ • 28.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
+              🎬 ГОТОВО ЗА СВАЛЯНЕ • 34.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
             </div>
             <div className="text-sm sm:text-base font-black text-white">
-              „MODEL VS. BASELINE: WHERE THEY DIVERGE“ — Oddspira.com (28s 9:16 Видео + Обложка + Основен Британски Глас)
+              „TODAY’S TOP 6 PICKS BY PROBABILITY“ — Oddspira.com (34s 9:16 Видео от твоите скрийншоти + Обложка + Основен Британски Глас)
             </div>
           </div>
           <button
@@ -1087,7 +1087,7 @@ export function AdminSocialStudioTab({
             onClick={() => download28sReelViaBlob(true)}
             className="py-3 px-5 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] shrink-0"
           >
-            ⬇️ СВАЛИ 28s MP4 ВИДЕО + ОБЛОЖКА (9:16)
+            ⬇️ СВАЛИ 34s MP4 ВИДЕО + ОБЛОЖКА (9:16)
           </button>
         </div>
         <div className="p-6 rounded-xl bg-[#0e1524] border border-[#223049] text-center text-xs font-mono text-[#94a3b8]">
@@ -2362,28 +2362,29 @@ export function AdminSocialStudioTab({
           <div className="space-y-1.5 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-md bg-[#43f08a] text-[#04130a] font-black text-[11px] uppercase">
-                🎬 ГОТОВО ЗА СВАЛЯНЕ • 28.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
+                🎬 ГОТОВО ЗА СВАЛЯНЕ • 34.0 СЕКУНДИ • 9:16 FULL HD (1080×1920)
               </span>
               <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-black text-[11px]">
-                🇬🇧 100% ENGLISH VOICEOVER + ZERO RESTRICTED WORDS
+                🇬🇧 ОФИЦИАЛЕН БРИТАНСКИ ГЛАС (en_uk_003) + ТВОИТЕ СКРИЙНШОТИ
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-white">
-              „MODEL VS. BASELINE: WHERE THEY DIVERGE“ — Oddspira.com (100% Safe + Основен Британски Глас)
+              „TODAY’S TOP 6 PICKS BY PROBABILITY“ — Oddspira.com (1st Half Goal, Over 9.5 Corners, Over 2.5 Goals, BTTS Yes)
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:04 Hook:</strong> Model vs. Baseline: Where They Diverge •{' '}
-              <strong>00:04–00:11 Shot 2:</strong> Oddspira Model (52.0 | 28.0 | 20.0%) vs. Implied Baseline (46.0 | 31.5 | 22.5%) •{' '}
-              <strong>00:11–00:19 Shot 3:</strong> Percentage-Point Spread (+6.0 pp, -3.5 pp, -2.5 pp) •{' '}
-              <strong>00:19–00:25 Shot 4:</strong> Why Two Clean 100% Distributions Give a Clearer Read •{' '}
-              <strong>00:25–00:28 Outro:</strong> Compare full model breakdowns on oddspira.com
+              <strong>00:00–00:04 Hook:</strong> Today’s Top 6 Picks by Probability •{' '}
+              <strong>00:04–00:10 1st Half Goal:</strong> Swansea vs Bolton (88.7%, 10/10, 1.79 avg 1H) •{' '}
+              <strong>00:10–00:16 Over 9.5 Corners:</strong> Swansea vs Bolton (88.0%, 10/10, 12.0 corners) •{' '}
+              <strong>00:16–00:22 Over 2.5 Goals:</strong> Swansea vs Bolton (77.8%, 9/10) &amp; West Brom vs Cardiff (72.9%, 8/10) •{' '}
+              <strong>00:22–00:29 BTTS Yes:</strong> Swansea vs Bolton (77.9%, 9/10) &amp; Ascoli vs Juve Stabia (66.2%, 7/10, 18:15) •{' '}
+              <strong>00:29–00:34 Outro:</strong> Full breakdown on oddspira.com
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
-                📋 Готов английски текст за поста + 5 аналитични хаштага (без забранени хазартни думи):
+                📋 Готов английски текст за поста + 5 аналитични хаштага (без забранени думи):
               </div>
               <div className="text-white select-all">
-                Statistical model probabilities and normalized implied baselines rarely match. Comparing both 100% distributions side by side reveals the exact percentage-point spread (+6.0 pp, -3.5 pp, -2.5 pp) across every outcome on oddspira.com. #footballanalytics #sportsanalytics #statisticalmodels #probabilities #oddspira
+                Today&apos;s top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com. #footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira
               </div>
             </div>
           </div>
@@ -2394,7 +2395,7 @@ export function AdminSocialStudioTab({
               onClick={() => download28sReelViaBlob(true)}
               className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] flex items-center justify-center gap-2"
             >
-              <span>⬇️ СВАЛИ 28s MP4 ВИДЕО (9:16)</span>
+              <span>⬇️ СВАЛИ 34s MP4 ВИДЕО (9:16)</span>
             </button>
 
             <div className="grid grid-cols-2 gap-2">
@@ -2407,7 +2408,7 @@ export function AdminSocialStudioTab({
                       const covBlob = await covRes.blob();
                       const aCov = document.createElement('a');
                       aCov.href = URL.createObjectURL(covBlob);
-                      aCov.download = 'oddspira-model-vs-baseline-28s-cover.png';
+                      aCov.download = 'oddspira-top6-picks-cover.png';
                       document.body.appendChild(aCov);
                       aCov.click();
                       aCov.remove();
@@ -2427,7 +2428,7 @@ export function AdminSocialStudioTab({
                 onClick={() => {
                   navigator.clipboard
                     ?.writeText(
-                      'Statistical model probabilities and normalized implied baselines rarely match. Comparing both 100% distributions side by side reveals the exact percentage-point spread (+6.0 pp, -3.5 pp, -2.5 pp) across every outcome on oddspira.com.\n\n#footballanalytics #sportsanalytics #statisticalmodels #probabilities #oddspira'
+                      "Today's top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com.\n\n#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira"
                     )
                     .catch(() => {});
                   setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
