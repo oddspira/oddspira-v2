@@ -1032,16 +1032,16 @@ export function AdminSocialStudioTab({
 
   const download28sReelViaBlob = async (includeCover = true) => {
     const captionText =
-      "Today's top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com.\n\n#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira";
+      'Tracking a 10-step observation window reveals two distinct statistical numbers: the overall rolling hit rate (such as 8 out of 10 or 80.0%) and the streak length of consecutive positive steps (such as a 5-step run vs. a 60.0% sequence with a 2-step run). Comparing both keeps sequence data clear and easy to read.\n\n#statistics #mathematics #dataanalysis #probability';
     navigator.clipboard?.writeText(captionText).catch(() => {});
-    setCopyToast('⏳ Подготвяне и сваляне на 58s MP4 Видео (9:16, 100% нормален говор) + Обложка...');
+    setCopyToast('⏳ Подготвяне и сваляне на 28s Математическо MP4 Видео (9:16, 100% нормален говор) + Обложка...');
     try {
       const res = await fetch('/api/admin/social-studio/download-28s-reel');
       if (res.ok) {
         const blob = await res.blob();
         const a = document.createElement('a');
         a.href = URL.createObjectURL(blob);
-        a.download = 'oddspira-top6-picks-58s-9x16.mp4';
+        a.download = 'streaks-vs-rolling-rate-28s-9x16.mp4';
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -1053,7 +1053,7 @@ export function AdminSocialStudioTab({
           setTimeout(() => {
             const aCov = document.createElement('a');
             aCov.href = URL.createObjectURL(covBlob);
-            aCov.download = 'oddspira-top6-picks-cover.png';
+            aCov.download = 'streaks-vs-rolling-rate-cover.png';
             document.body.appendChild(aCov);
             aCov.click();
             aCov.remove();
@@ -1061,7 +1061,7 @@ export function AdminSocialStudioTab({
         }
       }
       setCopyToast(
-        '🟢 ГОТОВО! Свали се 58s MP4 Видео (9:16, 100% нормален говор) + Обложката + английският текст с 5-те хаштага е копиран!'
+        '🟢 ГОТОВО! Свали се 28s Математическо MP4 Видео (9:16, en_uk_003) + Обложката + чистият математически текст с 4-те хаштага е копиран!'
       );
       setTimeout(() => setCopyToast(null), 7000);
     } catch {
@@ -1076,10 +1076,10 @@ export function AdminSocialStudioTab({
         <div className="p-4 rounded-2xl bg-gradient-to-r from-[#071f17] via-[#091826] to-[#081320] border-2 border-[#43f08a] shadow-[0_0_30px_rgba(67,240,138,0.22)] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="text-xs font-black text-[#43f08a] uppercase">
-              🎬 ГОТОВО ЗА СВАЛЯНЕ • 57.7 СЕКУНДИ (100% НОРМАЛЕН ГОВОР) • 9:16 FULL HD (1080×1920)
+              🎬 ГОТОВО ЗА СВАЛЯНЕ • 28.0 СЕКУНДИ (100% НОРМАЛЕН ГОВОР 1.00x) • 9:16 FULL HD (1080×1920)
             </div>
             <div className="text-sm sm:text-base font-black text-white">
-              „TODAY’S TOP 6 PICKS BY PROBABILITY“ — Oddspira.com (58s 9:16 Видео с нормално темпо на спийкъра + Обложка)
+              „STREAKS VS. ROLLING RATE“ — 28s Чисто Математическо 9:16 Видео (10-Step Sequence: 80% &amp; 5-Step Streak vs. 60% &amp; 2-Step Streak)
             </div>
           </div>
           <button
@@ -1087,7 +1087,7 @@ export function AdminSocialStudioTab({
             onClick={() => download28sReelViaBlob(true)}
             className="py-3 px-5 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] shrink-0"
           >
-            ⬇️ СВАЛИ 58s MP4 ВИДЕО + ОБЛОЖКА (9:16)
+            ⬇️ СВАЛИ 28s МАТЕМАТИЧЕСКО ВИДЕО + ОБЛОЖКА (9:16)
           </button>
         </div>
         <div className="p-6 rounded-xl bg-[#0e1524] border border-[#223049] text-center text-xs font-mono text-[#94a3b8]">
@@ -2354,47 +2354,46 @@ export function AdminSocialStudioTab({
       </div>
 
       {/* ===================================================================== */}
-      {/* 🎬 СПЕЦИАЛНО 28-СЕКУНДНО 9:16 ВИДЕО ("THE NUMBERS BEHIND THE ODDS")    */}
-      {/* (Реален скрийншот + 30 FPS Zoom/Pan Хореография + Британски Глас)       */}
+      {/* 🎬 СПЕЦИАЛНО 28-СЕКУНДНО 9:16 МАТЕМАТИЧЕСКО ВИДЕО ("STREAKS VS. ROLLING RATE") */}
+      {/* (100% Чиста Статистика & Математика • 30 FPS Zoom/Pan • Британски Глас en_uk_003) */}
       {/* ===================================================================== */}
       <div className="p-4 rounded-2xl bg-gradient-to-r from-[#071f17] via-[#091826] to-[#081320] border-2 border-[#43f08a] shadow-[0_0_30px_rgba(67,240,138,0.22)] space-y-3">
         <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
           <div className="space-y-1.5 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-md bg-[#43f08a] text-[#04130a] font-black text-[11px] uppercase">
-                🎬 ГОТОВО ЗА СВАЛЯНЕ • 57.7 СЕКУНДИ (100% НОРМАЛЕН ГОВОР 1.00x) • 9:16 FULL HD
+                🎬 ГОТОВО ЗА СВАЛЯНЕ • ТОЧНО 28.0 СЕКУНДИ (1.00x НОРМАЛЕН ГОВОР) • 9:16 FULL HD
               </span>
               <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-black text-[11px]">
-                🇬🇧 ОФИЦИАЛЕН БРИТАНСКИ ГЛАС (en_uk_003 БЕЗ ЗАБЪРЗВАНЕ) + ТВОИТЕ СКРИЙНШОТИ
+                🇬🇧 ОФИЦИАЛЕН БРИТАНСКИ ГЛАС (en_uk_003) • 100% SAFE МАТЕМАТИЧЕСКА ВИЗИЯ
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-white">
-              „TODAY’S TOP 6 PICKS BY PROBABILITY“ — Oddspira.com (1st Half Goal, Over 9.5 Corners, Over 2.5 Goals, BTTS Yes)
+              „STREAKS VS. ROLLING RATE“ — 10 Sequential Observations (8/10 = 80.0%, 5-Step Streak vs. 6/10 = 60.0%, 2-Step Streak)
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:06 Hook:</strong> Today’s Top 6 Picks by Probability •{' '}
-              <strong>00:06–00:17 1st Half Goal:</strong> Swansea vs Bolton (88.7%, 10/10, 1.79 avg 1H) •{' '}
-              <strong>00:17–00:27 Over 9.5 Corners:</strong> Swansea vs Bolton (88.0%, 10/10, 12.0 corners) •{' '}
-              <strong>00:27–00:42 Over 2.5 Goals:</strong> Swansea vs Bolton (77.8%, 9/10) &amp; West Brom vs Cardiff (72.9%, 8/10) •{' '}
-              <strong>00:42–00:55 BTTS Yes:</strong> Swansea vs Bolton (77.9%, 9/10) &amp; Ascoli vs Juve Stabia (66.2%, 7/10, 18:15) •{' '}
-              <strong>00:55–00:58 Outro:</strong> Full breakdown on oddspira.com
+              <strong>00:00–00:04 Hook:</strong> Streaks vs. Rolling Rate (10-step sequence bar) •{' '}
+              <strong>00:04–00:11 Window:</strong> 8/10 hits (80.0%) &amp; 5 consecutive active steps [S6..S10] •{' '}
+              <strong>00:11–00:19 Comparison:</strong> Sequence A (80.0%, 5-step run) vs. Sequence B (60.0%, 2-step run) •{' '}
+              <strong>00:19–00:25 Summary:</strong> Why total hit rate &amp; streak length work together •{' '}
+              <strong>00:25–00:28 Outro:</strong> Read sequences and rates clearly
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
-                📋 Готов английски текст за поста + 5 аналитични хаштага (без забранени думи):
+                📋 Чист математически английски текст за поста + 4 статистически хаштага (100% спазени всички правила):
               </div>
               <div className="text-white select-all">
-                Today&apos;s top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com. #footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira
+                Tracking a 10-step observation window reveals two distinct statistical numbers: the overall rolling hit rate (such as 8 out of 10 or 80.0%) and the streak length of consecutive positive steps (such as a 5-step run vs. a 60.0% sequence with a 2-step run). Comparing both keeps sequence data clear and easy to read. #statistics #mathematics #dataanalysis #probability
               </div>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto shrink-0">
-            {/* Мини преглед на новата бомбастична 9:16 обложка */}
+            {/* Мини преглед на новата 9:16 математическа обложка */}
             <img
-              src="/oddspira-28s-numbers-behind-the-odds-cover.png?v=top6bombastic"
-              alt="Today's Top 6 Picks 9:16 Cover"
-              title="Кликни за сваляне на новата бомбастична 9:16 обложка (1080x1920)"
+              src="/oddspira-28s-numbers-behind-the-odds-cover.png?v=math28s"
+              alt="Streaks vs. Rolling Rate 9:16 Cover"
+              title="Кликни за сваляне на 9:16 математическата обложка (1080x1920)"
               onClick={async () => {
                 try {
                   const covRes = await fetch('/api/admin/social-studio/download-28s-cover');
@@ -2402,11 +2401,11 @@ export function AdminSocialStudioTab({
                     const covBlob = await covRes.blob();
                     const aCov = document.createElement('a');
                     aCov.href = URL.createObjectURL(covBlob);
-                    aCov.download = 'oddspira-top6-picks-cover.png';
+                    aCov.download = 'streaks-vs-rolling-rate-cover.png';
                     document.body.appendChild(aCov);
                     aCov.click();
                     aCov.remove();
-                    setCopyToast('🖼️ Бомбастичната 9:16 обложка (1080x1920) е свалена успешно!');
+                    setCopyToast('🖼️ 9:16 Математическата обложка (1080x1920) е свалена успешно!');
                     setTimeout(() => setCopyToast(null), 4000);
                   }
                 } catch {
@@ -2422,7 +2421,7 @@ export function AdminSocialStudioTab({
                 onClick={() => download28sReelViaBlob(true)}
                 className="py-3.5 px-4 rounded-xl bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-xs sm:text-sm text-center cursor-pointer shadow-[0_0_20px_rgba(67,240,138,0.4)] flex items-center justify-center gap-2"
               >
-                <span>⬇️ СВАЛИ 58s MP4 ВИДЕО (9:16)</span>
+                <span>⬇️ СВАЛИ 28s MP4 ВИДЕО (9:16)</span>
               </button>
 
               <div className="grid grid-cols-2 gap-2">
@@ -2435,11 +2434,11 @@ export function AdminSocialStudioTab({
                         const covBlob = await covRes.blob();
                         const aCov = document.createElement('a');
                         aCov.href = URL.createObjectURL(covBlob);
-                        aCov.download = 'oddspira-top6-picks-cover.png';
+                        aCov.download = 'streaks-vs-rolling-rate-cover.png';
                         document.body.appendChild(aCov);
                         aCov.click();
                         aCov.remove();
-                        setCopyToast('🖼️ Бомбастичната 9:16 обложка (1080x1920) е свалена успешно!');
+                        setCopyToast('🖼️ 9:16 Математическата обложка (1080x1920) е свалена успешно!');
                         setTimeout(() => setCopyToast(null), 4000);
                       }
                     } catch {
@@ -2455,10 +2454,10 @@ export function AdminSocialStudioTab({
                   onClick={() => {
                     navigator.clipboard
                       ?.writeText(
-                        "Today's top 6 highest-probability picks from the 48-Hour Quick Radar: Swansea vs Bolton leads 1st Half Goal (88.7%, 10/10) and Over 9.5 Corners (88.0%, 10/10, 12.0 avg), joined by West Brom vs Cardiff on Over 2.5 Goals (72.9%, 8/10) and Ascoli vs Juve Stabia on BTTS Yes (66.2%, 7/10). Full breakdown on oddspira.com.\n\n#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira"
+                        'Tracking a 10-step observation window reveals two distinct statistical numbers: the overall rolling hit rate (such as 8 out of 10 or 80.0%) and the streak length of consecutive positive steps (such as a 5-step run vs. a 60.0% sequence with a 2-step run). Comparing both keeps sequence data clear and easy to read.\n\n#statistics #mathematics #dataanalysis #probability'
                       )
                       .catch(() => {});
-                    setCopyToast('✓ Английският текст + 5-те хаштага са копирани в клипборда!');
+                    setCopyToast('✓ Чистият математически текст + 4-те хаштага са копирани в клипборда!');
                     setTimeout(() => setCopyToast(null), 4000);
                   }}
                   className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
@@ -2467,6 +2466,29 @@ export function AdminSocialStudioTab({
                 </button>
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* Бърз достъп и до предишното 58s Top 6 Picks видео + бомбастичната обложка */}
+        <div className="pt-2.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+          <span className="text-[#94a3b8] font-mono">
+            📁 Предишното видео („Today&apos;s Top 6 Picks by Probability“ — 58s + бомбастична обложка) също е запазено:
+          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <a
+              href="/oddspira-58s-top6-picks.mp4"
+              download="oddspira-top6-picks-58s-9x16.mp4"
+              className="px-3 py-1 rounded-lg bg-[#0d1f33] hover:bg-[#152f4c] text-cyan-300 border border-cyan-500/30 font-bold"
+            >
+              ⬇️ Свали 58s Top 6 Picks MP4
+            </a>
+            <a
+              href="/oddspira-58s-top6-picks-cover.png"
+              download="oddspira-top6-picks-bombastic-cover.png"
+              className="px-3 py-1 rounded-lg bg-[#0d1f33] hover:bg-[#152f4c] text-[#43f08a] border border-[#43f08a]/30 font-bold"
+            >
+              🖼️ Свали Бомбастична Обложка (Top 6)
+            </a>
           </div>
         </div>
       </div>
