@@ -902,16 +902,16 @@ async function main() {
     mixLabels.push(`[vo${idx}]`);
   });
 
-  // Subtle low-level harmonic synth bed (-34dB) + voiceover so the 28.0s audio track has zero silent dead air
+  // Subtle low-level harmonic synth bed (-34dB) + all 5 voiceover sentences across the full 28.0s timeline
   filterParts.push(
-    `aevalsrc='0.012*sin(2*PI*110*t)+0.008*sin(2*PI*165*t)+0.006*sin(2*PI*220*t)':s=44100:c=stereo:d=${targetTotalSec}[bed]`
+    `aevalsrc='0.010*sin(2*PI*110*t)+0.007*sin(2*PI*165*t)+0.005*sin(2*PI*220*t)':s=44100:c=stereo:d=${targetTotalSec}[bed]`
   );
   filterParts.push(
-    `${mixLabels.join('')}[bed]amix=inputs=${
+    `[bed]${mixLabels.join('')}amix=inputs=${
       voSentences.length + 1
-    }:duration=first:dropout_transition=0:normalize=0,afade=t=out:st=${(
-      targetTotalSec - 0.45
-    ).toFixed(2)}:d=0.42,atrim=0:${targetTotalSec}[aout]`
+    }:duration=longest:dropout_transition=0:normalize=0,afade=t=out:st=${(
+      targetTotalSec - 0.35
+    ).toFixed(2)}:d=0.32,atrim=0:${targetTotalSec}[aout]`
   );
 
   execFileSync('ffmpeg', [
