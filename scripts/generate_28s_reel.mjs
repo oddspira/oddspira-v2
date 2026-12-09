@@ -2,16 +2,21 @@ import fs from 'fs';
 import path from 'path';
 import { execFileSync } from 'child_process';
 
-const WORKSPACE = '/app/applet';
+const WORKSPACE = process.cwd();
 const OUT_MP4 = path.join(WORKSPACE, 'public/oddspira-28s-numbers-behind-the-odds.mp4');
 const OUT_COVER = path.join(WORKSPACE, 'public/oddspira-28s-numbers-behind-the-odds-cover.png');
 const TMP_DIR = '/tmp/math_streaks_vs_rolling_rate_28s';
 
 fs.mkdirSync(TMP_DIR, { recursive: true });
+fs.mkdirSync(path.join(WORKSPACE, 'public'), { recursive: true });
 
 const FONT_BOLD = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-const FONT_MONO = '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraBold.ttf';
-const FONT_MONO_REG = '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf';
+const FONT_MONO = fs.existsSync('/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraBold.ttf')
+  ? '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraBold.ttf'
+  : '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf';
+const FONT_MONO_REG = fs.existsSync('/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf')
+  ? '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf'
+  : '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf';
 
 function esc(text) {
   return String(text)
