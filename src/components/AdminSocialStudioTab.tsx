@@ -2362,25 +2362,24 @@ export function AdminSocialStudioTab({
           <div className="space-y-1.5 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-md bg-[#43f08a] text-[#04130a] font-black text-[11px] uppercase">
-                🎬 ГОТОВО ЗА СВАЛЯНЕ • ТОЧНО 28.0 СЕКУНДИ (1.00x НОРМАЛЕН ГОВОР) • 9:16 FULL HD
+                🎬 ГОТОВО ЗА СВАЛЯНЕ • STAT SEQUENCE NEON GRID (АНИМИРАНА ГРАФИКА 24 FPS) • 9:16 FULL HD
               </span>
               <span className="px-2.5 py-0.5 rounded-md bg-cyan-500/20 border border-cyan-400/50 text-cyan-300 font-black text-[11px]">
-                🇬🇧 ОФИЦИАЛЕН БРИТАНСКИ ГЛАС (en_uk_003) • 100% SAFE МАТЕМАТИЧЕСКА ВИЗИЯ
+                🇬🇧 ОФИЦИАЛЕН БРИТАНСКИ ГЛАС (en_uk_003 • 1.00x) + НЕОНОВИ КРИВИ &amp; КРЪГОВЕ 1..10
               </span>
             </div>
             <h3 className="text-base sm:text-lg font-black text-white">
-              „STREAKS VS. ROLLING RATE“ — 10 Sequential Observations (8/10 = 80.0%, 5-Step Streak vs. 6/10 = 60.0%, 2-Step Streak)
+              „STREAKS VS. HIT RATE“ — Stat Sequence Neon Grid (Track A: 8/10 • 80.0%, 5-Step Streak vs. Track B: 6/10 • 60.0%, 2-Step Streak)
             </h3>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              <strong>00:00–00:04 Hook:</strong> Streaks vs. Rolling Rate (10-step sequence bar) •{' '}
-              <strong>00:04–00:11 Window:</strong> 8/10 hits (80.0%) &amp; 5 consecutive active steps [S6..S10] •{' '}
-              <strong>00:11–00:19 Comparison:</strong> Sequence A (80.0%, 5-step run) vs. Sequence B (60.0%, 2-step run) •{' '}
-              <strong>00:19–00:25 Summary:</strong> Why total hit rate &amp; streak length work together •{' '}
-              <strong>00:25–00:28 Outro:</strong> Read sequences and rates clearly
+              <strong>Фаза 1:</strong> Поетапно светване на кръговете 1..10 в Track A (8/10 • 80.0% Hit Rate, 5-Step Streak) •{' '}
+              <strong>Фаза 2:</strong> Поетапно светване в Track B в златно (6/10 • 60.0% Hit Rate, 2-Step Streak) •{' '}
+              <strong>Фаза 3:</strong> Анимирани неонови векторни траектории и Безие криви между пистите •{' '}
+              <strong>Фаза 4:</strong> Финална стъклена карта с 4-диамантеното лого („Track Rolling Hit Rates &amp; Streaks • oddspira.com“)
             </p>
             <div className="p-2.5 rounded-xl bg-[#050a12]/90 border border-[#1e3148] text-[11px] font-mono text-[#94a3b8]">
               <div className="text-[#43f08a] font-bold mb-1">
-                📋 Чист математически английски текст за поста + 4 статистически хаштага (100% спазени всички правила):
+                📋 Готов английски текст за поста + хаштагове:
               </div>
               <div className="text-white select-all">
                 Tracking a 10-step observation window reveals two distinct statistical numbers: the overall rolling hit rate (such as 8 out of 10 or 80.0%) and the streak length of consecutive positive steps (such as a 5-step run vs. a 60.0% sequence with a 2-step run). Comparing both keeps sequence data clear and easy to read. #statistics #mathematics #dataanalysis #probability
@@ -2389,11 +2388,11 @@ export function AdminSocialStudioTab({
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 w-full lg:w-auto shrink-0">
-            {/* Мини преглед на новата 9:16 математическа обложка */}
+            {/* Мини преглед на новата 9:16 Stat Sequence Neon Grid обложка */}
             <img
-              src="/oddspira-28s-numbers-behind-the-odds-cover.png?v=math28s"
-              alt="Streaks vs. Rolling Rate 9:16 Cover"
-              title="Кликни за сваляне на 9:16 математическата обложка (1080x1920)"
+              src="/oddspira-28s-numbers-behind-the-odds-cover.png?v=neongrid"
+              alt="Stat Sequence Neon Grid 9:16 Cover"
+              title="Кликни за сваляне на 9:16 Stat Sequence Neon Grid обложката (1080x1920)"
               onClick={async () => {
                 try {
                   const covRes = await fetch('/api/admin/social-studio/download-28s-cover');

@@ -5,571 +5,505 @@ import { execFileSync } from 'child_process';
 const WORKSPACE = process.cwd();
 const OUT_MP4 = path.join(WORKSPACE, 'public/oddspira-28s-numbers-behind-the-odds.mp4');
 const OUT_COVER = path.join(WORKSPACE, 'public/oddspira-28s-numbers-behind-the-odds-cover.png');
-const TMP_DIR = '/tmp/math_streaks_vs_rolling_rate_28s';
+const TMP_DIR = '/tmp/oddspira_neon_grid_motion_28s';
+const FRAMES_DIR = path.join(TMP_DIR, 'frames');
 
-fs.mkdirSync(TMP_DIR, { recursive: true });
+fs.mkdirSync(FRAMES_DIR, { recursive: true });
 fs.mkdirSync(path.join(WORKSPACE, 'public'), { recursive: true });
 
-const FONT_BOLD = '/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf';
-const FONT_MONO = fs.existsSync('/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraBold.ttf')
-  ? '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-ExtraBold.ttf'
-  : '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf';
-const FONT_MONO_REG = fs.existsSync('/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf')
-  ? '/usr/share/fonts/truetype/jetbrains-mono/JetBrainsMono-Bold.ttf'
-  : '/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf';
-
-function esc(text) {
-  return String(text)
-    .replace(/'/g, '’')
-    .replace(/\\/g, '\\\\')
-    .replace(/:/g, '\\:')
-    .replace(/%/g, '\\%');
+function clamp(v, min = 0, max = 1) {
+  return Math.max(min, Math.min(max, v));
 }
 
-function dt(font, text, x, y, size, color) {
-  return `drawtext=fontfile='${font}':text='${esc(text)}':expansion=none:x=${x}:y=${y}:fontsize=${size}:fontcolor=${color}`;
+function easeOutCubic(x) {
+  const t = clamp(x, 0, 1);
+  return 1 - Math.pow(1 - t, 3);
 }
 
-/**
- * Draws a row of 10 mathematical observation nodes (S1..S10).
- * pattern: array of 10 booleans (true = active/positive step, false = inactive step)
- * highlightRange: optional [startIdx, endIdx] inclusive to draw a streak bracket around consecutive active steps
- */
-function drawSequenceNodes(startX, y, pattern, boxSize = 68, gap = 22, highlightRange = null) {
-  const cmds = [];
-  const step = boxSize + gap;
+function easeInOutCubic(x) {
+  const t = clamp(x, 0, 1);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
 
-  if (highlightRange) {
-    const [hStart, hEnd] = highlightRange;
-    const bx = startX + hStart * step - 10;
-    const bw = (hEnd - hStart + 1) * step - gap + 20;
-    cmds.push(`drawbox=x=${bx}:y=${y - 12}:w=${bw}:h=${boxSize + 24}:color=#38bdf8@0.22:t=fill`);
-    cmds.push(`drawbox=x=${bx}:y=${y - 12}:w=${bw}:h=${boxSize + 24}:color=#38bdf8@1.0:t=4`);
-  }
+function easeOutBack(x) {
+  const t = clamp(x, 0, 1);
+  const c1 = 1.70158;
+  const c3 = c1 + 1;
+  return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+}
 
-  for (let i = 0; i < 10; i++) {
-    const cx = startX + i * step;
-    const isHit = pattern[i];
-    const inStreak =
-      highlightRange && i >= highlightRange[0] && i <= highlightRange[1];
-
-    const fillCol = isHit
-      ? inStreak
-        ? '#10b981@1.0'
-        : '#34d399@0.88'
-      : '#1e293b@1.0';
-    const borderCol = isHit
-      ? inStreak
-        ? '#ffffff@1.0'
-        : '#10b981@1.0'
-      : '#475569@0.9';
-
-    cmds.push(`drawbox=x=${cx}:y=${y}:w=${boxSize}:h=${boxSize}:color=${fillCol}:t=fill`);
-    cmds.push(`drawbox=x=${cx}:y=${y}:w=${boxSize}:h=${boxSize}:color=${borderCol}:t=3`);
-
-    const label = isHit ? '1' : '0';
-    const labelCol = isHit ? '#04130a' : '#94a3b8';
-    cmds.push(
-      dt(
-        FONT_MONO,
-        label,
-        cx + Math.round(boxSize * 0.33),
-        y + Math.round(boxSize * 0.24),
-        Math.round(boxSize * 0.48),
-        labelCol
-      )
-    );
-    cmds.push(
-      dt(
-        FONT_MONO_REG,
-        `S${i + 1}`,
-        cx + Math.round(boxSize * 0.22),
-        y + boxSize + 14,
-        16,
-        inStreak ? '#38bdf8' : '#94a3b8'
-      )
-    );
-  }
-  return cmds;
+function escXml(str) {
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
 }
 
 /**
- * Draws a clean horizontal percentage bar with fill & numeric label
+ * Generates one full 1080x1920 SVG frame at time `t` (in seconds, 0..totalSec).
+ * Recreates the exact "Stat Sequence Neon Grid" 9:16 motion-graphics aesthetic:
+ * - 3D perspective coordinate grid & drifting constellation particles
+ * - Top ODDSPIRA • oddspira.com pill with 4-diamond emerald icon
+ * - Track A (8/10 • 80.0% HIT RATE, 5-STEP STREAK) lighting up node-by-node in neon emerald (#2EE59D)
+ * - Track B (6/10 • 60.0% HIT RATE, 2-STEP STREAK) lighting up node-by-node in neon amber (#F5A623)
+ * - Middle reference track (1..10) with animated glowing vector paths & Bezier curves + travelling particles
+ * - Smooth glassmorphic closing modal card ("Track Rolling Hit Rates & Streaks" • "oddspira.com") with animated sine wave
  */
-function drawPercentageBar(x, y, width, height, pct, fillColor, labelLeft, labelRight) {
-  const fillW = Math.max(8, Math.round((width * pct) / 100));
-  return [
-    `drawbox=x=${x}:y=${y}:w=${width}:h=${height}:color=#0f172a@1.0:t=fill`,
-    `drawbox=x=${x}:y=${y}:w=${fillW}:h=${height}:color=${fillColor}@0.92:t=fill`,
-    `drawbox=x=${x}:y=${y}:w=${width}:h=${height}:color=#334155@1.0:t=2`,
-    dt(FONT_MONO, labelLeft, x + 18, y + Math.round((height - 22) / 2), 20, '#04130a'),
-    dt(FONT_MONO, labelRight, x + width - 115, y + Math.round((height - 22) / 2), 22, '#ffffff'),
-  ];
-}
-
-// ============================================================================
-// STAGE 1 (00:00–00:04): Hook — "STREAKS VS. ROLLING RATE" (10-Step Sequence)
-// ============================================================================
-function buildStage1Hook() {
-  const stageOut = path.join(TMP_DIR, 'stage1_hook_2320x2564.png');
-  const pattern8of10 = [true, true, false, true, false, true, true, true, true, true];
-
-  const draws = [
-    // Outer Stage Card
-    'drawbox=x=32:y=24:w=968:h=1092:color=#070d17@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=1092:color=#38bdf8@0.9:t=3',
-
-    // Top Header Banner
-    'drawbox=x=56:y=48:w=920:h=76:color=#0c192c@1.0:t=fill',
-    'drawbox=x=56:y=48:w=920:h=76:color=#38bdf8@0.85:t=2',
-    dt(FONT_MONO, 'STATISTICAL SEQUENCE ANALYSIS  •  WINDOW N = 10', 84, 74, 23, '#38bdf8'),
-
-    // Hero Hook Title Panel
-    'drawbox=x=56:y=148:w=920:h=296:color=#091523@1.0:t=fill',
-    'drawbox=x=56:y=148:w=920:h=296:color=#10b981@0.95:t=3',
-    dt(FONT_MONO, '10-OBSERVATION WINDOW', 88, 178, 22, '#10b981'),
-    dt(FONT_BOLD, 'STREAKS VS. ROLLING RATE', 88, 224, 48, '#ffffff'),
-    dt(FONT_MONO_REG, 'Two distinct numbers from 10 sequential steps:', 88, 298, 22, '#cbd5e1'),
-    ...drawSequenceNodes(84, 336, pattern8of10, 62, 24, [5, 9]),
-
-    // Two Core Metric Cards Side-by-Side (y=470..790)
-    'drawbox=x=56:y=470:w=446:h=316:color=#071e17@1.0:t=fill',
-    'drawbox=x=56:y=470:w=446:h=316:color=#10b981@0.95:t=3',
-    dt(FONT_MONO, 'METRIC 01 • ROLLING HIT RATE', 82, 500, 19, '#10b981'),
-    dt(FONT_MONO, '80.0%', 80, 554, 78, '#10b981'),
-    dt(FONT_BOLD, '8 out of 10 Active Steps', 82, 662, 24, '#ffffff'),
-    dt(FONT_MONO_REG, 'Ratio: k / N = 8 / 10 = 0.80', 82, 712, 19, '#a7f3d0'),
-
-    'drawbox=x=530:y=470:w=446:h=316:color=#091829@1.0:t=fill',
-    'drawbox=x=530:y=470:w=446:h=316:color=#38bdf8@0.95:t=3',
-    dt(FONT_MONO, 'METRIC 02 • STREAK LENGTH', 556, 500, 19, '#38bdf8'),
-    dt(FONT_MONO, '5 STEPS', 554, 554, 72, '#38bdf8'),
-    dt(FONT_BOLD, '5 Consecutive Positive Steps', 556, 662, 23, '#ffffff'),
-    dt(FONT_MONO_REG, 'Active Run: S6 -> S10 in a row', 556, 712, 19, '#bae6fd'),
-
-    // Reference Percentage Bars (80%, 70%, 60%) (y=812..1090)
-    'drawbox=x=56:y=812:w=920:h=276:color=#09111d@1.0:t=fill',
-    'drawbox=x=56:y=812:w=920:h=276:color=#334155@0.95:t=2',
-    dt(FONT_MONO, 'ROLLING RATE BENCHMARKS ACROSS 10 STEPS', 84, 836, 20, '#94a3b8'),
-    ...drawPercentageBar(84, 878, 864, 46, 80, '#10b981', '8 / 10 ACTIVE OBSERVATIONS', '80.0%'),
-    ...drawPercentageBar(84, 940, 864, 46, 70, '#38bdf8', '7 / 10 ACTIVE OBSERVATIONS', '70.0%'),
-    ...drawPercentageBar(84, 1002, 864, 46, 60, '#f59e0b', '6 / 10 ACTIVE OBSERVATIONS', '60.0%'),
-  ];
-
-  const fc = [
-    `color=c=#050911:s=1032x1140:d=1[base]`,
-    `[base]${draws.join(',')},pad=1160:1282:64:71:color=#050911,scale=2320:2564:flags=lanczos[out]`,
-  ].join(';');
-
-  execFileSync('ffmpeg', ['-y', '-filter_complex', fc, '-map', '[out]', '-frames:v', '1', stageOut]);
-  return stageOut;
-}
-
-// ============================================================================
-// STAGE 2 (00:04–00:11): 8/10 Hits (80.0%) & 5-Step Consecutive Streak Window
-// ============================================================================
-function buildStage2Sequence80() {
-  const stageOut = path.join(TMP_DIR, 'stage2_seq80_2320x2564.png');
-  const pattern8of10 = [true, true, false, true, false, true, true, true, true, true];
-
-  const draws = [
-    'drawbox=x=32:y=24:w=968:h=1092:color=#070d17@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=1092:color=#10b981@0.95:t=3',
-
-    // Top Header
-    'drawbox=x=56:y=48:w=920:h=68:color=#071f17@1.0:t=fill',
-    'drawbox=x=56:y=48:w=920:h=68:color=#10b981@0.9:t=2',
-    dt(FONT_MONO, 'OBSERVATION WINDOW: 8 OF 10 POSITIVE STEPS (80.0%)', 84, 71, 21, '#10b981'),
-
-    // Large 10-Node Sequence Diagram Box (y=138..476)
-    'drawbox=x=56:y=138:w=920:h=338:color=#0a1422@1.0:t=fill',
-    'drawbox=x=56:y=138:w=920:h=338:color=#38bdf8@0.9:t=3',
-    dt(FONT_BOLD, '10 Sequential Observations  (S1 to S10)', 84, 166, 26, '#ffffff'),
-    dt(FONT_MONO, 'Bracketed Window [S6..S10] = 5 Consecutive Active Steps', 84, 208, 19, '#38bdf8'),
-
-    ...drawSequenceNodes(84, 262, pattern8of10, 62, 24, [5, 9]),
-
-    // Streak Bracket Callout Bar below S6..S10
-    'drawbox=x=510:y=382:w=416:h=58:color=#0c2438@1.0:t=fill',
-    'drawbox=x=510:y=382:w=416:h=58:color=#38bdf8@1.0:t=3',
-    dt(FONT_MONO, 'STREAK LENGTH = 5 IN A ROW', 534, 401, 21, '#38bdf8'),
-
-    // Overall Hit Rate Bar (80.0%) (y=498..672)
-    'drawbox=x=56:y=498:w=920:h=174:color=#071a14@1.0:t=fill',
-    'drawbox=x=56:y=498:w=920:h=174:color=#10b981@0.9:t=2',
-    dt(FONT_MONO, 'OVERALL ROLLING HIT RATE  •  8 / 10 = 80.0%', 84, 524, 21, '#10b981'),
-    ...drawPercentageBar(84, 572, 864, 68, 80, '#10b981', '8 POSITIVE OBSERVATIONS OF 10', '80.0%'),
-
-    // Bottom 2 Breakdown Panels: Hit Rate vs Streak Length (y=696..1090)
-    'drawbox=x=56:y=696:w=446:h=394:color=#071e17@1.0:t=fill',
-    'drawbox=x=56:y=696:w=446:h=394:color=#10b981@0.95:t=3',
-    dt(FONT_MONO, '1. OVERALL HIT RATE', 82, 728, 21, '#10b981'),
-    dt(FONT_MONO, '8 / 10', 80, 782, 72, '#ffffff'),
-    dt(FONT_MONO, '80.0% TOTAL', 82, 882, 34, '#10b981'),
-    dt(FONT_MONO_REG, 'Counts every active step', 82, 948, 19, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'anywhere in the 10-step', 82, 982, 19, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'observation window.', 82, 1016, 19, '#cbd5e1'),
-
-    'drawbox=x=530:y=696:w=446:h=394:color=#081828@1.0:t=fill',
-    'drawbox=x=530:y=696:w=446:h=394:color=#38bdf8@0.95:t=3',
-    dt(FONT_MONO, '2. CONSECUTIVE STREAK', 556, 728, 21, '#38bdf8'),
-    dt(FONT_MONO, '5 RUN', 554, 782, 72, '#ffffff'),
-    dt(FONT_MONO, 'S6 -> S10 ACTIVE', 556, 882, 31, '#38bdf8'),
-    dt(FONT_MONO_REG, 'Measures how many', 556, 948, 19, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'positive observations', 556, 982, 19, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'happen right in a row.', 556, 1016, 19, '#cbd5e1'),
-  ];
-
-  const fc = [
-    `color=c=#050911:s=1032x1140:d=1[base]`,
-    `[base]${draws.join(',')},pad=1160:1282:64:71:color=#050911,scale=2320:2564:flags=lanczos[out]`,
-  ].join(';');
-
-  execFileSync('ffmpeg', ['-y', '-filter_complex', fc, '-map', '[out]', '-frames:v', '1', stageOut]);
-  return stageOut;
-}
-
-// ============================================================================
-// STAGE 3 (00:11–00:19): Comparison — Sequence A (80.0%, 5-Step) vs Sequence B (60.0%, 2-Step)
-// ============================================================================
-function buildStage3Comparison() {
-  const stageOut = path.join(TMP_DIR, 'stage3_comparison_2320x2564.png');
-  const seqA = [true, true, false, true, false, true, true, true, true, true]; // 8/10 = 80%, 5-step streak
-  const seqB = [true, false, true, false, true, false, true, false, true, true]; // 6/10 = 60%, 2-step streak
-
-  const draws = [
-    'drawbox=x=32:y=24:w=968:h=1092:color=#070d17@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=1092:color=#38bdf8@0.95:t=3',
-
-    // Header
-    'drawbox=x=56:y=48:w=920:h=68:color=#0b192b@1.0:t=fill',
-    'drawbox=x=56:y=48:w=920:h=68:color=#38bdf8@0.9:t=2',
-    dt(FONT_MONO, 'DIRECT COMPARISON  •  SEQUENCE A VS. SEQUENCE B', 84, 71, 22, '#38bdf8'),
-
-    // Sequence A Card (y=136..498)
-    'drawbox=x=56:y=136:w=920:h=362:color=#071c15@1.0:t=fill',
-    'drawbox=x=56:y=136:w=920:h=362:color=#10b981@0.95:t=3',
-    dt(FONT_MONO, 'SEQUENCE A  •  HIGH RATE + LONG STREAK', 84, 164, 21, '#10b981'),
-    dt(FONT_BOLD, '8/10 Observations (80.0%)  •  5-Step Consecutive Run', 84, 202, 26, '#ffffff'),
-    ...drawSequenceNodes(84, 260, seqA, 62, 24, [5, 9]),
-    ...drawPercentageBar(84, 396, 864, 66, 80, '#10b981', 'SEQUENCE A: 8/10 HIT RATE (5-STEP STREAK)', '80.0%'),
-
-    // Sequence B Card (y=522..884)
-    'drawbox=x=56:y=522:w=920:h=362:color=#17130a@1.0:t=fill',
-    'drawbox=x=56:y=522:w=920:h=362:color=#f59e0b@0.95:t=3',
-    dt(FONT_MONO, 'SEQUENCE B  •  MODERATE RATE + SHORT STREAK', 84, 550, 21, '#f59e0b'),
-    dt(FONT_BOLD, '6/10 Observations (60.0%)  •  2-Step Consecutive Run', 84, 588, 26, '#ffffff'),
-    ...drawSequenceNodes(84, 646, seqB, 62, 24, [8, 9]),
-    ...drawPercentageBar(84, 782, 864, 66, 60, '#f59e0b', 'SEQUENCE B: 6/10 HIT RATE (2-STEP STREAK)', '60.0%'),
-
-    // Delta Comparison Footer Card (y=908..1090)
-    'drawbox=x=56:y=908:w=920:h=182:color=#091320@1.0:t=fill',
-    'drawbox=x=56:y=908:w=920:h=182:color=#38bdf8@0.9:t=2',
-    dt(FONT_MONO, 'STATISTICAL DIFFERENCE ACROSS 10 STEPS', 84, 934, 20, '#38bdf8'),
-    dt(FONT_BOLD, 'Rate Delta: 80.0% vs. 60.0% (+20.0 percentage points)', 84, 978, 24, '#ffffff'),
-    dt(FONT_BOLD, 'Streak Delta: 5 consecutive steps vs. 2 consecutive steps', 84, 1024, 24, '#10b981'),
-  ];
-
-  const fc = [
-    `color=c=#050911:s=1032x1140:d=1[base]`,
-    `[base]${draws.join(',')},pad=1160:1282:64:71:color=#050911,scale=2320:2564:flags=lanczos[out]`,
-  ].join(';');
-
-  execFileSync('ffmpeg', ['-y', '-filter_complex', fc, '-map', '[out]', '-frames:v', '1', stageOut]);
-  return stageOut;
-}
-
-// ============================================================================
-// STAGE 4 (00:19–00:25): Summary Card — Why Both Metrics Tell the Full Story
-// ============================================================================
-function buildStage4Summary() {
-  const stageOut = path.join(TMP_DIR, 'stage4_summary_2320x2564.png');
-
-  const draws = [
-    'drawbox=x=32:y=24:w=968:h=1092:color=#070d17@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=1092:color=#10b981@0.95:t=3',
-
-    // Top Header
-    'drawbox=x=56:y=48:w=920:h=72:color=#081f17@1.0:t=fill',
-    'drawbox=x=56:y=48:w=920:h=72:color=#10b981@0.9:t=2',
-    dt(FONT_MONO, 'STATISTICAL SUMMARY  •  COMBINING RATE & STREAK', 84, 73, 22, '#10b981'),
-
-    // Left Summary Pillar: Rolling Hit Rate
-    'drawbox=x=56:y=144:w=446:h=460:color=#071d16@1.0:t=fill',
-    'drawbox=x=56:y=144:w=446:h=460:color=#10b981@0.95:t=3',
-    dt(FONT_MONO, 'PART 1 • ROLLING HIT RATE', 82, 176, 20, '#10b981'),
-    dt(FONT_BOLD, 'Overall Window Frequency', 82, 220, 26, '#ffffff'),
-    dt(FONT_MONO, '80.0%', 80, 282, 76, '#10b981'),
-    dt(FONT_MONO, 'vs. 60.0%', 82, 382, 36, '#f59e0b'),
-    dt(FONT_MONO_REG, 'Shows how often active', 82, 456, 20, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'steps appear across the', 82, 490, 20, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'full 10-step sample.', 82, 524, 20, '#cbd5e1'),
-
-    // Right Summary Pillar: Consecutive Streak Length
-    'drawbox=x=530:y=144:w=446:h=460:color=#081727@1.0:t=fill',
-    'drawbox=x=530:y=144:w=446:h=460:color=#38bdf8@0.95:t=3',
-    dt(FONT_MONO, 'PART 2 • STREAK LENGTH', 556, 176, 20, '#38bdf8'),
-    dt(FONT_BOLD, 'Consecutive Run Clustering', 556, 220, 25, '#ffffff'),
-    dt(FONT_MONO, '5-STEP', 554, 282, 74, '#38bdf8'),
-    dt(FONT_MONO, 'vs. 2-STEP', 556, 382, 36, '#f59e0b'),
-    dt(FONT_MONO_REG, 'Shows uninterrupted', 556, 456, 20, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'momentum of positive', 556, 490, 20, '#cbd5e1'),
-    dt(FONT_MONO_REG, 'steps right in a row.', 556, 524, 20, '#cbd5e1'),
-
-    // Combined Matrix Table Card (y=628..1090)
-    'drawbox=x=56:y=628:w=920:h=462:color=#0a1320@1.0:t=fill',
-    'drawbox=x=56:y=628:w=920:h=462:color=#38bdf8@0.95:t=3',
-    'drawbox=x=56:y=628:w=920:h=58:color=#0e2036@1.0:t=fill',
-    dt(FONT_MONO, 'WHY BOTH METRICS TELL THE COMPLETE STORY', 84, 646, 21, '#38bdf8'),
-
-    // Table Rows
-    'drawbox=x=84:y=710:w=864:h=96:color=#071d16@1.0:t=fill',
-    'drawbox=x=84:y=710:w=864:h=96:color=#10b981@0.85:t=2',
-    dt(FONT_MONO, 'SEQUENCE A', 110, 744, 24, '#10b981'),
-    dt(FONT_MONO, '8 / 10 (80.0%)', 340, 744, 24, '#ffffff'),
-    dt(FONT_MONO, '5-STEP STREAK', 640, 744, 24, '#38bdf8'),
-
-    'drawbox=x=84:y=824:w=864:h=96:color=#0c1828@1.0:t=fill',
-    'drawbox=x=84:y=824:w=864:h=96:color=#38bdf8@0.85:t=2',
-    dt(FONT_MONO, ' BENCHMARK', 110, 858, 24, '#38bdf8'),
-    dt(FONT_MONO, '7 / 10 (70.0%)', 340, 858, 24, '#ffffff'),
-    dt(FONT_MONO, '3-STEP STREAK', 640, 858, 24, '#38bdf8'),
-
-    'drawbox=x=84:y=938:w=864:h=96:color=#17130a@1.0:t=fill',
-    'drawbox=x=84:y=938:w=864:h=96:color=#f59e0b@0.85:t=2',
-    dt(FONT_MONO, 'SEQUENCE B', 110, 972, 24, '#f59e0b'),
-    dt(FONT_MONO, '6 / 10 (60.0%)', 340, 972, 24, '#ffffff'),
-    dt(FONT_MONO, '2-STEP STREAK', 640, 972, 24, '#f59e0b'),
-  ];
-
-  const fc = [
-    `color=c=#050911:s=1032x1140:d=1[base]`,
-    `[base]${draws.join(',')},pad=1160:1282:64:71:color=#050911,scale=2320:2564:flags=lanczos[out]`,
-  ].join(';');
-
-  execFileSync('ffmpeg', ['-y', '-filter_complex', fc, '-map', '[out]', '-frames:v', '1', stageOut]);
-  return stageOut;
-}
-
-// ============================================================================
-// STAGE 5 (00:25–00:28): Clean Mathematical Closing Frame
-// ============================================================================
-function buildStage5Closing() {
-  const stageOut = path.join(TMP_DIR, 'stage5_closing_2320x2564.png');
-  const pattern8of10 = [true, true, false, true, false, true, true, true, true, true];
-
-  const draws = [
-    'drawbox=x=32:y=24:w=968:h=1092:color=#070d17@1.0:t=fill',
-    'drawbox=x=32:y=24:w=968:h=1092:color=#10b981@1.0:t=3',
-
-    // Top Sequence Recap Box
-    'drawbox=x=56:y=52:w=920:h=290:color=#091422@1.0:t=fill',
-    'drawbox=x=56:y=52:w=920:h=290:color=#38bdf8@0.9:t=2',
-    dt(FONT_MONO, '10-OBSERVATION SEQUENCE MODEL  •  KEY TAKEAWAY', 84, 80, 21, '#38bdf8'),
-    ...drawSequenceNodes(84, 134, pattern8of10, 62, 24, [5, 9]),
-    dt(FONT_MONO, '8/10 Rolling Rate (80.0%)   +   5 Consecutive Active Steps', 84, 276, 22, '#10b981'),
-
-    // Percentage Bars Trio (y=366..680)
-    'drawbox=x=56:y=366:w=920:h=314:color=#09111d@1.0:t=fill',
-    'drawbox=x=56:y=366:w=920:h=314:color=#334155@0.9:t=2',
-    dt(FONT_MONO, 'SEQUENCE RATE & STREAK COMPARISON', 84, 396, 21, '#94a3b8'),
-    ...drawPercentageBar(84, 442, 864, 56, 80, '#10b981', 'SEQUENCE A  •  8/10 HITS  •  5-STEP RUN', '80.0%'),
-    ...drawPercentageBar(84, 518, 864, 56, 70, '#38bdf8', 'REFERENCE   •  7/10 HITS  •  3-STEP RUN', '70.0%'),
-    ...drawPercentageBar(84, 594, 864, 56, 60, '#f59e0b', 'SEQUENCE B  •  6/10 HITS  •  2-STEP RUN', '60.0%'),
-
-    // Closing Mathematical Hero Banner (y=708..1088)
-    'drawbox=x=56:y=708:w=920:h=380:color=#071e16@1.0:t=fill',
-    'drawbox=x=56:y=708:w=920:h=380:color=#10b981@1.0:t=3',
-    dt(FONT_MONO, 'STATISTICAL LITERACY  •  N = 10 WINDOW', '(w-text_w)/2', 754, 22, '#10b981'),
-    dt(FONT_BOLD, 'READ SEQUENCES AND', '(w-text_w)/2', 816, 48, '#ffffff'),
-    dt(FONT_BOLD, 'RATES CLEARLY', '(w-text_w)/2', 882, 52, '#10b981'),
-    'drawbox=x=216:y=958:w=600:h=4:color=#10b981@0.95:t=fill',
-    dt(
-      FONT_MONO_REG,
-      'Rolling Hit Rate (%)   +   Consecutive Streak Length (Steps)',
-      '(w-text_w)/2',
-      996,
-      21,
-      '#cbd5e1'
-    ),
-  ];
-
-  const fc = [
-    `color=c=#050911:s=1032x1140:d=1[base]`,
-    `[base]${draws.join(',')},pad=1160:1282:64:71:color=#050911,scale=2320:2564:flags=lanczos[out]`,
-  ].join(';');
-
-  execFileSync('ffmpeg', ['-y', '-filter_complex', fc, '-map', '[out]', '-frames:v', '1', stageOut]);
-  return stageOut;
-}
-
-// ============================================================================
-// PURE MATHEMATICAL 9:16 COVER IMAGE (1080x1920)
-// ============================================================================
-function buildMathematicalCoverImage() {
-  const seqA = [true, true, false, true, false, true, true, true, true, true];
-  const seqB = [true, false, true, false, true, false, true, false, true, true];
-
-  const draws = [
-    // Top Pill
-    'drawbox=x=48:y=56:w=984:h=68:color=#0a1524@1.0:t=fill',
-    'drawbox=x=48:y=56:w=984:h=68:color=#38bdf8@0.9:t=2',
-    dt(FONT_MONO, '● STATISTICAL SEQUENCE ANALYSIS', 78, 78, 23, '#10b981'),
-    dt(FONT_MONO, 'N = 10 WINDOW', 770, 78, 22, '#38bdf8'),
-
-    // Main Cover Headlines
-    dt(FONT_BOLD, 'STREAKS VS.', '(w-text_w)/2', 166, 68, '#ffffff'),
-    dt(FONT_BOLD, 'ROLLING RATE', '(w-text_w)/2', 252, 68, '#10b981'),
-    dt(FONT_MONO_REG, '10 Sequential Observations  •  Hit Rate (%)  •  Streak Length', '(w-text_w)/2', 344, 21, '#cbd5e1'),
-
-    // Sequence A Card (y=404..860)
-    'drawbox=x=48:y=404:w=984:h=440:color=#071d16@1.0:t=fill',
-    'drawbox=x=48:y=404:w=984:h=440:color=#10b981@0.95:t=3',
-    dt(FONT_MONO, 'SEQUENCE A  •  8 OUT OF 10 ACTIVE STEPS', 82, 438, 23, '#10b981'),
-    dt(FONT_MONO, '80.0%', 80, 492, 86, '#10b981'),
-    dt(FONT_MONO, '5-STEP STREAK', 470, 514, 54, '#38bdf8'),
-    ...drawSequenceNodes(92, 616, seqA, 64, 24, [5, 9]),
-    ...drawPercentageBar(92, 748, 896, 62, 80, '#10b981', 'ROLLING HIT RATE: 8 / 10', '80.0%'),
-
-    // Sequence B Card (y=880..1336)
-    'drawbox=x=48:y=880:w=984:h=440:color=#17130a@1.0:t=fill',
-    'drawbox=x=48:y=880:w=984:h=440:color=#f59e0b@0.95:t=3',
-    dt(FONT_MONO, 'SEQUENCE B  •  6 OUT OF 10 ACTIVE STEPS', 82, 914, 23, '#f59e0b'),
-    dt(FONT_MONO, '60.0%', 80, 968, 86, '#f59e0b'),
-    dt(FONT_MONO, '2-STEP STREAK', 470, 990, 54, '#ffffff'),
-    ...drawSequenceNodes(92, 1092, seqB, 64, 24, [8, 9]),
-    ...drawPercentageBar(92, 1224, 896, 62, 60, '#f59e0b', 'ROLLING HIT RATE: 6 / 10', '60.0%'),
-
-    // Two Metric Summary Cards (y=1370..1650)
-    'drawbox=x=48:y=1370:w=476:h=260:color=#081828@1.0:t=fill',
-    'drawbox=x=48:y=1370:w=476:h=260:color=#38bdf8@0.9:t=3',
-    dt(FONT_MONO, 'METRIC 01', 80, 1404, 21, '#38bdf8'),
-    dt(FONT_BOLD, 'Rolling Hit Rate', 80, 1448, 32, '#ffffff'),
-    dt(FONT_MONO, '80% / 70% / 60%', 80, 1514, 36, '#38bdf8'),
-    dt(FONT_MONO_REG, 'Total frequency across 10 steps', 80, 1578, 19, '#cbd5e1'),
-
-    'drawbox=x=556:y=1370:w=476:h=260:color=#071e16@1.0:t=fill',
-    'drawbox=x=556:y=1370:w=476:h=260:color=#10b981@0.9:t=3',
-    dt(FONT_MONO, 'METRIC 02', 588, 1404, 21, '#10b981'),
-    dt(FONT_BOLD, 'Streak Length', 588, 1448, 32, '#ffffff'),
-    dt(FONT_MONO, '5-Step vs 2-Step', 588, 1514, 36, '#10b981'),
-    dt(FONT_MONO_REG, 'Consecutive positive steps', 588, 1578, 19, '#cbd5e1'),
-
-    // Footer Banner
-    'drawbox=x=48:y=1668:w=984:h=192:color=#081523@1.0:t=fill',
-    'drawbox=x=48:y=1668:w=984:h=192:color=#10b981@0.95:t=3',
-    dt(FONT_BOLD, 'READ SEQUENCES AND RATES CLEARLY', '(w-text_w)/2', 1712, 36, '#ffffff'),
-    dt(FONT_MONO_REG, 'MATHEMATICAL SEQUENCE & STREAK DISTRIBUTION', '(w-text_w)/2', 1784, 22, '#10b981'),
-  ];
-
-  const fc = [
-    `color=c=#050a12:s=1080x1920:d=1[bg]`,
-    `[bg]${draws.join(',')}[out]`,
-  ].join(';');
-
-  execFileSync('ffmpeg', ['-y', '-filter_complex', fc, '-map', '[out]', '-frames:v', '1', OUT_COVER]);
-}
-
-function render916Segment({
-  segIdx,
-  inputImg,
-  durationSec,
-  zExpr,
-  xExpr,
-  yExpr,
-  sectionPill,
-  topHeadline,
-  topSub,
-  metricLeftTitle,
-  metricLeftVal,
-  metricRightTitle,
-  metricRightVal,
-  captionLine1,
-  captionLine2,
-}) {
-  const frames = Math.round(durationSec * 30);
-  const segOut = path.join(TMP_DIR, `seg_${segIdx}.mp4`);
-
-  const filterComplex = [
-    `color=c=#050a12:s=1080x1920:r=30:d=${durationSec}[bg]`,
-    `[0:v]zoompan=z='${zExpr}':x='${xExpr}':y='${yExpr}':d=${frames}:s=1032x1140:fps=30[zview]`,
-    `[bg][zview]overlay=24:280[comp]`,
-    `[comp]` +
-      [
-        // Top HUD frame (y=0..265)
-        'drawbox=x=0:y=0:w=1080:h=265:color=#050a12@0.98:t=fill',
-        'drawbox=x=20:y=276:w=1040:h=1148:color=#10b981@0.75:t=3',
-
-        // Mathematical Top Bar (Zero brand/URL, pure mathematical telemetry)
-        'drawbox=x=36:y=36:w=1008:h=58:color=#0b1523@1.0:t=fill',
-        'drawbox=x=36:y=36:w=1008:h=58:color=#1e3148@1.0:t=2',
-        dt(FONT_MONO, '● SEQUENCE METRICS (N = 10)', 60, 55, 21, '#10b981'),
-        dt(FONT_MONO, sectionPill, 1020 - sectionPill.length * 12, 56, 19, '#38bdf8'),
-
-        // Main Bold 9:16 Callout Headline & Sub-headline
-        dt(FONT_BOLD, topHeadline, '(w-text_w)/2', 122, 36, '#ffffff'),
-        dt(FONT_MONO, topSub, '(w-text_w)/2', 184, 21, '#10b981'),
-        'drawbox=x=190:y=232:w=700:h=4:color=#10b981@0.85:t=fill',
-
-        // Bottom HUD frame (y=1435..1920)
-        'drawbox=x=0:y=1435:w=1080:h=485:color=#050a12@0.98:t=fill',
-
-        // Two mobile-readable Data Callout Cards (y=1455..1615)
-        'drawbox=x=36:y=1455:w=492:h=152:color=#0a1422@1.0:t=fill',
-        'drawbox=x=36:y=1455:w=492:h=152:color=#38bdf8@0.75:t=2',
-        dt(FONT_BOLD, metricLeftTitle, 60, 1480, 18, '#94a3b8'),
-        dt(FONT_MONO, metricLeftVal, 60, 1522, 26, '#38bdf8'),
-
-        'drawbox=x=552:y=1455:w=492:h=152:color=#081f17@1.0:t=fill',
-        'drawbox=x=552:y=1455:w=492:h=152:color=#10b981@0.85:t=2',
-        dt(FONT_BOLD, metricRightTitle, 576, 1480, 18, '#94a3b8'),
-        dt(FONT_MONO, metricRightVal, 576, 1522, 26, '#10b981'),
-
-        // Spoken Voiceover Subtitle Box (y=1635..1815)
-        'drawbox=x=36:y=1635:w=1008:h=176:color=#0b1320@1.0:t=fill',
-        'drawbox=x=36:y=1635:w=1008:h=176:color=#243752@1.0:t=2',
-        dt(FONT_BOLD, captionLine1, '(w-text_w)/2', 1672, 25, '#ffffff'),
-        dt(FONT_BOLD, captionLine2, '(w-text_w)/2', 1726, 25, '#10b981'),
-
-        // Pure Mathematical Footer Bar (Zero brand or URL)
-        dt(
-          FONT_MONO,
-          '10-STEP OBSERVATION WINDOW  •  ROLLING HIT RATE  •  STREAK LENGTH',
-          '(w-text_w)/2',
-          1848,
-          17,
-          '#94a3b8'
-        ),
-      ].join(',') +
-      `[vout]`,
-  ].join(';');
-
-  execFileSync('ffmpeg', [
-    '-y',
-    '-loop',
-    '1',
-    '-i',
-    inputImg,
-    '-filter_complex',
-    filterComplex,
-    '-map',
-    '[vout]',
-    '-t',
-    durationSec.toFixed(2),
-    '-r',
-    '30',
-    '-c:v',
-    'libx264',
-    '-preset',
-    'fast',
-    '-crf',
-    '18',
-    '-pix_fmt',
-    'yuv420p',
-    segOut,
-  ]);
-
-  return segOut;
+function buildSvgFrame(t, totalSec = 28.0) {
+  // Timeline phases:
+  // 0.0s .. 4.5s: Intro card + Title ("STREAKS VS. HIT RATE") + Track A nodes lighting up sequentially + 5-STEP STREAK bracket + 80.0% badge
+  // 4.5s .. 10.5s: Track B appears & nodes light up sequentially + 2-STEP STREAK bracket + 60.0% badge
+  // 10.5s .. 19.5s: Header smoothly compacts upward; glowing emerald & amber vector trajectories & Bezier curves animate across Track A, Middle Track, and Track B with travelling pulses
+  // 19.5s .. 28.0s: Glassmorphic closing card scales/fades in over the glowing neon grid with the 4-diamond Oddspira emblem, "Track Rolling Hit Rates & Streaks", "oddspira.com", and animated sine wave
+
+  const headerCompactP = easeInOutCubic((t - 8.8) / 1.8); // 0 -> full title card, 1 -> compact "Sequences" view
+  const outroCardP = easeOutBack((t - 19.2) / 1.1);
+  const outroFadeP = easeOutCubic((t - 19.2) / 0.9);
+
+  // Track Y positions shift smoothly when header compacts
+  const trackAY = Math.round(700 - 170 * headerCompactP);
+  const trackMidY = Math.round(980 - 110 * headerCompactP);
+  const trackBY = Math.round(1260 - 50 * headerCompactP);
+
+  // 10 nodes X coordinates inside track bar (x=116..776)
+  const nodeStartX = 148;
+  const nodeStepX = 66;
+  const nodeXs = Array.from({ length: 10 }, (_, i) => nodeStartX + i * nodeStepX);
+
+  // Track A active indices (8 of 10 active: indices 0,1,2,3,4,5,7,8 -> 1,2,3,4,5,6,8,9)
+  const trackAHits = [true, true, true, true, true, true, false, true, true, false];
+  // Track B active indices (6 of 10 active: indices 0,1,4,5,7,9 -> 1,2,5,6,8,10)
+  const trackBHits = [true, true, false, false, true, true, false, true, false, true];
+
+  // Background 3D grid & constellation lines
+  const gridShiftY = (t * 18) % 80;
+  const bgGridLines = [];
+  for (let gx = 90; gx <= 990; gx += 150) {
+    bgGridLines.push(
+      `<line x1="${gx}" y1="0" x2="${gx}" y2="1920" stroke="#162936" stroke-width="1" stroke-opacity="0.55" />`
+    );
+  }
+  for (let gy = -80; gy <= 1920; gy += 120) {
+    const yy = (gy + gridShiftY).toFixed(1);
+    bgGridLines.push(
+      `<line x1="0" y1="${yy}" x2="1080" y2="${yy}" stroke="#162936" stroke-width="1" stroke-opacity="0.48" />`
+    );
+  }
+
+  // Perspective floor lines at bottom
+  for (let i = -4; i <= 4; i++) {
+    const xTop = 540 + i * 95;
+    const xBot = 540 + i * 240;
+    bgGridLines.push(
+      `<line x1="${xTop}" y1="1420" x2="${xBot}" y2="1920" stroke="#1c3545" stroke-width="1.2" stroke-opacity="0.5" />`
+    );
+  }
+
+  // Drifting ambient telemetry nodes
+  const ambientDots = [
+    { x: 140, y: 180, label: '5153004' },
+    { x: 890, y: 150, label: '#08131A' },
+    { x: 120, y: 1560, label: '614334' },
+    { x: 910, y: 1620, label: '#2EE59D' },
+    { x: 160, y: 1840, label: '#08131A' },
+    { x: 870, y: 1840, label: '#08131A' },
+  ].map((d, idx) => {
+    const dy = Math.sin(t * 0.9 + idx) * 8;
+    return `
+      <circle cx="${d.x}" cy="${(d.y + dy).toFixed(1)}" r="3" fill="#2EE59D" fill-opacity="0.45" />
+      <text x="${d.x + 10}" y="${(d.y + dy + 4).toFixed(1)}" fill="#4A6B7C" font-family="DejaVu Sans Mono, monospace" font-size="14" opacity="0.65">${d.label}</text>
+    `;
+  });
+
+  // Render Track A nodes
+  const trackANodesSvg = nodeXs
+    .map((cx, i) => {
+      // Each node lights up sequentially between t=0.7s and t=2.8s
+      const appearP = easeOutBack((t - (0.65 + i * 0.21)) / 0.38);
+      const isHit = trackAHits[i];
+      const activeAlpha = isHit ? clamp((t - (0.65 + i * 0.21)) / 0.35, 0, 1) : 0;
+
+      if (isHit && activeAlpha > 0.02) {
+        const pulse = 1 + 0.06 * Math.sin(t * 4 - i * 0.5);
+        const rOuter = (31 * pulse * Math.min(1.12, appearP)).toFixed(1);
+        const rInner = (23 * Math.min(1.06, appearP)).toFixed(1);
+        return `
+          <g opacity="${activeAlpha.toFixed(2)}">
+            <circle cx="${cx}" cy="${trackAY}" r="${rOuter}" fill="url(#emeraldGlow)" />
+            <circle cx="${cx}" cy="${trackAY}" r="${rInner}" fill="#17996B" stroke="#6BFFB8" stroke-width="2.5" />
+            <text x="${cx}" y="${trackAY + 7}" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="21">${i + 1}</text>
+          </g>
+        `;
+      }
+      return `
+        <g opacity="0.72">
+          <circle cx="${cx}" cy="${trackAY}" r="22" fill="#13222E" stroke="#243B4A" stroke-width="1.8" />
+          <text x="${cx}" y="${trackAY + 7}" text-anchor="middle" fill="#4E6A7A" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="19">${i + 1}</text>
+        </g>
+      `;
+    })
+    .join('\n');
+
+  // Track A 5-STEP STREAK bracket (under nodes 1..5, x=nodeXs[0]..nodeXs[4])
+  const bracketAP = easeOutCubic((t - 1.9) / 0.75);
+  const bAx1 = nodeXs[0] - 18;
+  const bAx2 = bAx1 + (nodeXs[4] - nodeXs[0] + 36) * bracketAP;
+  const bAy = trackAY + 46;
+  const trackABracketSvg =
+    bracketAP > 0.02
+      ? `
+    <g opacity="${bracketAP.toFixed(2)}">
+      <path d="M ${bAx1} ${bAy - 10} L ${bAx1} ${bAy} L ${((bAx1 + bAx2) / 2 - 12).toFixed(1)} ${bAy} L ${((bAx1 + bAx2) / 2).toFixed(1)} ${bAy + 9} L ${((bAx1 + bAx2) / 2 + 12).toFixed(1)} ${bAy} L ${bAx2.toFixed(1)} ${bAy} L ${bAx2.toFixed(1)} ${bAy - 10}" fill="none" stroke="#2EE59D" stroke-width="3" stroke-linecap="round" />
+      <text x="${((bAx1 + bAx2) / 2).toFixed(1)}" y="${bAy + 36}" text-anchor="middle" fill="#2EE59D" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="22" letter-spacing="1">5-STEP STREAK</text>
+    </g>
+  `
+      : '';
+
+  // Track A Right Badge: 8/10 • 80.0% HIT RATE
+  const badgeAP = easeOutBack((t - 2.3) / 0.55);
+  const badgeAAlpha = clamp((t - 2.3) / 0.4, 0, 1);
+  const trackABadgeSvg =
+    badgeAAlpha > 0.02
+      ? `
+    <g opacity="${badgeAAlpha.toFixed(2)}" transform="translate(835, ${trackAY - 66}) scale(${badgeAP.toFixed(3)})">
+      <rect x="0" y="0" width="168" height="132" rx="14" fill="#0B2822" fill-opacity="0.92" stroke="#2EE59D" stroke-width="2" />
+      <text x="84" y="38" text-anchor="middle" fill="#D1FAE5" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="28">8/10 •</text>
+      <text x="84" y="80" text-anchor="middle" fill="#2EE59D" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="36">80.0%</text>
+      <text x="84" y="112" text-anchor="middle" fill="#6EE7B7" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="19" letter-spacing="1">HIT RATE</text>
+    </g>
+  `
+      : '';
+
+  // Middle Reference Track (y=trackMidY)
+  // Nodes 1, 8, 9 light up when vector trajectories connect during t > 10.5s
+  const midHighlight1 = clamp((t - 10.8) / 0.5, 0, 1);
+  const midHighlight8 = clamp((t - 12.0) / 0.5, 0, 1);
+  const midHighlight9 = clamp((t - 12.4) / 0.5, 0, 1);
+
+  const trackMidNodesSvg = nodeXs
+    .map((cx, i) => {
+      if (i === 0 && midHighlight1 > 0.05) {
+        return `
+          <g opacity="${midHighlight1.toFixed(2)}">
+            <circle cx="${cx}" cy="${trackMidY}" r="30" fill="url(#emeraldGlow)" />
+            <circle cx="${cx}" cy="${trackMidY}" r="22" fill="#17996B" stroke="#6BFFB8" stroke-width="2.2" />
+            <text x="${cx}" y="${trackMidY + 7}" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="20">1</text>
+          </g>
+        `;
+      }
+      if (i === 7 && midHighlight8 > 0.05) {
+        return `
+          <g opacity="${midHighlight8.toFixed(2)}">
+            <circle cx="${cx}" cy="${trackMidY}" r="30" fill="url(#emeraldGlow)" />
+            <circle cx="${cx}" cy="${trackMidY}" r="22" fill="#17996B" stroke="#6BFFB8" stroke-width="2.2" />
+            <text x="${cx}" y="${trackMidY + 7}" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="20">8</text>
+          </g>
+        `;
+      }
+      if (i === 8 && midHighlight9 > 0.05) {
+        const isAmberPhase = t > 13.2;
+        const glowUrl = isAmberPhase ? 'url(#amberGlow)' : 'url(#emeraldGlow)';
+        const fillCol = isAmberPhase ? '#B87314' : '#17996B';
+        const strokeCol = isAmberPhase ? '#FFD07B' : '#6BFFB8';
+        return `
+          <g opacity="${midHighlight9.toFixed(2)}">
+            <circle cx="${cx}" cy="${trackMidY}" r="30" fill="${glowUrl}" />
+            <circle cx="${cx}" cy="${trackMidY}" r="22" fill="${fillCol}" stroke="${strokeCol}" stroke-width="2.2" />
+            <text x="${cx}" y="${trackMidY + 7}" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="20">9</text>
+          </g>
+        `;
+      }
+      return `
+        <g opacity="0.62">
+          <circle cx="${cx}" cy="${trackMidY}" r="22" fill="#13222E" stroke="#243B4A" stroke-width="1.6" />
+          <text x="${cx}" y="${trackMidY + 7}" text-anchor="middle" fill="#4E6A7A" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="19">${i + 1}</text>
+        </g>
+      `;
+    })
+    .join('\n');
+
+  // Track B appears at t=3.8s and nodes light up sequentially in warm neon amber (#F5A623)
+  const trackBAlpha = clamp((t - 3.6) / 0.6, 0, 1);
+  const trackBNodesSvg = nodeXs
+    .map((cx, i) => {
+      const nodeDelay = 4.1 + i * 0.22;
+      const activeAlpha = trackBHits[i] ? clamp((t - nodeDelay) / 0.35, 0, 1) : 0;
+      const appearP = easeOutBack((t - nodeDelay) / 0.4);
+      if (trackBHits[i] && activeAlpha > 0.02) {
+        const pulse = 1 + 0.06 * Math.sin(t * 4 - i * 0.6);
+        const rOuter = (31 * pulse * Math.min(1.12, appearP)).toFixed(1);
+        const rInner = (23 * Math.min(1.06, appearP)).toFixed(1);
+        return `
+          <g opacity="${activeAlpha.toFixed(2)}">
+            <circle cx="${cx}" cy="${trackBY}" r="${rOuter}" fill="url(#amberGlow)" />
+            <circle cx="${cx}" cy="${trackBY}" r="${rInner}" fill="#B87314" stroke="#FFD07B" stroke-width="2.5" />
+            <text x="${cx}" y="${trackBY + 7}" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="21">${i + 1}</text>
+          </g>
+        `;
+      }
+      return `
+        <g opacity="0.72">
+          <circle cx="${cx}" cy="${trackBY}" r="22" fill="#13222E" stroke="#243B4A" stroke-width="1.8" />
+          <text x="${cx}" y="${trackBY + 7}" text-anchor="middle" fill="#4E6A7A" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="19">${i + 1}</text>
+        </g>
+      `;
+    })
+    .join('\n');
+
+  // Track B 2-STEP STREAK bracket (under nodes 5..6, indices 4..5)
+  const bracketBP = easeOutCubic((t - 5.4) / 0.65);
+  const bBx1 = nodeXs[4] - 18;
+  const bBx2 = bBx1 + (nodeXs[5] - nodeXs[4] + 36) * bracketBP;
+  const bBy = trackBY + 46;
+  const trackBBracketSvg =
+    bracketBP > 0.02
+      ? `
+    <g opacity="${bracketBP.toFixed(2)}">
+      <path d="M ${bBx1} ${bBy - 10} L ${bBx1} ${bBy} L ${((bBx1 + bBx2) / 2 - 10).toFixed(1)} ${bBy} L ${((bBx1 + bBx2) / 2).toFixed(1)} ${bBy + 8} L ${((bBx1 + bBx2) / 2 + 10).toFixed(1)} ${bBy} L ${bBx2.toFixed(1)} ${bBy} L ${bBx2.toFixed(1)} ${bBy - 10}" fill="none" stroke="#F5A623" stroke-width="3" stroke-linecap="round" />
+      <text x="${((bBx1 + bBx2) / 2).toFixed(1)}" y="${bBy + 36}" text-anchor="middle" fill="#F5A623" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="21" letter-spacing="1">2-STEP STREAK</text>
+    </g>
+  `
+      : '';
+
+  // Track B Right Badge: 6/10 • 60.0% HIT RATE
+  const badgeBP = easeOutBack((t - 5.7) / 0.55);
+  const badgeBAlpha = clamp((t - 5.7) / 0.4, 0, 1);
+  const trackBBadgeSvg =
+    badgeBAlpha > 0.02
+      ? `
+    <g opacity="${badgeBAlpha.toFixed(2)}" transform="translate(835, ${trackBY - 66}) scale(${badgeBP.toFixed(3)})">
+      <rect x="0" y="0" width="168" height="132" rx="14" fill="#2A1D0D" fill-opacity="0.92" stroke="#F5A623" stroke-width="2" />
+      <text x="84" y="38" text-anchor="middle" fill="#FEF3C7" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="28">6/10 •</text>
+      <text x="84" y="80" text-anchor="middle" fill="#F5A623" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="36">60.0%</text>
+      <text x="84" y="112" text-anchor="middle" fill="#FCD34D" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="19" letter-spacing="1">HIT RATE</text>
+    </g>
+  `
+      : '';
+
+  // Animated Neon Vector Trajectory Curves connecting Track A, Middle Track, and Track B (starts at t=6.8s, intensifies 10.5s..19s)
+  const netP1 = easeOutCubic((t - 7.0) / 2.2);
+  const netP2 = easeOutCubic((t - 10.5) / 2.5);
+  const trajectoryCurvesSvg = [];
+
+  if (netP1 > 0.02) {
+    const dashLen = 900;
+    const offset1 = ((1 - netP1) * dashLen).toFixed(1);
+    trajectoryCurvesSvg.push(`
+      <g opacity="${(0.88 * netP1).toFixed(2)}">
+        <path d="M ${nodeXs[2]} ${trackAY + 24} C ${nodeXs[2] + 40} ${trackAY + 120}, ${nodeXs[0] + 30} ${trackMidY - 80}, ${nodeXs[0]} ${trackMidY}" fill="none" stroke="#2EE59D" stroke-width="2.6" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset1}" />
+        <path d="M ${nodeXs[4]} ${trackAY + 24} C ${nodeXs[4] + 60} ${trackAY + 140}, ${nodeXs[7] - 50} ${trackMidY - 90}, ${nodeXs[7]} ${trackMidY}" fill="none" stroke="#2EE59D" stroke-width="2.6" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset1}" />
+        <path d="M ${nodeXs[6]} ${trackAY + 24} C ${nodeXs[6] + 40} ${trackAY + 110}, ${nodeXs[8] - 30} ${trackMidY - 70}, ${nodeXs[8]} ${trackMidY}" fill="none" stroke="#2EE59D" stroke-width="2.2" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset1}" />
+        <path d="M ${nodeXs[1]} ${trackBY - 24} C ${nodeXs[1] + 50} ${trackBY - 140}, ${nodeXs[3] - 40} ${trackMidY + 60}, ${nodeXs[3]} ${trackMidY - 40}" fill="none" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset1}" />
+        <path d="M ${nodeXs[5]} ${trackBY - 24} C ${nodeXs[5] + 40} ${trackBY - 150}, ${nodeXs[7] - 30} ${trackMidY + 80}, ${nodeXs[7]} ${trackMidY}" fill="none" stroke="#F5A623" stroke-width="2.4" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset1}" />
+      </g>
+    `);
+  }
+
+  if (netP2 > 0.02) {
+    const dashLen = 1100;
+    const offset2 = ((1 - netP2) * dashLen).toFixed(1);
+    // Animated glowing vertex nodes in between tracks
+    const v1x = 260 + Math.sin(t * 2.2) * 14;
+    const v1y = trackMidY - 85;
+    const v2x = 450 + Math.cos(t * 2.0) * 16;
+    const v2y = trackMidY + 95;
+    const v3x = 610 + Math.sin(t * 2.5) * 14;
+    const v3y = trackMidY + 75;
+
+    trajectoryCurvesSvg.push(`
+      <g opacity="${(0.95 * netP2).toFixed(2)}">
+        <path d="M ${nodeXs[0]} ${trackMidY} C ${v1x} ${v1y}, ${v2x} ${v2y}, ${nodeXs[7]} ${trackMidY}" fill="none" stroke="#2EE59D" stroke-width="3" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset2}" />
+        <path d="M ${nodeXs[0]} ${trackMidY} C ${v1x + 40} ${trackMidY + 130}, ${v2x - 30} ${trackBY - 80}, ${nodeXs[4]} ${trackBY - 24}" fill="none" stroke="#2EE59D" stroke-width="2.5" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset2}" />
+        <path d="M ${nodeXs[1]} ${trackBY - 24} C ${v2x} ${v2y - 40}, ${v3x} ${v3y - 50}, ${nodeXs[8]} ${trackMidY}" fill="none" stroke="#F5A623" stroke-width="2.8" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset2}" />
+        <path d="M ${nodeXs[6]} ${trackBY - 24} C ${v3x + 30} ${trackBY - 110}, ${nodeXs[8] - 20} ${trackMidY + 70}, ${nodeXs[8]} ${trackMidY}" fill="none" stroke="#F5A623" stroke-width="2.5" stroke-dasharray="${dashLen}" stroke-dashoffset="${offset2}" />
+
+        <circle cx="${v1x.toFixed(1)}" cy="${v1y.toFixed(1)}" r="7" fill="#6BFFB8" />
+        <circle cx="${v2x.toFixed(1)}" cy="${v2y.toFixed(1)}" r="7" fill="#6BFFB8" />
+        <circle cx="${v3x.toFixed(1)}" cy="${v3y.toFixed(1)}" r="7" fill="#FFD07B" />
+      </g>
+    `);
+  }
+
+  // Spoken English subtitle bar at bottom (before closing card takes over, or subtly at the bottom)
+  let activeCaption = '';
+  if (t < 4.9) {
+    activeCaption = 'Two 10-step sequences tell very different stories when separating volume from continuity.';
+  } else if (t < 10.4) {
+    activeCaption = 'In Sequence A, 8 out of 10 steps hit — an 80.0% rolling hit rate with a 5-step streak.';
+  } else if (t < 16.2) {
+    activeCaption = 'In Sequence B, 6 out of 10 steps hit for 60.0%, with a 2-step consecutive streak.';
+  } else if (t < 22.8) {
+    activeCaption = 'Tracking both metrics side by side separates steady momentum from scattered variance.';
+  } else {
+    activeCaption = 'Compare 10-step streaks and rolling distributions across daily matchups at oddspira.com.';
+  }
+
+  // Closing Glassmorphic Card (t = 19.2s .. 28.0s)
+  let outroOverlaySvg = '';
+  if (outroFadeP > 0.01) {
+    const cardScale = (0.86 + 0.14 * Math.min(1.04, outroCardP)).toFixed(3);
+    // Animated sine wave inside bottom of the closing card
+    const wavePts = [];
+    for (let wx = 150; wx <= 930; wx += 20) {
+      const wy =
+        1350 +
+        Math.sin((wx - 150) * 0.012 + t * 2.8) * 34 +
+        Math.cos((wx - 150) * 0.007 - t * 1.9) * 16;
+      wavePts.push(`${wx},${wy.toFixed(1)}`);
+    }
+    const wavePath = `M 150,1450 L ${wavePts.join(' L ')} L 930,1450 Z`;
+    const waveLine = `M ${wavePts.join(' L ')}`;
+
+    // Orbiting rings behind closing card
+    const orbAngle = (t * 22) % 360;
+
+    outroOverlaySvg = `
+      <g opacity="${outroFadeP.toFixed(2)}">
+        <rect x="0" y="0" width="1080" height="1920" fill="#050C12" fill-opacity="0.76" />
+
+        <!-- Glowing orbital rings around closing card -->
+        <g transform="translate(540, 960) rotate(${orbAngle.toFixed(1)})">
+          <ellipse cx="0" cy="0" rx="490" ry="690" fill="none" stroke="#2EE59D" stroke-width="1.6" stroke-opacity="0.35" />
+          <circle cx="490" cy="0" r="8" fill="#2EE59D" />
+          <circle cx="-490" cy="0" r="6" fill="#2EE59D" />
+        </g>
+
+        <g transform="translate(540, 960) scale(${cardScale}) translate(-540, -960)">
+          <!-- Main Frosted Glass Card -->
+          <rect x="150" y="470" width="780" height="980" rx="38" fill="url(#cardGlassGrad)" stroke="#2A4758" stroke-width="2.5" />
+
+          <!-- 4-Diamond Glowing Emerald Emblem -->
+          <g transform="translate(540, 720)">
+            <circle cx="0" cy="0" r="145" fill="url(#emeraldGlow)" opacity="0.55" />
+            <!-- Top diamond -->
+            <polygon points="0,-105 42,-63 0,-21 -42,-63" fill="none" stroke="#2EE59D" stroke-width="16" stroke-linejoin="round" />
+            <!-- Bottom diamond -->
+            <polygon points="0,21 42,63 0,105 -42,63" fill="none" stroke="#2EE59D" stroke-width="16" stroke-linejoin="round" />
+            <!-- Left diamond -->
+            <polygon points="-63,-42 -21,0 -63,42 -105,0" fill="none" stroke="#2EE59D" stroke-width="16" stroke-linejoin="round" />
+            <!-- Right diamond -->
+            <polygon points="63,-42 105,0 63,42 21,0" fill="none" stroke="#2EE59D" stroke-width="16" stroke-linejoin="round" />
+          </g>
+
+          <!-- Card Headline -->
+          <text x="540" y="955" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="52">Track Rolling Hit</text>
+          <text x="540" y="1022" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="52">Rates &amp; Streaks</text>
+
+          <!-- Brand URL -->
+          <text x="540" y="1145" text-anchor="middle" fill="#2EE59D" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="60">oddspira.com</text>
+
+          <!-- Animated Emerald Sine Wave along card bottom -->
+          <path d="${wavePath}" fill="url(#waveFillGrad)" opacity="0.45" />
+          <path d="${waveLine}" fill="none" stroke="#2EE59D" stroke-width="3.5" opacity="0.85" />
+        </g>
+      </g>
+    `;
+  }
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
+  <defs>
+    <radialGradient id="bgRadial" cx="50%" cy="45%" r="70%">
+      <stop offset="0%" stop-color="#0D222E" />
+      <stop offset="60%" stop-color="#08131A" />
+      <stop offset="100%" stop-color="#04090D" />
+    </radialGradient>
+    <radialGradient id="emeraldGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#2EE59D" stop-opacity="0.85" />
+      <stop offset="55%" stop-color="#10B981" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.0" />
+    </radialGradient>
+    <radialGradient id="amberGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#FFB84D" stop-opacity="0.85" />
+      <stop offset="55%" stop-color="#F5A623" stop-opacity="0.35" />
+      <stop offset="100%" stop-color="#F5A623" stop-opacity="0.0" />
+    </radialGradient>
+    <linearGradient id="cardGlassGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0E1F2B" stop-opacity="0.94" />
+      <stop offset="100%" stop-color="#071118" stop-opacity="0.96" />
+    </linearGradient>
+    <linearGradient id="waveFillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2EE59D" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#071118" stop-opacity="0.0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Deep Neon Grid Background -->
+  <rect width="1080" height="1920" fill="url(#bgRadial)" />
+  ${bgGridLines.join('\n  ')}
+  ${ambientDots.join('\n  ')}
+
+  <!-- Top Brand Pill: ODDSPIRA • oddspira.com -->
+  <g transform="translate(270, 96)">
+    <rect x="0" y="0" width="540" height="74" rx="22" fill="#0B1923" fill-opacity="0.92" stroke="#1F3B4D" stroke-width="2" />
+    <g transform="translate(54, 37) scale(0.24)">
+      <polygon points="0,-90 36,-54 0,-18 -36,-54" fill="none" stroke="#2EE59D" stroke-width="18" />
+      <polygon points="0,18 36,54 0,90 -36,54" fill="none" stroke="#2EE59D" stroke-width="18" />
+      <polygon points="-54,-36 -18,0 -54,36 -90,0" fill="none" stroke="#2EE59D" stroke-width="18" />
+      <polygon points="54,-36 90,0 54,36 18,0" fill="none" stroke="#2EE59D" stroke-width="18" />
+    </g>
+    <text x="95" y="46" fill="#E2E8F0" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="25" letter-spacing="1.5">ODDSPIRA</text>
+    <text x="260" y="46" fill="#2EE59D" font-family="DejaVu Sans, sans-serif" font-size="25">•  oddspira.com</text>
+  </g>
+
+  <!-- Main Sequence Glass Container (fades back slightly during compact view) -->
+  <rect x="44" y="255" width="992" height="1265" rx="34" fill="#0A1620" fill-opacity="${(0.84 - 0.35 * headerCompactP).toFixed(2)}" stroke="#1D3342" stroke-width="2" stroke-opacity="${(0.9 - 0.4 * headerCompactP).toFixed(2)}" />
+
+  <!-- Intro Title Header (fades out as compact "Sequences" view transitions in at t~9s) -->
+  <g opacity="${(1 - headerCompactP).toFixed(2)}" transform="translate(0, ${(-60 * headerCompactP).toFixed(1)})">
+    <text x="86" y="320" fill="#CBD5E1" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="26">Stat Sequence Neon Grid</text>
+    <text x="980" y="320" text-anchor="end" fill="#64748B" font-family="DejaVu Sans Mono, monospace" font-size="24">#08131A</text>
+
+    <text x="540" y="430" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="78" letter-spacing="2">STREAKS</text>
+    <text x="540" y="512" text-anchor="middle" fill="#FFFFFF" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="74" letter-spacing="1.5">VS. HIT RATE</text>
+    <text x="540" y="576" text-anchor="middle" fill="#2EE59D" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="33">10-Step Sequence Analysis</text>
+  </g>
+
+  <!-- Compact Header when comparing trajectories -->
+  <g opacity="${headerCompactP.toFixed(2)}">
+    <text x="72" y="330" fill="#CBD5E1" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="28">Sequences</text>
+    <text x="150" y="395" fill="#475569" font-family="DejaVu Sans Mono, monospace" font-size="16">10</text>
+    <text x="360" y="395" fill="#475569" font-family="DejaVu Sans Mono, monospace" font-size="16">50</text>
+    <text x="680" y="395" fill="#475569" font-family="DejaVu Sans Mono, monospace" font-size="16">100</text>
+    <text x="980" y="395" fill="#475569" font-family="DejaVu Sans Mono, monospace" font-size="16">300</text>
+  </g>
+
+  <!-- TRACK A: 8/10 • 80.0% HIT RATE (5-STEP STREAK) -->
+  <g>
+    <text x="78" y="${trackAY}" text-anchor="middle" fill="#CBD5E1" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="24" transform="rotate(-90, 78, ${trackAY})">Track A</text>
+    <rect x="106" y="${trackAY - 48}" width="706" height="96" rx="14" fill="#0D1C27" fill-opacity="0.92" stroke="#1E3646" stroke-width="2" />
+    ${trackANodesSvg}
+    ${trackABracketSvg}
+    ${trackABadgeSvg}
+  </g>
+
+  <!-- MIDDLE REFERENCE TRACK (1..10) -->
+  <g>
+    <rect x="106" y="${trackMidY - 48}" width="706" height="96" rx="14" fill="#0B1720" fill-opacity="0.78" stroke="#1A2E3B" stroke-width="1.8" />
+    ${trackMidNodesSvg}
+  </g>
+
+  <!-- TRACK B: 6/10 • 60.0% HIT RATE (2-STEP STREAK) -->
+  <g opacity="${trackBAlpha.toFixed(2)}">
+    <text x="78" y="${trackBY}" text-anchor="middle" fill="#CBD5E1" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="24" transform="rotate(-90, 78, ${trackBY})">Track B</text>
+    <rect x="106" y="${trackBY - 48}" width="706" height="96" rx="14" fill="#0D1C27" fill-opacity="0.92" stroke="#1E3646" stroke-width="2" />
+    ${trackBNodesSvg}
+    ${trackBBracketSvg}
+    ${trackBBadgeSvg}
+  </g>
+
+  <!-- Animated Neon Vector Curves & Particles Connecting Track A, Mid Track, and Track B -->
+  ${trajectoryCurvesSvg.join('\n  ')}
+
+  <!-- Clean Subtitle Bar at Bottom -->
+  <g transform="translate(64, 1690)">
+    <rect x="0" y="0" width="952" height="94" rx="18" fill="#07121A" fill-opacity="0.88" stroke="#1B3344" stroke-width="1.6" />
+    <text x="476" y="56" text-anchor="middle" fill="#E2E8F0" font-family="DejaVu Sans, sans-serif" font-weight="bold" font-size="21">${escXml(activeCaption)}</text>
+  </g>
+
+  <!-- Closing Glassmorphic Overlay Card (00:19 - 00:28) -->
+  ${outroOverlaySvg}
+</svg>`;
 }
 
 function getAudioDurationSec(filePath) {
@@ -587,18 +521,18 @@ function getAudioDurationSec(filePath) {
 
 async function synthesizeMainVoiceover() {
   const sentenceTexts = [
-    'Looking at a sequence of ten observations gives two useful statistical numbers.',
-    'First is the overall hit rate, like eight out of ten or eighty percent.',
-    'Second is the streak length, showing how many positive steps happen right in a row.',
-    'One sequence can have eighty percent overall with a five-step run, while another sits at sixty percent.',
-    'Comparing both keeps sequence data clear and easy to read.',
+    'Two ten-step sequences can tell very different stories when you separate volume from continuity.',
+    'In Sequence A, eight out of ten steps hit, an eighty percent rolling hit rate with a five-step streak.',
+    'In Sequence B, six out of ten steps hit for sixty percent, with a two-step consecutive streak.',
+    'At Oddspira, tracking both metrics side by side separates steady momentum from scattered variance.',
+    'Compare ten-step streaks and rolling distributions across daily matchups at oddspira dot com.',
   ];
 
   const synthesized = [];
 
   for (let i = 0; i < sentenceTexts.length; i++) {
     const text = sentenceTexts[i];
-    const rawPath = path.join(TMP_DIR, `vo_raw_${i}.mp3`);
+    const rawPath = path.join(TMP_DIR, `vo_neon_${i}.mp3`);
 
     if (!fs.existsSync(rawPath) || fs.statSync(rawPath).size < 500) {
       let buf = null;
@@ -638,8 +572,8 @@ async function synthesizeMainVoiceover() {
       }
     }
 
-    // 100% NATURAL SPEAKER TEMPO (atempo=1.00 — pure studio voice, gentle leading/trailing silence trim)
-    const pacedPath = path.join(TMP_DIR, `vo_natural_${i}.wav`);
+    // 100% NATURAL SPEAKER TEMPO (atempo=1.00 — pure studio voice)
+    const pacedPath = path.join(TMP_DIR, `vo_neon_natural_${i}.wav`);
     execFileSync('ffmpeg', [
       '-y',
       '-i',
@@ -657,229 +591,64 @@ async function synthesizeMainVoiceover() {
 }
 
 async function main() {
-  console.log('Building 5 pure mathematical sequence stages (2320x2564)...');
-  const stage1 = buildStage1Hook();
-  const stage2 = buildStage2Sequence80();
-  const stage3 = buildStage3Comparison();
-  const stage4 = buildStage4Summary();
-  const stage5 = buildStage5Closing();
-
-  console.log('Building pure mathematical 9:16 cover (1080x1920)...');
-  buildMathematicalCoverImage();
-
-  console.log('Synthesizing English voiceover with official main voice (en_uk_003) at natural 1.00x tempo...');
+  console.log('Synthesizing English voiceover with official main voice (en_uk_003) at 100% natural tempo...');
   const voSentences = await synthesizeMainVoiceover();
 
   const totalSpeechDur = voSentences.reduce((acc, s) => acc + s.dur, 0);
+  const targetTotalSec = Math.max(28.0, Number((totalSpeechDur + 1.4).toFixed(2)));
+  const fps = 24;
+  const totalFrames = Math.round(targetTotalSec * fps);
+
   console.log(
-    'Individual natural sentence durations:',
-    voSentences.map((s, idx) => `#${idx + 1}: ${s.dur.toFixed(2)}s`).join(', '),
-    `| Total raw speech: ${totalSpeechDur.toFixed(2)}s`
+    `Generating ${totalFrames} animated SVG motion-graphics frames (${targetTotalSec}s @ ${fps} FPS)...`
   );
 
-  // Target total video duration is 28.00s (or natural speech + tiny breaths if speech is slightly over 28s)
-  const targetTotalSec = Math.max(28.0, Number((totalSpeechDur + 1.2).toFixed(2)));
-
-  // 8 camera movements (3-4 seconds each) across the 5 shots in the 28s Shot Plan:
-  // Shot 1 (00:00-00:04): 4.0s
-  // Shot 2 (00:04-00:11): 7.0s -> split into 2A (3.5s: 8/10 = 80.0%) and 2B (3.5s: 5 consecutive steps streak)
-  // Shot 3 (00:11-00:19): 8.0s -> split into 3A (4.0s: Sequence A 80%, 5-step) and 3B (4.0s: Sequence B 60%, 2-step)
-  // Shot 4 (00:19-00:25): 6.0s -> split into 4A (3.0s: Rolling rate vs streak pillars) and 4B (3.0s: Combined matrix)
-  // Shot 5 (00:25-00:28): 3.0s -> Closing frame ("Read sequences and rates clearly")
-  const scaleFactor = targetTotalSec / 28.0;
-  const s1Dur = Number((4.0 * scaleFactor).toFixed(2));
-  const s2ADur = Number((3.5 * scaleFactor).toFixed(2));
-  const s2BDur = Number((3.5 * scaleFactor).toFixed(2));
-  const s3ADur = Number((4.0 * scaleFactor).toFixed(2));
-  const s3BDur = Number((4.0 * scaleFactor).toFixed(2));
-  const s4ADur = Number((3.0 * scaleFactor).toFixed(2));
-  const s4BDur = Number((3.0 * scaleFactor).toFixed(2));
-  const s5Dur = Number(
-    (targetTotalSec - (s1Dur + s2ADur + s2BDur + s3ADur + s3BDur + s4ADur + s4BDur)).toFixed(2)
-  );
-
-  const segments = [
-    // 00:00–00:04: Hook ("STREAKS VS. ROLLING RATE") zooming onto a 10-step sequence bar
-    {
-      segIdx: 0,
-      inputImg: stage1,
-      durationSec: s1Dur,
-      zExpr: `1.06+0.14*(on/${Math.round(s1Dur * 30)})`,
-      xExpr: `70+110*(on/${Math.round(s1Dur * 30)})`,
-      yExpr: `60+80*(on/${Math.round(s1Dur * 30)})`,
-      sectionPill: '00:00 - 00:04 • HOOK',
-      topHeadline: 'STREAKS VS. ROLLING RATE',
-      topSub: '10 SEQUENTIAL OBSERVATIONS • TWO CORE METRICS',
-      metricLeftTitle: 'OBSERVATION WINDOW',
-      metricLeftVal: 'N = 10 Sequential Steps',
-      metricRightTitle: 'DUAL READOUT',
-      metricRightVal: 'Hit Rate (%) + Streak',
-      captionLine1: '"Looking at a sequence of ten observations',
-      captionLine2: 'gives two useful statistical numbers."',
-    },
-    // 00:04–00:07.5: Zoom into 8/10 hits (80.0%) overall hit rate
-    {
-      segIdx: 1,
-      inputImg: stage2,
-      durationSec: s2ADur,
-      zExpr: `1.10+0.14*(on/${Math.round(s2ADur * 30)})`,
-      xExpr: `60+90*(on/${Math.round(s2ADur * 30)})`,
-      yExpr: `180+140*(on/${Math.round(s2ADur * 30)})`,
-      sectionPill: '00:04 - 00:08 • HIT RATE',
-      topHeadline: '8 OUT OF 10 HITS = 80.0% RATE',
-      topSub: 'OVERALL ROLLING FREQUENCY ACROSS 10 STEPS',
-      metricLeftTitle: 'ACTIVE OBSERVATIONS',
-      metricLeftVal: '8 Positive of 10 Steps',
-      metricRightTitle: 'ROLLING HIT RATE',
-      metricRightVal: '80.0% Overall Rate',
-      captionLine1: '"First is the overall hit rate, like eight',
-      captionLine2: 'out of ten or eighty percent."',
-    },
-    // 00:07.5–00:11: Highlight how 5 consecutive hits form a streak inside the window
-    {
-      segIdx: 2,
-      inputImg: stage2,
-      durationSec: s2BDur,
-      zExpr: `1.22-0.06*(on/${Math.round(s2BDur * 30)})`,
-      xExpr: `240+110*(on/${Math.round(s2BDur * 30)})`,
-      yExpr: `100+90*(on/${Math.round(s2BDur * 30)})`,
-      sectionPill: '00:08 - 00:11 • STREAK LENGTH',
-      topHeadline: '5 CONSECUTIVE STEPS IN A ROW',
-      topSub: 'ACTIVE RUN FROM STEP S6 THROUGH STEP S10',
-      metricLeftTitle: 'STREAK WINDOW',
-      metricLeftVal: 'Steps S6 -> S10 Active',
-      metricRightTitle: 'STREAK LENGTH',
-      metricRightVal: '5 Consecutive Steps',
-      captionLine1: '"Second is the streak length, showing how many',
-      captionLine2: 'positive steps happen right in a row."',
-    },
-    // 00:11–00:15: Comparison Part 1 — Sequence A (8/10 = 80.0%, 5-step streak)
-    {
-      segIdx: 3,
-      inputImg: stage3,
-      durationSec: s3ADur,
-      zExpr: `1.10+0.14*(on/${Math.round(s3ADur * 30)})`,
-      xExpr: `80+110*(on/${Math.round(s3ADur * 30)})`,
-      yExpr: `60+70*(on/${Math.round(s3ADur * 30)})`,
-      sectionPill: '00:11 - 00:15 • SEQUENCE A',
-      topHeadline: 'SEQUENCE A: 80.0% & 5-STEP RUN',
-      topSub: '8 OF 10 POSITIVE STEPS • 5 CONSECUTIVE ACTIVE',
-      metricLeftTitle: 'SEQUENCE A RATE',
-      metricLeftVal: '8 / 10  (80.0% Rate)',
-      metricRightTitle: 'SEQUENCE A STREAK',
-      metricRightVal: '5-Step Active Run',
-      captionLine1: '"One sequence can have eighty percent overall',
-      captionLine2: 'with a five-step run..."',
-    },
-    // 00:15–00:19: Comparison Part 2 — Sequence B (6/10 = 60.0%, 2-step streak)
-    {
-      segIdx: 4,
-      inputImg: stage3,
-      durationSec: s3BDur,
-      zExpr: `1.16+0.08*(on/${Math.round(s3BDur * 30)})`,
-      xExpr: `160-60*(on/${Math.round(s3BDur * 30)})`,
-      yExpr: `280+140*(on/${Math.round(s3BDur * 30)})`,
-      sectionPill: '00:15 - 00:19 • SEQUENCE B',
-      topHeadline: 'SEQUENCE B: 60.0% & 2-STEP RUN',
-      topSub: '6 OF 10 POSITIVE STEPS • 2 CONSECUTIVE ACTIVE',
-      metricLeftTitle: 'SEQUENCE A (80.0%)',
-      metricLeftVal: '8/10  •  5-Step Streak',
-      metricRightTitle: 'SEQUENCE B (60.0%)',
-      metricRightVal: '6/10  •  2-Step Streak',
-      captionLine1: '"...while another sits at sixty percent',
-      captionLine2: 'with a two-step run."',
-    },
-    // 00:19–00:22: Summary Card Part 1 — Rolling Rate vs Streak Length Pillars
-    {
-      segIdx: 5,
-      inputImg: stage4,
-      durationSec: s4ADur,
-      zExpr: `1.08+0.14*(on/${Math.round(s4ADur * 30)})`,
-      xExpr: `80+120*(on/${Math.round(s4ADur * 30)})`,
-      yExpr: `70+90*(on/${Math.round(s4ADur * 30)})`,
-      sectionPill: '00:19 - 00:22 • SUMMARY',
-      topHeadline: 'FREQUENCY + CLUSTERING STORY',
-      topSub: 'TOTAL HIT RATE & STREAK LENGTH WORK TOGETHER',
-      metricLeftTitle: 'TOTAL FREQUENCY',
-      metricLeftVal: '80.0% vs. 60.0% Rate',
-      metricRightTitle: 'STEP CLUSTERING',
-      metricRightVal: '5-Step vs. 2-Step Run',
-      captionLine1: '"Comparing both overall hit rate and streak',
-      captionLine2: 'length tells the full statistical story."',
-    },
-    // 00:22–00:25: Summary Card Part 2 — Zoom onto Combined Matrix Table
-    {
-      segIdx: 6,
-      inputImg: stage4,
-      durationSec: s4BDur,
-      zExpr: `1.18+0.08*(on/${Math.round(s4BDur * 30)})`,
-      xExpr: `140-50*(on/${Math.round(s4BDur * 30)})`,
-      yExpr: `300+110*(on/${Math.round(s4BDur * 30)})`,
-      sectionPill: '00:22 - 00:25 • MATRIX',
-      topHeadline: '80% / 70% / 60% BENCHMARK TABLE',
-      topSub: 'COMPARING ROLLING RATES & CONSECUTIVE RUNS',
-      metricLeftTitle: 'HIGH CONSISTENCY',
-      metricLeftVal: '80.0%  (5-Step Run)',
-      metricRightTitle: 'MODERATE WINDOW',
-      metricRightVal: '60.0%  (2-Step Run)',
-      captionLine1: '"Comparing both keeps sequence data',
-      captionLine2: 'clear and easy to read."',
-    },
-    // 00:25–00:28: Clean Mathematical Closing Frame ("Read sequences and rates clearly")
-    {
-      segIdx: 7,
-      inputImg: stage5,
-      durationSec: s5Dur,
-      zExpr: `1.16-0.08*(on/${Math.round(s5Dur * 30)})`,
-      xExpr: `160-60*(on/${Math.round(s5Dur * 30)})`,
-      yExpr: `240-70*(on/${Math.round(s5Dur * 30)})`,
-      sectionPill: '00:25 - 00:28 • SUMMARY',
-      topHeadline: 'READ SEQUENCES AND RATES CLEARLY',
-      topSub: '10 OBSERVATIONS • ROLLING RATE • STREAK LENGTH',
-      metricLeftTitle: 'ROLLING HIT RATE',
-      metricLeftVal: '8 / 10 = 80.0%',
-      metricRightTitle: 'CONSECUTIVE RUN',
-      metricRightVal: '5 Active Steps in a Row',
-      captionLine1: '"Comparing both keeps sequence data',
-      captionLine2: 'clear and easy to read."',
-    },
-  ];
-
-  const silentMp4 = path.join(TMP_DIR, 'silent_math_28s.mp4');
-  const segFiles = [];
-  for (const seg of segments) {
-    console.log('Rendering segment', seg.segIdx, seg.topHeadline, `(${seg.durationSec}s)`);
-    segFiles.push(render916Segment(seg));
+  // Clean old frames if any
+  for (const f of fs.readdirSync(FRAMES_DIR)) {
+    if (f.endsWith('.svg')) {
+      fs.unlinkSync(path.join(FRAMES_DIR, f));
+    }
   }
 
-  const concatTxt = path.join(TMP_DIR, 'segments_math_28s.txt');
-  fs.writeFileSync(
-    concatTxt,
-    segFiles.map((f) => `file '${f}'`).join('\n'),
-    'utf8'
-  );
+  for (let frameIdx = 0; frameIdx < totalFrames; frameIdx++) {
+    const tReal = (frameIdx / totalFrames) * 28.0; // Normalized 0..28s animation timeline
+    const svg = buildSvgFrame(tReal, 28.0);
+    const framePath = path.join(FRAMES_DIR, `f_${String(frameIdx).padStart(4, '0')}.svg`);
+    fs.writeFileSync(framePath, svg, 'utf8');
+  }
 
+  // Save Hero Frame (t = 14.2s, showing both glowing tracks + animated neon vector network) as the 1080x1920 PNG Cover!
+  const coverSvgPath = path.join(TMP_DIR, 'cover_frame.svg');
+  fs.writeFileSync(coverSvgPath, buildSvgFrame(8.2, 28.0), 'utf8');
+  execFileSync('ffmpeg', ['-y', '-i', coverSvgPath, '-frames:v', '1', OUT_COVER]);
+
+  const silentMp4 = path.join(TMP_DIR, 'silent_neon_grid.mp4');
+  console.log('Rasterizing SVG frame sequence to 1080x1920 H.264 MP4 via FFmpeg librsvg...');
   execFileSync('ffmpeg', [
     '-y',
-    '-f',
-    'concat',
-    '-safe',
-    '0',
+    '-framerate',
+    String(fps),
     '-i',
-    concatTxt,
-    '-c',
-    'copy',
+    path.join(FRAMES_DIR, 'f_%04d.svg'),
+    '-c:v',
+    'libx264',
+    '-preset',
+    'fast',
+    '-crf',
+    '18',
+    '-pix_fmt',
+    'yuv420p',
     silentMp4,
   ]);
 
-  // Pace the 5 voiceover sentences evenly across ~0.15s..27.4s so speech finishes cleanly with zero dead air in 00:26-00:28!
+  // Pace voiceover sentences evenly across the full timeline
   const gapBetweenSentences = Math.max(
-    0.18,
-    (targetTotalSec - 0.55 - totalSpeechDur) / (voSentences.length - 1)
+    0.20,
+    (targetTotalSec - 0.65 - totalSpeechDur) / (voSentences.length - 1)
   );
 
   const shotStartTimes = [];
-  let cursor = 0.15;
+  let cursor = 0.20;
   for (let i = 0; i < voSentences.length; i++) {
     shotStartTimes.push(Number(cursor.toFixed(2)));
     cursor += voSentences[i].dur + gapBetweenSentences;
@@ -902,16 +671,16 @@ async function main() {
     mixLabels.push(`[vo${idx}]`);
   });
 
-  // Subtle low-level harmonic synth bed (-34dB) + all 5 voiceover sentences across the full 28.0s timeline
+  // Gentle ambient harmonic pad (warm C minor 9 / Eb major 7 chord) + all 5 voiceover sentences with duration=longest
   filterParts.push(
-    `aevalsrc='0.010*sin(2*PI*110*t)+0.007*sin(2*PI*165*t)+0.005*sin(2*PI*220*t)':s=44100:c=stereo:d=${targetTotalSec}[bed]`
+    `aevalsrc='0.014*sin(2*PI*130.81*t)+0.011*sin(2*PI*196.00*t)+0.009*sin(2*PI*233.08*t)+0.007*sin(2*PI*293.66*t)':s=44100:c=stereo:d=${targetTotalSec}[bed]`
   );
   filterParts.push(
     `[bed]${mixLabels.join('')}amix=inputs=${
       voSentences.length + 1
     }:duration=longest:dropout_transition=0:normalize=0,afade=t=out:st=${(
-      targetTotalSec - 0.35
-    ).toFixed(2)}:d=0.32,atrim=0:${targetTotalSec}[aout]`
+      targetTotalSec - 0.45
+    ).toFixed(2)}:d=0.40,atrim=0:${targetTotalSec}[aout]`
   );
 
   execFileSync('ffmpeg', [
@@ -941,7 +710,7 @@ async function main() {
 
   const stat = fs.statSync(OUT_MP4);
   console.log(
-    'Successfully generated 28s Mathematical 9:16 MP4:',
+    'Successfully generated Neon Grid Motion Graphics 9:16 MP4:',
     OUT_MP4,
     'Duration:',
     targetTotalSec,
