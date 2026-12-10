@@ -1,5 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { Match } from '../types';
+import {
+  VideoFormatId,
+  VIDEO_GUIDELINES_CONFIG,
+  EDITING_LAWS_CONFIG,
+  generateCompliantVideoPackage,
+  applyOddspiraPronunciationForTTS,
+  drawEditingLaws24FpsCanvasOverlay,
+} from '../lib/videoGuidelines';
 
 export type StudioThemeId = 'cyber_arena' | 'champions_gold' | 'opta_broadcast';
 export type StudioContentMode =
@@ -508,6 +516,9 @@ export function AdminSocialStudioTab({
   useEffect(() => {
     setPlatformTab(initialPlatformTab);
   }, [initialPlatformTab]);
+
+  const [activeGuidelineFormat, setActiveGuidelineFormat] = useState<VideoFormatId>('S1');
+  const [showGuidelinesBlueprint, setShowGuidelinesBlueprint] = useState<boolean>(true);
 
   // Независима маркировка 🔴 ЗА ПУСКАНЕ / 🟢 ПУСНАТО за всяка социална мрежа и за всеки часови сигнал
   const [postedByNetwork, setPostedByNetwork] = useState<Record<string, string[]>>(() => {
@@ -1868,7 +1879,9 @@ export function AdminSocialStudioTab({
         theme
       );
 
-      const voiceScenes = buildVoiceoverScenesEn(contentMode, featuredForVideo, top3ByEv, rData);
+      const voiceScenes = buildVoiceoverScenesEn(contentMode, featuredForVideo, top3ByEv, rData).map(
+        (sceneText) => applyOddspiraPronunciationForTTS(sceneText).phoneticText
+      );
       // 8 ключови сцени x 7.0 секунди = 56.0 секунди пълна обиколка на сайта с Британски коментатор.
       // Първите 1.1 секунди от Сцена 1 показват ярката 9:16 Обложка (за автоматичен Thumbnail в TikTok/Reels/Shorts).
       const timestamps = [3.5, 10.5, 17.5, 24.5, 31.5, 38.5, 45.5, 52.5];
@@ -1889,6 +1902,20 @@ export function AdminSocialStudioTab({
             hImg,
             aImg,
             top3ByEv
+          );
+          drawEditingLaws24FpsCanvasOverlay(
+            ctx,
+            1080,
+            1920,
+            t,
+            56.0,
+            matches,
+            {
+              won24h: rData.won24h,
+              lost24h: rData.lost24h,
+              winRate24h: rData.winRate24h,
+            },
+            true
           );
           list.push({
             imageDataUrl: vc.toDataURL('image/jpeg', jpegQuality),
@@ -2491,6 +2518,238 @@ export function AdminSocialStudioTab({
           </div>
         </div>
       </div>
+
+      {/* ===================================================================== */}
+      {/* ACTIVE CONFIG: video-guidelines.md (S1–S4 SHORTS & L1–L2 LONG-FORM)   */}
+      {/* ===================================================================== */}
+      {(() => {
+        const livePkg = generateCompliantVideoPackage(
+          activeGuidelineFormat,
+          matches.map((m) => ({
+            id: m.id,
+            homeTeam: m.homeTeam,
+            awayTeam: m.awayTeam,
+            league: m.league,
+            kickoff: m.startTime,
+            marketLabel: m.marketLabelEn,
+            streakHits: m.last10Goals.filter((g) => g >= 3).length,
+            streakTotal: 10,
+            modelProbPct: m.modelProbPercent,
+            fairOdds: m.fairLine,
+            bookieOdds: m.marketLine,
+            evPct: m.edgePercent,
+            avgMetricLabel: `${(m.xgHome + m.xgAway).toFixed(2)} xG`,
+          })),
+          {
+            dateLabel: rData.dateLabel,
+            signals24hCount: rData.signals24hCount,
+            won24h: rData.won24h,
+            lost24h: rData.lost24h,
+            winRate24h: rData.winRate24h,
+            winRateAllTime: rData.winRateAllTime,
+            roiAllTime: rData.roiAllTime,
+            recentResults: rData.settledList.map((s) => ({
+              match: s.fixture,
+              market: s.selectionLabel,
+              scoreFt: s.finalScore || 'FT',
+              status: s.status === 'WON' ? 'WON' : 'LOST',
+            })),
+          }
+        );
+
+        const formatButtons: { id: VideoFormatId; badge: string; label: string }[] = [
+          { id: 'S1', badge: 'S1 • 9:16 (35–40s)', label: '48-Hour Quick Radar' },
+          { id: 'S2', badge: 'S2 • 9:16 (30–36s)', label: 'Daily Verified Recap' },
+          { id: 'S3', badge: 'S3 • 9:16 (30–35s)', label: '30-Second Football Math' },
+          { id: 'S4', badge: 'S4 • 9:16 (30–35s)', label: 'Dropping Odds Alert' },
+          { id: 'L1', badge: 'L1 • 16:9 (8–12m)', label: 'The Quant Proof' },
+          { id: 'L2', badge: 'L2 • 16:9 (8–12m)', label: 'The Data Trap & Deep Dive' },
+        ];
+
+        const activeBlueprintMeta = VIDEO_GUIDELINES_CONFIG.blueprints[activeGuidelineFormat];
+
+        return (
+          <div className="p-4 rounded-2xl bg-[#08131A] border-2 border-[#2EE59D]/60 shadow-[0_0_24px_rgba(46,229,157,0.16)] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="px-2.5 py-1 rounded-md bg-[#2EE59D] text-[#08131A] font-black text-[11px] uppercase tracking-wider">
+                  ⚙️ video-guidelines.md + editing-laws.md • 24 FPS ACTIVE
+                </span>
+                <span className="px-2.5 py-1 rounded-md bg-[#0d1f2b] border border-[#2EE59D]/40 text-[#2EE59D] font-mono text-[11px] font-bold">
+                  {VIDEO_GUIDELINES_CONFIG.channel} • 24 FPS • -27 dB Bed • 0.08s Beat-Sync
+                </span>
+                <span className="px-2.5 py-1 rounded-md bg-[#0d1f2b] border border-[#F5B942]/40 text-[#F5B942] font-mono text-[11px] font-bold tabular-nums">
+                  Last 24h Verified: {rData.won24h}/{Math.max(1, rData.won24h + rData.lost24h)} FT ({rData.winRate24h}%)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowGuidelinesBlueprint((prev) => !prev)}
+                className="px-3 py-1 rounded-lg bg-[#0d1f2b] hover:bg-[#142d3e] text-[#F8FAFC] border border-white/20 text-[11px] font-bold cursor-pointer"
+              >
+                {showGuidelinesBlueprint ? 'Скрий Блупринта ▲' : 'Отвори 24 FPS Генератора ▼'}
+              </button>
+            </div>
+
+            {showGuidelinesBlueprint && (
+              <div className="space-y-3 pt-1">
+                {/* Format Blueprint Selector (S1-S4, L1-L2) */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+                  {formatButtons.map((fb) => {
+                    const active = activeGuidelineFormat === fb.id;
+                    return (
+                      <button
+                        key={fb.id}
+                        type="button"
+                        onClick={() => setActiveGuidelineFormat(fb.id)}
+                        className={`p-2 rounded-xl border text-left transition-all cursor-pointer ${
+                          active
+                            ? 'bg-[#2EE59D]/15 border-[#2EE59D] text-[#F8FAFC] shadow-[0_0_12px_rgba(46,229,157,0.25)]'
+                            : 'bg-[#0c1b24] border-white/10 text-[#94a3b8] hover:border-[#2EE59D]/40'
+                        }`}
+                      >
+                        <div className="text-[10px] font-mono font-bold text-[#2EE59D]">{fb.badge}</div>
+                        <div className="text-xs font-black text-[#F8FAFC] truncate mt-0.5">{fb.label}</div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Synced Editing Laws Pacing & Caption Split Bar */}
+                <div className="p-2.5 rounded-xl bg-[#0c1b24] border border-[#2EE59D]/30 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
+                  <span className="text-[#2EE59D] font-bold">
+                    ⚡ Pacing ({livePkg.aspectRatio}): {livePkg.pacingRule}
+                  </span>
+                  <span className="text-[#F5B942] font-bold">
+                    {livePkg.captionMode === 'SHORTS_BURNED_IN_SAFE_ZONE'
+                      ? `🛡️ 9:16 Safe Zone (12%–72% Y • 82% X) + Burned-in 2–4 Word Captions`
+                      : `📺 16:9 Long-Form: NO Burned-in Subtitles (YouTube CC + 3–6 Word Thesis Overlays & Hero Numbers)`}
+                  </span>
+                </div>
+
+                {/* Live Shot Plan + Phonetic TTS Voiceover + YouTube SEO Metadata */}
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {/* Left: Neon Grid Shot Plan & Phonetic Voiceover */}
+                  <div className="p-3 rounded-xl bg-[#0b1821] border border-[#2EE59D]/30 space-y-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-black text-[#2EE59D] uppercase">
+                        🎬 [{livePkg.formatId}] {livePkg.formatTitle} ({livePkg.fps} FPS)
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(livePkg.fullPhoneticTtsScript).catch(() => {});
+                          setCopyToast(`✓ [${livePkg.formatId}] Фонетичният TTS Voiceover (Odd-SPEE-rah / Pwah-SAHN / Shin Noh-Vig) е копиран!`);
+                          setTimeout(() => setCopyToast(null), 4000);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-[#2EE59D] text-[#08131A] font-black text-[10px] cursor-pointer"
+                      >
+                        📋 Копирай TTS Озвучаване
+                      </button>
+                    </div>
+                    <div className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                      {livePkg.onScreenShots.map((shot, idx) => (
+                        <div
+                          key={idx}
+                          className="p-2 rounded-lg bg-[#08131A] border text-[11px] space-y-0.5"
+                          style={{
+                            borderColor: shot.accentColor === '#F5B942' ? 'rgba(245,185,66,0.5)' : 'rgba(46,229,157,0.35)',
+                          }}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-1.5 font-mono">
+                            <div className="flex items-center gap-1.5">
+                              <span className="font-bold text-[#F8FAFC] tabular-nums">{shot.timeRange}</span>
+                              <span className="px-1.5 py-0.5 rounded bg-[#112633] text-[#2EE59D] text-[9px] font-black">
+                                {shot.progressAnchor}
+                              </span>
+                            </div>
+                            <span
+                              className="px-1.5 py-0.5 rounded text-[10px] font-black tabular-nums"
+                              style={{
+                                backgroundColor:
+                                  shot.accentColor === '#F5B942' ? 'rgba(245,185,66,0.18)' : 'rgba(46,229,157,0.18)',
+                                color: shot.accentColor,
+                              }}
+                            >
+                              {shot.heroNumber} • {shot.thesisOverlay}
+                            </span>
+                          </div>
+                          <div className="text-[#94a3b8] text-[10px]">
+                            [{shot.diagramType}] {shot.headline} — {shot.subline}
+                          </div>
+                          <div className="text-[#F8FAFC] font-mono text-[11px]">{shot.spokenDisplayCaption}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Right: YouTube Publishing Metadata & Quant Verdict Card */}
+                  <div className="p-3 rounded-xl bg-[#0b1821] border border-[#F5B942]/35 space-y-2 flex flex-col justify-between">
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-black text-[#F5B942] uppercase">
+                          📺 YouTube Publishing Metadata (SEO Title + Description + Chapters)
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const fullMeta = [
+                              `TITLE: ${livePkg.youtubeMetadata.seoTitle}`,
+                              ``,
+                              `DESCRIPTION:`,
+                              livePkg.youtubeMetadata.description,
+                            ].join('\n');
+                            navigator.clipboard?.writeText(fullMeta).catch(() => {});
+                            setCopyToast(`✓ [${livePkg.formatId}] YouTube SEO Заглавие + Описание + CTA линк са копирани!`);
+                            setTimeout(() => setCopyToast(null), 4000);
+                          }}
+                          className="px-2.5 py-1 rounded-lg bg-[#F5B942] text-[#08131A] font-black text-[10px] cursor-pointer"
+                        >
+                          📋 Копирай YouTube Metadata
+                        </button>
+                      </div>
+
+                      <div className="p-2 rounded-lg bg-[#08131A] border border-white/10 space-y-1 text-[11px]">
+                        <div className="text-[10px] font-mono text-[#2EE59D] uppercase">1. Non-Clickbait SEO Title:</div>
+                        <div className="font-black text-[#F8FAFC] select-all">{livePkg.youtubeMetadata.seoTitle}</div>
+                      </div>
+
+                      <div className="p-2 rounded-lg bg-[#08131A] border border-white/10 space-y-1 text-[11px]">
+                        <div className="text-[10px] font-mono text-[#2EE59D] uppercase">
+                          2. Description + Direct CTA ({activeBlueprintMeta.moduleUrl}):
+                        </div>
+                        <pre className="font-mono text-[10px] text-[#cbd5e1] whitespace-pre-wrap max-h-28 overflow-y-auto select-all">
+                          {livePkg.youtubeMetadata.description}
+                        </pre>
+                      </div>
+
+                      {livePkg.quantVerdictCard && (
+                        <div className="p-2 rounded-lg bg-[#08131A] border border-[#2EE59D]/40 text-[10px] font-mono space-y-0.5">
+                          <div className="text-[#2EE59D] font-black uppercase">3-Row Quant Verdict Card (Held 8–10s for End Screen):</div>
+                          <div className="text-[#F8FAFC]">1. Signal/Metric: {livePkg.quantVerdictCard.signalMetric}</div>
+                          <div className="text-[#F5B942]">
+                            2. No-Vig Threshold: {livePkg.quantVerdictCard.thresholdNoVigCondition}
+                          </div>
+                          <div className="text-[#2EE59D]">3. Risk/Kelly Rule: {livePkg.quantVerdictCard.riskKellyRule}</div>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="pt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#94a3b8]">
+                      <span>
+                        🔇 Banned words & anti-drop filter: ACTIVE (zero intros, zero &quot;thanks for watching&quot;)
+                      </span>
+                      <span>
+                        🗣️ TTS ({EDITING_LAWS_CONFIG.audioMix.leadVoice}): Odd-SPEE-rah • Pwah-SAHN • DIK-sun Kohlz • Shin Noh-Vig
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        );
+      })()}
 
       {/* ===================================================================== */}
       {/* ГЛАВНА НАВИГАЦИЯ: 6-ТЕ ТАБА ПО СОЦИАЛНИ МРЕЖИ                         */}
@@ -3428,11 +3687,19 @@ export function AdminSocialStudioTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="px-2.5 py-0.5 rounded bg-rose-600 text-white font-black text-[11px] uppercase">
-                    ▶️ ТАБ 6 • YOUTUBE SHORTS (9:16 ВИДЕО + ЗАГЛАВИЕ)
+                    ▶️ ТАБ 6 • YOUTUBE 24 FPS RENDERER (video-guidelines.md + editing-laws.md ACTIVE)
                   </span>
                   <h4 className="text-sm font-black text-white mt-1">
                     Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
                   </h4>
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                  <span className="px-2 py-0.5 rounded bg-[#08131A] border border-[#2EE59D]/50 text-[#2EE59D] font-bold">
+                    24 FPS • Safe Zone (12%–72% Y • 82% X)
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-[#08131A] border border-[#F5B942]/50 text-[#F5B942] font-bold">
+                    en_uk_003 (1.00x) • -27 dB Bed • S1 1–5 Cheat-Sheet Hold
+                  </span>
                 </div>
               </div>
 
@@ -3444,8 +3711,8 @@ export function AdminSocialStudioTab({
                   className="md:col-span-2 py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-black text-sm cursor-pointer shadow-lg disabled:opacity-60"
                 >
                   {isRecordingVideo
-                    ? `▶️ Генериране на 56-сек YouTube Shorts Видео... (${recordProgress}%)`
-                    : '▶️ 1-КЛИК: СВАЛИ 56-СЕК ВИДЕО (8 СЦЕНИ + БРИТАНСКИ КОМЕНТАТОР) ЗА YOUTUBE SHORTS'}
+                    ? `▶️ Генериране на 24 FPS YouTube MP4 Видео... (${recordProgress}%)`
+                    : '▶️ 1-КЛИК: СВАЛИ 24 FPS YOUTUBE MP4 ВИДЕО (en_uk_003 + SAFE ZONE + 1–5 CHEAT SHEET HOLD)'}
                 </button>
                 <div className="grid grid-cols-2 gap-1.5">
                   <button

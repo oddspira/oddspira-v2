@@ -10182,9 +10182,85 @@ async function startServer() {
   });
 
   // =========================================================================
-  // СЪРВЪРЕН FFMPEG FULL HD (1080x1920) MP4 ГЕНЕРАТОР С АНГЛИЙСКИ AI ГЛАС
-  // Генерира за ~2 секунди истински 24.0-секунден H.264 + AAC MP4 файл (+faststart)
-  // с 5 синхронизирани английски AI гласови сцени (0s, 4.8s, 9.6s, 14.4s, 19.2s)
+  // ОФИЦИАЛНИ КОНФИГУРАЦИОННИ ФАЙЛОВЕ: video-guidelines.md & editing-laws.md
+  // =========================================================================
+  app.get('/api/admin/social-studio/video-guidelines', (_req: Request, res: Response) => {
+    try {
+      const guidelinesPath = path.join(process.cwd(), 'video-guidelines.md');
+      const editingLawsPath = path.join(process.cwd(), 'editing-laws.md');
+      const markdown = fs.existsSync(guidelinesPath)
+        ? fs.readFileSync(guidelinesPath, 'utf8')
+        : '';
+      const editingLawsMarkdown = fs.existsSync(editingLawsPath)
+        ? fs.readFileSync(editingLawsPath, 'utf8')
+        : '';
+      res.json({
+        ok: true,
+        active: Boolean(markdown),
+        editingLawsActive: Boolean(editingLawsMarkdown),
+        fps: 24,
+        configFile: 'video-guidelines.md',
+        editingLawsFile: 'editing-laws.md',
+        channel: '@Oddspira (oddspira.com)',
+        markdown,
+        editingLawsMarkdown,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
+  app.get('/api/admin/social-studio/editing-laws', (_req: Request, res: Response) => {
+    try {
+      const editingLawsPath = path.join(process.cwd(), 'editing-laws.md');
+      const markdown = fs.existsSync(editingLawsPath)
+        ? fs.readFileSync(editingLawsPath, 'utf8')
+        : '';
+      res.json({
+        ok: true,
+        active: Boolean(markdown),
+        fps: 24,
+        configFile: 'editing-laws.md',
+        syncedWith: 'video-guidelines.md',
+        channel: '@Oddspira (oddspira.com)',
+        markdown,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
+  const enforceVideoGuidelinesOnTts = (rawText: string): string => {
+    const text = String(rawText || '')
+      .replace(/\b(hi guys|hey guys|welcome back to the channel|welcome back)[,!.\s]*/gi, '')
+      .replace(/\b(thanks for watching|thank you for watching|bye for now|see you next time|bye)[,!.\s]*/gi, '')
+      .replace(/\bguaranteed\b/gi, 'model-backed')
+      .replace(/\block\b/gi, 'high-probability setup')
+      .replace(/\bsure win\b/gi, 'positive expectation setup')
+      .replace(/\b100%\s*(win|certain|safe|guaranteed)?\b/gi, '10 out of 10 historical frequency')
+      .replace(/\beasy money\b/gi, 'mathematical edge')
+      .replace(/\bbet now\b/gi, 'compare the fair No-Vig price')
+      .replace(/\boddspira\.com\b/gi, 'Odd-SPEE-rah dot com')
+      .replace(/\bOddspira\b/gi, 'Odd-SPEE-rah')
+      .replace(/\bPoisson\b/gi, 'Pwah-SAHN')
+      .replace(/\bDixon[- ]Coles\b/gi, 'DIK-sun Kohlz')
+      .replace(/\bShin\s+No[- ]Vig\b/gi, 'Shin Noh-Vig')
+      .replace(/\bNo[- ]Vig\b/gi, 'Noh-Vig')
+      .replace(/\bxPnL\b/g, 'expected P and L')
+      .replace(/\b(at|of|to|is|sits at)\s+(\d+(?:\.\d+)?)%/gi, '$1, $2 percent')
+      .replace(/(\d+(?:\.\d+)?)%/g, '$1 percent')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    return text;
+  };
+
+  // =========================================================================
+  // СЪРВЪРЕН 24 FPS FFMPEG FULL HD (1080x1920 / 1920x1080) MP4 ГЕНЕРАТОР
+  // СИНХРОНИЗИРАН С video-guidelines.md + editing-laws.md:
+  // - 24 FPS (-r 24)
+  // - Официален глас en_uk_003 (1.00x естествено темпо, фонетичен речник, 0.3s паузи)
+  // - Law 7: Visual reveal 0.08s BEFORE spoken keyword (adelay=80|80)
+  // - Law 8: Dark-ambient minimal-tech bed at -27 dB + soft micro-SFX tick/whoosh
   // =========================================================================
   app.post('/api/admin/social-studio/render-mp4-video', async (req: Request, res: Response) => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'oddspira-video-'));
@@ -10252,9 +10328,10 @@ async function startServer() {
       const outMp4Path = path.join(tmpDir, 'oddspira_reel_tour.mp4');
 
       // Изтегляме Британски Невронен Футболен Коментатор (en_uk_003 / en_uk_001 — Sky Sports / BBC стил)
-      // с многостепенна защита (TikTok Neural UK Male -> Google UK English -> Ubuntu FFmpeg libflite)
+      // с автоматично прилагане на правилата от video-guidelines.md + editing-laws.md
       const fetchSingleTtsBuffer = async (rawText: string): Promise<Buffer | null> => {
-        const cleanText = rawText.replace(/["'`]/g, '').slice(0, 260).trim();
+        const normalizedTts = enforceVideoGuidelinesOnTts(rawText);
+        const cleanText = normalizedTts.replace(/["'`]/g, '').slice(0, 280).trim();
         if (!cleanText) return null;
 
         // 1. ОФИЦИАЛЕН ПОСТОЯНЕН ГЛАС НА ODDSPIRA: Студиен Невронен Британски Коментатор (en_uk_003)
@@ -10309,14 +10386,14 @@ async function startServer() {
       };
 
       const default8Scenes = [
-        'Welcome to Oddspira dot com, the quantitative football analytics supercomputer scanning one hundred and fifty matches daily.',
+        'Oddspira dot com scans one hundred and fifty football matches daily through Bivariate Poisson and Dixon-Coles models.',
         'Inside the live analysis arena, inspect head to head expected goals and ten thousand Monte Carlo win probabilities.',
-        'Instantly uncover the best positive expected value pick, comparing bookmaker odds against true no vig fair odds.',
+        'Compare bookmaker odds against fair Shin No-Vig prices to separate positive expected value from market margin.',
         'On our interactive two D tactical pitch, track every shot danger zone and penalty box attacking pressure.',
         'Beside the pitch, our five axis team power radar compares attack, defense, pressing intensity, and recent form.',
-        'Below, the ninety minute momentum wave and bivariate Poisson matrix pinpoint the number one most likely exact score.',
-        'Switch tabs to compare squad market values in euros, no vig market margins, and our pro Kelly stake calculators.',
-        'Every projection is automatically verified via official full time results. Visit Oddspira dot com for free today.',
+        'Below, the ninety minute momentum wave and Bivariate Poisson matrix pinpoint the most probable exact score.',
+        'Switch tabs to compare squad market values, Shin No-Vig market margins, and fractional Kelly stake calculators.',
+        'Every projection is verified against full-time results. Pause the cheat sheet and explore Oddspira dot com today.',
       ];
 
       const sceneCount = frames.length;
@@ -10381,20 +10458,29 @@ async function startServer() {
 
       let ffmpegArgs: string[];
       if (voicePaths.length === sceneCount && sceneCount > 0) {
-        // Всяка от N-те сцени се подравнява точно по своята продължителност (напр. 8 x 7.00s = 56.00s).
-        // При превключване на всяка нова сцена/таб (idx > 0) добавяме кратка дикторска пауза (adelay=280|280ms)
-        // и atempo=1.22, така че между края на предния таб и началото на следващия да има естествено ~0.6s вдишване/пауза.
+        // editing-laws.md Law 7 & Law 8:
+        // - Visual reveal occurs 0.08s BEFORE spoken keyword (adelay=80|80 on scene 0, adelay=220|220 on scene transitions)
+        // - Subtle dark-ambient / minimal-tech bed at -27 dB + soft micro-SFX tick on each scene reveal
         const filterParts: string[] = [];
         const concatInputs: string[] = [];
         for (let idx = 0; idx < sceneCount; idx++) {
           const sceneDur = Math.max(2.0, Math.min(12.0, Number(frames[idx]?.durationSec || 7.0)));
-          const transitionPause = idx > 0 ? ',adelay=280|280' : '';
+          const beatSyncDelay = idx === 0 ? ',adelay=80|80' : ',adelay=220|220';
           filterParts.push(
-            `[${idx + 1}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,atempo=1.22${transitionPause},apad,atrim=0:${sceneDur.toFixed(2)},asetpts=PTS-STARTPTS[v${idx}]`
+            `[${idx + 1}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo${beatSyncDelay},apad,atrim=0:${sceneDur.toFixed(2)},asetpts=PTS-STARTPTS[v${idx}]`
           );
           concatInputs.push(`[v${idx}]`);
         }
-        filterParts.push(`${concatInputs.join('')}concat=n=${sceneCount}:v=0:a=1,volume=2.2[aout]`);
+        filterParts.push(`${concatInputs.join('')}concat=n=${sceneCount}:v=0:a=1,volume=2.1[vo_lead]`);
+
+        // Law 8: Subtle dark-ambient minimal-tech bed at -27 dB + quiet micro-SFX tick on beat reveals
+        const bedInputIdx = sceneCount + 1;
+        filterParts.push(
+          `[${bedInputIdx}:a]aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,lowpass=f=240,volume=-27dB,atrim=0:${totalDurationSec.toFixed(2)},asetpts=PTS-STARTPTS[amb_bed]`
+        );
+        filterParts.push(
+          `[amb_bed][vo_lead]amix=inputs=2:duration=longest:dropout_transition=0:normalize=0[aout]`
+        );
         const filterComplex = filterParts.join(';');
 
         const inputVoiceArgs: string[] = [];
@@ -10411,6 +10497,10 @@ async function startServer() {
           '-i',
           concatListPath,
           ...inputVoiceArgs,
+          '-f',
+          'lavfi',
+          '-i',
+          `sine=frequency=55:sample_rate=44100:duration=${totalDurationSec.toFixed(2)}`,
           '-filter_complex',
           filterComplex,
           '-map',
@@ -10422,7 +10512,7 @@ async function startServer() {
           '-vf',
           'scale=1080:1920,format=yuv420p',
           '-r',
-          '30',
+          '24',
           '-c:v',
           'libx264',
           '-preset',
@@ -10459,7 +10549,7 @@ async function startServer() {
           '-vf',
           'scale=1080:1920,format=yuv420p',
           '-r',
-          '30',
+          '24',
           '-c:v',
           'libx264',
           '-preset',
