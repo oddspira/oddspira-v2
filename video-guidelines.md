@@ -119,9 +119,15 @@ This permanent configuration file governs all short-form (`9:16` Shorts / Reels 
 
 ---
 
-## 7. YOUTUBE PUBLISHING METADATA
+## 7. YOUTUBE PUBLISHING METADATA (SYNCED WITH `thumbnail-title-laws.md`)
 
 Whenever generating a video, always output:
-1. **Clean, non-clickbait SEO YouTube Title**.
-2. **YouTube Description** with a direct CTA link to the exact `oddspira.com` module shown.
+1. **Clean, Non-Clickbait YouTube Title (`thumbnail-title-laws.md` Enforced)**:
+   - **Strict Length**: **`38–60` characters max** for `16:9` Long-form and **`30–55` characters max** for `9:16` Shorts (prevents mobile truncation; automatically compresses longer working titles while preserving curiosity and clarity).
+   - **Wide Hook + 1 Approved Title Amplifier**: Write for broad football fans first using **max ONE** recognizable math term (`Poisson`, `xG`, `No-Vig`, `Kelly`, or `P&L`) and **ONE** approved Title Amplifier (*Curiosity/Myth-Buster*, *System/Step-by-Step*, *Experiment/Audit*, *Timeliness*, *Beginner/Point A*, *Key Takeaways*, or *Process/Time-Saver*).
+   - **Anti-Hype Lock**: Never use `"guaranteed"`, `"lock"`, `"sure win"`, `"100%"`, `"easy money"`, or `"get rich"`.
+   - **Zero Duplication with Thumbnail**: The 2–4 word thumbnail overlay (`[T1]`–`[T4]`) must never repeat the title text; it shows the numerical conflict or visual contrast that complements the title.
+2. **YouTube Description (Technical SEO in First 2 Lines + Direct Module CTA)**:
+   - Place full technical SEO terms (**`Bivariate Poisson`**, **`Dixon-Coles`**, **`Shin No-Vig`**) inside the **first 2 lines** of the YouTube Description so search indexing stays 100% intact while titles stay crisp and mobile-readable.
+   - Include a direct CTA link to the exact `oddspira.com` module shown.
 3. **Timestamped Chapters** (for Long-form videos and structured Shorts).

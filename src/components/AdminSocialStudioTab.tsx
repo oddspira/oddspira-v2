@@ -4,9 +4,12 @@ import {
   VideoFormatId,
   VIDEO_GUIDELINES_CONFIG,
   EDITING_LAWS_CONFIG,
+  THUMBNAIL_TITLE_LAWS_CONFIG,
   generateCompliantVideoPackage,
   applyOddspiraPronunciationForTTS,
+  enforceYouTubeTitleLaw,
   drawEditingLaws24FpsCanvasOverlay,
+  drawFacelessNeonGridThumbnailCanvas,
 } from '../lib/videoGuidelines';
 
 export type StudioThemeId = 'cyber_arena' | 'champions_gold' | 'opta_broadcast';
@@ -1562,17 +1565,85 @@ export function AdminSocialStudioTab({
       ? xgStatBombCaptionTikTokSafe
       : matchCaptionTikTokSafe;
 
-  // YouTube Shorts Заглавие (до 100 знака) + Описание
-  const activeYouTubeTitle =
+  // =========================================================================
+  // YOUTUBE TITLE & DESCRIPTION (100% ENFORCED BY thumbnail-title-laws.md)
+  // - Part A Title Law: 30–55 chars for Shorts (38–60 for Long-form), 1 approved Title Amplifier, max 1 math term, zero banned hype words
+  // - Synced Section 7.1: Full technical terms (Bivariate Poisson, Dixon-Coles, Shin No-Vig) placed in the first 2 lines of the YouTube Description
+  // =========================================================================
+  const rawYouTubeCandidateTitle =
     contentMode === 'daily_recap'
-      ? `📊 Oddspira AI 24H Poisson xG Report: ${rData.won24h}W-${rData.lost24h}L (${rData.winRate24h}% Accuracy) #Shorts #FootballAnalytics`
+      ? `24-Hour Verified Football Signals: Real P&L`
       : contentMode === 'top3_daily'
-      ? `🔥 Top 3 Poisson xG Football Matches Today (${todayStr}) | AI Simulation #Shorts #xG`
+      ? `Next 48 Hours: 5 High-Streak Matches (Poisson)`
       : contentMode === 'platform_showcase'
-      ? `🌐 We Built an AI Football Supercomputer (10,000x Poisson xG Matrix) | Oddspira #Shorts #xG`
+      ? `Filter 50 Football Matches in 2 Minutes (No-Vig)`
       : contentMode === 'xg_stat_bomb'
-      ? `📈 AI Simulated Today's Top 3 Football Matches 10,000 Times (Exact Scores) #Shorts #FootballStats`
-      : `⚽ ${currentMatch.homeTeam} vs ${currentMatch.awayTeam} | AI Poisson xG Simulation (${(currentMatch.xgHome + currentMatch.xgAway).toFixed(2)} xG) #Shorts`;
+      ? `7 Football Data Traps That Cost You Money (xG)`
+      : `${currentMatch.homeTeam} vs ${currentMatch.awayTeam}: Real No-Vig Edge?`;
+
+  const enforcedYtTitleObj = enforceYouTubeTitleLaw(rawYouTubeCandidateTitle, true);
+  const activeYouTubeTitle = enforcedYtTitleObj.title;
+
+  const activeYouTubeDescription = [
+    `Quantitative football analysis powered by Bivariate Poisson, Dixon-Coles low-score correlation, and Shin No-Vig fair pricing on oddspira.com.`,
+    `Compare rolling 10-match streaks, fair No-Vig thresholds, and verified full-time performance (${rData.won24h}/${Math.max(1, rData.signals24hCount)} FT in last 24h • ${rData.winRateAllTime}% All-Time).`,
+    ``,
+    activeFullCaption,
+  ].join('\n');
+
+  const buildActiveThumbnailLawSpec = (forFormat?: VideoFormatId) => {
+    const pkg = generateCompliantVideoPackage(
+      forFormat || activeGuidelineFormat,
+      matches.map((m) => ({
+        id: m.id,
+        homeTeam: m.homeTeam,
+        awayTeam: m.awayTeam,
+        league: m.league,
+        kickoff: m.startTime,
+        marketLabel: m.marketLabelEn,
+        streakHits: m.last10Goals.filter((g) => g >= 3).length,
+        streakTotal: 10,
+        modelProbPct: m.modelProbPercent,
+        fairOdds: m.fairLine,
+        bookieOdds: m.marketLine,
+        evPct: m.edgePercent,
+        avgMetricLabel: `${(m.xgHome + m.xgAway).toFixed(2)} xG`,
+      })),
+      {
+        dateLabel: rData.dateLabel,
+        signals24hCount: rData.signals24hCount,
+        won24h: rData.won24h,
+        lost24h: rData.lost24h,
+        winRate24h: rData.winRate24h,
+        winRateAllTime: rData.winRateAllTime,
+        roiAllTime: rData.roiAllTime,
+        recentResults: rData.settledList.map((s) => ({
+          match: s.fixture,
+          market: s.selectionLabel,
+          scoreFt: s.finalScore || 'FT',
+          status: s.status === 'WON' ? 'WON' : 'LOST',
+        })),
+      }
+    );
+    return pkg.thumbnailSpec;
+  };
+
+  const downloadFacelessNeonGridThumbnailPng = (forFormat?: VideoFormatId) => {
+    const spec = buildActiveThumbnailLawSpec(forFormat);
+    const offCanvas = document.createElement('canvas');
+    drawFacelessNeonGridThumbnailCanvas(offCanvas, spec);
+    if (videoCoverCanvasRef.current && spec.aspectRatio === '9:16') {
+      drawFacelessNeonGridThumbnailCanvas(videoCoverCanvasRef.current, spec);
+    }
+    const a = document.createElement('a');
+    a.download = `oddspira-youtube-thumbnail-${(forFormat || activeGuidelineFormat).toLowerCase()}-${spec.templateId.toLowerCase()}-${spec.resolution}.png`;
+    a.href = offCanvas.toDataURL('image/png', 1.0);
+    a.click();
+    setCopyToast(
+      `🖼️ Свалена е обложка [${spec.templateId}] (${spec.resolution} • "${spec.overlayText}") по thumbnail-title-laws.md!`
+    );
+    setTimeout(() => setCopyToast(null), 5000);
+  };
 
   const downloadBothCardsPng = () => {
     const prefix =
@@ -1603,6 +1674,10 @@ export function AdminSocialStudioTab({
   };
 
   const downloadVideoCoverPng = () => {
+    if (platformTab === 'youtube_shorts') {
+      downloadFacelessNeonGridThumbnailPng(activeGuidelineFormat);
+      return;
+    }
     const prefix =
       contentMode === 'daily_recap'
         ? `oddspira-24h-recap-${rData.dateLabel}`
@@ -2453,24 +2528,7 @@ export function AdminSocialStudioTab({
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
-                  onClick={async () => {
-                    try {
-                      const covRes = await fetch('/api/admin/social-studio/download-28s-cover');
-                      if (covRes.ok) {
-                        const covBlob = await covRes.blob();
-                        const aCov = document.createElement('a');
-                        aCov.href = URL.createObjectURL(covBlob);
-                        aCov.download = 'streaks-vs-rolling-rate-cover.png';
-                        document.body.appendChild(aCov);
-                        aCov.click();
-                        aCov.remove();
-                        setCopyToast('🖼️ 9:16 Математическата обложка (1080x1920) е свалена успешно!');
-                        setTimeout(() => setCopyToast(null), 4000);
-                      }
-                    } catch {
-                      // ignore
-                    }
-                  }}
+                  onClick={() => downloadFacelessNeonGridThumbnailPng('S3')}
                   className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-cyan-300 border border-cyan-500/40 font-black text-[11px] text-center cursor-pointer"
                 >
                   🖼️ Свали Обложка
@@ -2478,13 +2536,25 @@ export function AdminSocialStudioTab({
                 <button
                   type="button"
                   onClick={() => {
-                    navigator.clipboard
-                      ?.writeText(
-                        'Tracking a 10-step observation window reveals two distinct statistical numbers: the overall rolling hit rate (such as 8 out of 10 or 80.0%) and the streak length of consecutive positive steps (such as a 5-step run vs. a 60.0% sequence with a 2-step run). Comparing both keeps sequence data clear and easy to read.\n\n#statistics #mathematics #dataanalysis #probability'
-                      )
-                      .catch(() => {});
-                    setCopyToast('✓ Чистият математически текст + 4-те хаштага са копирани в клипборда!');
-                    setTimeout(() => setCopyToast(null), 4000);
+                    const s3Title = enforceYouTubeTitleLaw(
+                      'Why 80% Hit Rates Still Lose Money (No-Vig)',
+                      true
+                    ).title;
+                    const s3Post = [
+                      s3Title,
+                      '',
+                      'Why an 8/10 rolling football hit rate is different from a consecutive streak under Bivariate Poisson, Dixon-Coles, and Shin No-Vig math.',
+                      'See how 10-step sequence clustering separates true 1.25 fair No-Vig odds from scattered 2-step variance noise on oddspira.com.',
+                      '',
+                      'Test the Poisson Engine: https://oddspira.com/poisson-engine',
+                      '',
+                      '#footballanalytics #poissonmodel #sportsdata #matchstatistics #oddspira',
+                    ].join('\n');
+                    navigator.clipboard?.writeText(s3Post).catch(() => {});
+                    setCopyToast(
+                      `✓ Копиран е постът по thumbnail-title-laws.md ("${s3Title}" • ${s3Title.length} знака + 2-редов SEO хедър)!`
+                    );
+                    setTimeout(() => setCopyToast(null), 4500);
                   }}
                   className="py-2.5 px-3 rounded-xl bg-[#112436] hover:bg-[#19354f] text-white border border-white/25 font-black text-[11px] cursor-pointer"
                 >
@@ -2520,7 +2590,7 @@ export function AdminSocialStudioTab({
       </div>
 
       {/* ===================================================================== */}
-      {/* ACTIVE CONFIG: video-guidelines.md (S1–S4 SHORTS & L1–L2 LONG-FORM)   */}
+      {/* ACTIVE CONFIG: video-guidelines.md + editing-laws.md + thumbnail-title-laws.md */}
       {/* ===================================================================== */}
       {(() => {
         const livePkg = generateCompliantVideoPackage(
@@ -2573,13 +2643,13 @@ export function AdminSocialStudioTab({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="px-2.5 py-1 rounded-md bg-[#2EE59D] text-[#08131A] font-black text-[11px] uppercase tracking-wider">
-                  ⚙️ video-guidelines.md + editing-laws.md • 24 FPS ACTIVE
+                  ⚙️ video-guidelines.md + editing-laws.md + thumbnail-title-laws.md • ACTIVE
                 </span>
                 <span className="px-2.5 py-1 rounded-md bg-[#0d1f2b] border border-[#2EE59D]/40 text-[#2EE59D] font-mono text-[11px] font-bold">
-                  {VIDEO_GUIDELINES_CONFIG.channel} • 24 FPS • -27 dB Bed • 0.08s Beat-Sync
+                  {VIDEO_GUIDELINES_CONFIG.channel} • 24 FPS • [{livePkg.thumbnailSpec.templateId}] {livePkg.thumbnailSpec.resolution}
                 </span>
                 <span className="px-2.5 py-1 rounded-md bg-[#0d1f2b] border border-[#F5B942]/40 text-[#F5B942] font-mono text-[11px] font-bold tabular-nums">
-                  Last 24h Verified: {rData.won24h}/{Math.max(1, rData.won24h + rData.lost24h)} FT ({rData.winRate24h}%)
+                  Title: {livePkg.youtubeMetadata.titleCharCount} chars ({livePkg.aspectRatio === '9:16' ? '30–55' : '38–60'} Law)
                 </span>
               </div>
               <button
@@ -2615,15 +2685,13 @@ export function AdminSocialStudioTab({
                   })}
                 </div>
 
-                {/* Synced Editing Laws Pacing & Caption Split Bar */}
+                {/* Synced Editing Laws + Thumbnail & Title Laws Bar */}
                 <div className="p-2.5 rounded-xl bg-[#0c1b24] border border-[#2EE59D]/30 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono">
                   <span className="text-[#2EE59D] font-bold">
                     ⚡ Pacing ({livePkg.aspectRatio}): {livePkg.pacingRule}
                   </span>
                   <span className="text-[#F5B942] font-bold">
-                    {livePkg.captionMode === 'SHORTS_BURNED_IN_SAFE_ZONE'
-                      ? `🛡️ 9:16 Safe Zone (12%–72% Y • 82% X) + Burned-in 2–4 Word Captions`
-                      : `📺 16:9 Long-Form: NO Burned-in Subtitles (YouTube CC + 3–6 Word Thesis Overlays & Hero Numbers)`}
+                    🖼️ Thumbnail [{livePkg.thumbnailSpec.templateId}] ({livePkg.thumbnailSpec.resolution}): 3 Elements Max • Overlay &quot;{livePkg.thumbnailSpec.overlayText}&quot; • Zero Title Duplication
                   </span>
                 </div>
 
@@ -2683,40 +2751,67 @@ export function AdminSocialStudioTab({
                     </div>
                   </div>
 
-                  {/* Right: YouTube Publishing Metadata & Quant Verdict Card */}
+                  {/* Right: YouTube Publishing Metadata, Thumbnail Generator & Quant Verdict Card */}
                   <div className="p-3 rounded-xl bg-[#0b1821] border border-[#F5B942]/35 space-y-2 flex flex-col justify-between">
                     <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs font-black text-[#F5B942] uppercase">
-                          📺 YouTube Publishing Metadata (SEO Title + Description + Chapters)
+                          📺 thumbnail-title-laws.md (Title + Description + [{livePkg.thumbnailSpec.templateId}] Обложка)
                         </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const fullMeta = [
-                              `TITLE: ${livePkg.youtubeMetadata.seoTitle}`,
-                              ``,
-                              `DESCRIPTION:`,
-                              livePkg.youtubeMetadata.description,
-                            ].join('\n');
-                            navigator.clipboard?.writeText(fullMeta).catch(() => {});
-                            setCopyToast(`✓ [${livePkg.formatId}] YouTube SEO Заглавие + Описание + CTA линк са копирани!`);
-                            setTimeout(() => setCopyToast(null), 4000);
-                          }}
-                          className="px-2.5 py-1 rounded-lg bg-[#F5B942] text-[#08131A] font-black text-[10px] cursor-pointer"
-                        >
-                          📋 Копирай YouTube Metadata
-                        </button>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => downloadFacelessNeonGridThumbnailPng(activeGuidelineFormat)}
+                            className="px-2.5 py-1 rounded-lg bg-[#2EE59D] text-[#08131A] font-black text-[10px] cursor-pointer"
+                          >
+                            🖼️ Свали Обложка [{livePkg.thumbnailSpec.templateId}]
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const fullMeta = [
+                                `${livePkg.youtubeMetadata.seoTitle}`,
+                                ``,
+                                livePkg.youtubeMetadata.description,
+                                ``,
+                                livePkg.youtubeMetadata.hashtags.join(' '),
+                              ].join('\n');
+                              navigator.clipboard?.writeText(fullMeta).catch(() => {});
+                              setCopyToast(
+                                `✓ [${livePkg.formatId}] Постът (${livePkg.youtubeMetadata.titleCharCount} знака заглавие + Bivariate Poisson/Dixon-Coles/Shin No-Vig описание) е копиран!`
+                              );
+                              setTimeout(() => setCopyToast(null), 4000);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#F5B942] text-[#08131A] font-black text-[10px] cursor-pointer"
+                          >
+                            📋 Копирай Поста
+                          </button>
+                        </div>
                       </div>
 
                       <div className="p-2 rounded-lg bg-[#08131A] border border-white/10 space-y-1 text-[11px]">
-                        <div className="text-[10px] font-mono text-[#2EE59D] uppercase">1. Non-Clickbait SEO Title:</div>
+                        <div className="flex items-center justify-between text-[10px] font-mono text-[#2EE59D] uppercase">
+                          <span>1. Title Law ({livePkg.youtubeMetadata.titleCharCount} chars • Amplifier: {livePkg.youtubeMetadata.titleAmplifier}):</span>
+                          <span className="text-[#F5B942]">
+                            Math terms: {livePkg.youtubeMetadata.mathTermsUsedInTitle.length}/1 max
+                          </span>
+                        </div>
                         <div className="font-black text-[#F8FAFC] select-all">{livePkg.youtubeMetadata.seoTitle}</div>
                       </div>
 
                       <div className="p-2 rounded-lg bg-[#08131A] border border-white/10 space-y-1 text-[11px]">
+                        <div className="flex items-center justify-between text-[10px] font-mono text-[#2EE59D] uppercase">
+                          <span>2. Thumbnail Law ([{livePkg.thumbnailSpec.templateId}] {livePkg.thumbnailSpec.resolution}):</span>
+                          <span className="text-[#F5B942]">Overlay (2–4 words): &quot;{livePkg.thumbnailSpec.overlayText}&quot;</span>
+                        </div>
+                        <div className="text-[10px] font-mono text-[#94a3b8]">
+                          {livePkg.thumbnailSpec.templateName} • {livePkg.thumbnailSpec.safeZoneNote}
+                        </div>
+                      </div>
+
+                      <div className="p-2 rounded-lg bg-[#08131A] border border-white/10 space-y-1 text-[11px]">
                         <div className="text-[10px] font-mono text-[#2EE59D] uppercase">
-                          2. Description + Direct CTA ({activeBlueprintMeta.moduleUrl}):
+                          3. Description (First 2 lines = Bivariate Poisson + Dixon-Coles + Shin No-Vig + Direct CTA):
                         </div>
                         <pre className="font-mono text-[10px] text-[#cbd5e1] whitespace-pre-wrap max-h-28 overflow-y-auto select-all">
                           {livePkg.youtubeMetadata.description}
@@ -2737,7 +2832,7 @@ export function AdminSocialStudioTab({
 
                     <div className="pt-1 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono text-[#94a3b8]">
                       <span>
-                        🔇 Banned words & anti-drop filter: ACTIVE (zero intros, zero &quot;thanks for watching&quot;)
+                        🔇 Anti-hype lock: ACTIVE ({THUMBNAIL_TITLE_LAWS_CONFIG.titleLaw.bannedHypeWords.join(', ')} banned)
                       </span>
                       <span>
                         🗣️ TTS ({EDITING_LAWS_CONFIG.audioMix.leadVoice}): Odd-SPEE-rah • Pwah-SAHN • DIK-sun Kohlz • Shin Noh-Vig
@@ -3687,10 +3782,11 @@ export function AdminSocialStudioTab({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <span className="px-2.5 py-0.5 rounded bg-rose-600 text-white font-black text-[11px] uppercase">
-                    ▶️ ТАБ 6 • YOUTUBE 24 FPS RENDERER (video-guidelines.md + editing-laws.md ACTIVE)
+                    ▶️ ТАБ 6 • YOUTUBE 24 FPS + thumbnail-title-laws.md (video-guidelines.md + editing-laws.md ACTIVE)
                   </span>
                   <h4 className="text-sm font-black text-white mt-1">
-                    Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span>
+                    Избран сигнал: <span className="text-[#43f08a]">{activeSlotObj.title}</span> • Заглавие ({activeYouTubeTitle.length} знака):{' '}
+                    <span className="text-[#F5B942]">{activeYouTubeTitle}</span>
                   </h4>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
@@ -3698,12 +3794,12 @@ export function AdminSocialStudioTab({
                     24 FPS • Safe Zone (12%–72% Y • 82% X)
                   </span>
                   <span className="px-2 py-0.5 rounded bg-[#08131A] border border-[#F5B942]/50 text-[#F5B942] font-bold">
-                    en_uk_003 (1.00x) • -27 dB Bed • S1 1–5 Cheat-Sheet Hold
+                    Title Law: 30–55 chars • Thumbnail Law: [T1–T4] 3 Elements Max
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-2.5">
                 <button
                   type="button"
                   onClick={() => handleDownload916VideoForPlatform('youtube_shorts')}
@@ -3714,32 +3810,28 @@ export function AdminSocialStudioTab({
                     ? `▶️ Генериране на 24 FPS YouTube MP4 Видео... (${recordProgress}%)`
                     : '▶️ 1-КЛИК: СВАЛИ 24 FPS YOUTUBE MP4 ВИДЕО (en_uk_003 + SAFE ZONE + 1–5 CHEAT SHEET HOLD)'}
                 </button>
-                <div className="grid grid-cols-2 gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      markSlotPostedForNetwork('youtube_shorts', activeSlotId);
-                      navigator.clipboard?.writeText(activeYouTubeTitle).catch(() => {});
-                      setCopyToast('▶️ Заглавието за YouTube Shorts е копирано в клипборда!');
-                      setTimeout(() => setCopyToast(null), 4000);
-                    }}
-                    className="py-2 px-2 rounded-xl bg-[#2b1219] hover:bg-[#3d1822] text-rose-200 border border-rose-500/40 font-black text-[11px] cursor-pointer"
-                  >
-                    📋 Копирай Заглавие
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      markSlotPostedForNetwork('youtube_shorts', activeSlotId);
-                      navigator.clipboard?.writeText(activeFullCaption).catch(() => {});
-                      setCopyToast('▶️ Описанието за YouTube Shorts е копирано в клипборда!');
-                      setTimeout(() => setCopyToast(null), 4000);
-                    }}
-                    className="py-2 px-2 rounded-xl bg-[#2b1219] hover:bg-[#3d1822] text-white border border-rose-500/40 font-black text-[11px] cursor-pointer"
-                  >
-                    📋 Копирай Описание
-                  </button>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => downloadFacelessNeonGridThumbnailPng(activeGuidelineFormat)}
+                  className="py-3.5 px-3 rounded-xl bg-[#08131A] hover:bg-[#0f2330] text-[#2EE59D] border-2 border-[#2EE59D]/60 font-black text-xs cursor-pointer"
+                >
+                  🖼️ Свали Обложка [{buildActiveThumbnailLawSpec(activeGuidelineFormat).templateId}]
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    markSlotPostedForNetwork('youtube_shorts', activeSlotId);
+                    const fullPost = `${activeYouTubeTitle}\n\n${activeYouTubeDescription}`;
+                    navigator.clipboard?.writeText(fullPost).catch(() => {});
+                    setCopyToast(
+                      `▶️ Копиран е целият YouTube пост ("${activeYouTubeTitle}" • ${activeYouTubeTitle.length} знака + 2-редов Bivariate Poisson/Dixon-Coles/Shin No-Vig SEO хедър)!`
+                    );
+                    setTimeout(() => setCopyToast(null), 4500);
+                  }}
+                  className="py-3.5 px-3 rounded-xl bg-[#2b1219] hover:bg-[#3d1822] text-[#F5B942] border border-[#F5B942]/50 font-black text-xs cursor-pointer"
+                >
+                  📋 Копирай Поста
+                </button>
               </div>
             </div>
           )}
@@ -3809,7 +3901,7 @@ export function AdminSocialStudioTab({
                     onClick={downloadVideoCoverPng}
                     className="px-2 py-1 rounded bg-[#43f08a] hover:bg-[#35d475] text-[#04130a] font-black text-[10px] cursor-pointer"
                   >
-                    ⬇️ Свали PNG
+                    🖼️ Свали Обложка
                   </button>
                   <button
                     type="button"
@@ -3922,13 +4014,13 @@ export function AdminSocialStudioTab({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-rose-300 uppercase">
-                      ▶️ 1. ЗАГЛАВИЕ ЗА YOUTUBE SHORTS (TITLE):
+                      ▶️ 1. YOUTUBE TITLE LAW ({activeYouTubeTitle.length} CHARS • 30–55 MAX • ZERO HYPE):
                     </span>
                     <button
                       type="button"
                       onClick={() => {
                         navigator.clipboard?.writeText(activeYouTubeTitle);
-                        setCopyToast('▶️ Заглавието за YouTube Shorts е копирано!');
+                        setCopyToast(`▶️ Заглавието за YouTube (${activeYouTubeTitle.length} знака) е копирано!`);
                         setTimeout(() => setCopyToast(null), 3500);
                       }}
                       className="px-2.5 py-1 rounded bg-rose-600 text-white font-black text-[10px] cursor-pointer"
@@ -3946,13 +4038,13 @@ export function AdminSocialStudioTab({
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-rose-300 uppercase">
-                      ▶️ 2. ОПИСАНИЕ ЗА YOUTUBE SHORTS (DESCRIPTION):
+                      ▶️ 2. YOUTUBE DESCRIPTION (FIRST 2 LINES = BIVARIATE POISSON + DIXON-COLES + SHIN NO-VIG):
                     </span>
                     <button
                       type="button"
                       onClick={() => {
-                        navigator.clipboard?.writeText(activeFullCaption);
-                        setCopyToast('▶️ Описанието за YouTube Shorts е копирано!');
+                        navigator.clipboard?.writeText(activeYouTubeDescription);
+                        setCopyToast('▶️ Описанието за YouTube (с 2-редов SEO технически хедър) е копирано!');
                         setTimeout(() => setCopyToast(null), 3500);
                       }}
                       className="px-2.5 py-1 rounded bg-[#2b1219] text-rose-200 border border-rose-500/40 font-black text-[10px] cursor-pointer"
@@ -3963,7 +4055,7 @@ export function AdminSocialStudioTab({
                   <textarea
                     readOnly
                     rows={5}
-                    value={activeFullCaption}
+                    value={activeYouTubeDescription}
                     className="w-full p-2.5 rounded-lg bg-[#05080f] border border-rose-500/30 text-white text-xs font-mono focus:outline-none"
                   />
                 </div>

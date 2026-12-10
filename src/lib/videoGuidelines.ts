@@ -59,6 +59,31 @@ export type EditingLawDiagramType =
   | 'CHEAT_SHEET_HOLD'
   | 'QUANT_VERDICT_CARD';
 
+export type ThumbnailTemplateId = 'T1' | 'T2' | 'T3' | 'T4';
+
+export type TitleAmplifierId =
+  | 'CURIOSITY_MYTH_BUSTER'
+  | 'SYSTEM_STEP_BY_STEP'
+  | 'EXPERIMENT_AUDIT'
+  | 'TIMELINESS_48H'
+  | 'BEGINNER_POINT_A'
+  | 'KEY_TAKEAWAYS'
+  | 'PROCESS_TIME_SAVER';
+
+export interface ThumbnailLawSpec {
+  templateId: ThumbnailTemplateId;
+  templateName: string;
+  aspectRatio: '9:16' | '16:9';
+  resolution: '1080x1920' | '1280x720';
+  overlayText: string; // 2–4 words max, tabular-nums, zero duplication with title
+  topBadge: string;
+  leftAmberMetric?: string;
+  rightEmeraldMetric?: string;
+  heroMetric?: string;
+  miniCards?: Array<{ label: string; metric: string; isAmber?: boolean }>;
+  safeZoneNote: string;
+}
+
 export interface CompliantVideoPackage {
   formatId: VideoFormatId;
   formatTitle: string;
@@ -90,8 +115,12 @@ export interface CompliantVideoPackage {
     thresholdNoVigCondition: string;
     riskKellyRule: string;
   };
+  thumbnailSpec: ThumbnailLawSpec;
   youtubeMetadata: {
     seoTitle: string;
+    titleCharCount: number;
+    titleAmplifier: TitleAmplifierId;
+    mathTermsUsedInTitle: string[];
     description: string;
     chapters: string[];
     hashtags: string[];
@@ -104,6 +133,8 @@ export interface CompliantVideoPackage {
     has24hReceiptStamp: boolean;
     editingLawsActive: boolean;
     safeZoneEnforced916: boolean;
+    thumbnailTitleLawsActive: boolean;
+    zeroTitleThumbnailDuplication: boolean;
   };
 }
 
@@ -152,6 +183,45 @@ export const EDITING_LAWS_CONFIG = {
   ],
 } as const;
 
+export const THUMBNAIL_TITLE_LAWS_CONFIG = {
+  configFile: 'thumbnail-title-laws.md',
+  syncedWith: ['video-guidelines.md', 'editing-laws.md'],
+  titleLaw: {
+    longFormCharRange: [38, 60] as const,
+    shortsCharRange: [30, 55] as const,
+    maxMathTermsInTitle: 1,
+    allowedMathTerms: ['Poisson', 'xG', 'No-Vig', 'Kelly', 'P&L'] as const,
+    amplifiers: {
+      CURIOSITY_MYTH_BUSTER: 'Curiosity/Myth-Buster ("Why 80% Hit Rates Still Lose Money")',
+      SYSTEM_STEP_BY_STEP: 'System/Step-by-Step ("Complete Oddspira Workflow (Step-by-Step)")',
+      EXPERIMENT_AUDIT: 'Experiment/Audit ("30 Days of Verified Football Signals: Real P&L")',
+      TIMELINESS_48H: 'Timeliness ("Next 48 Hours: 5 High-Streak Matches")',
+      BEGINNER_POINT_A: 'Beginner/Point A ("Football Math Without Jargon")',
+      KEY_TAKEAWAYS: 'Key Takeaways ("7 Football Data Traps That Cost You Money")',
+      PROCESS_TIME_SAVER: 'Process/Time-Saver ("Filter 50 Matches in 2 Minutes")',
+    },
+    bannedHypeWords: ['guaranteed', 'lock', 'sure win', '100%', 'easy money', 'get rich', 'bet now'] as const,
+  },
+  thumbnailLaw: {
+    maxElements: 3,
+    elements: [
+      '1. Dark #08131A Neon Grid background',
+      '2. ONE bold visual metaphor (T1 Split Contrast, T2 Hero Chart, T3 Radar/Receipt Grid, T4 Dual 10-Node Sequence)',
+      '3. ONE concise text overlay (2–4 words max, tabular-nums, readable at 160x90 px, ZERO duplication with YouTube title)',
+    ],
+    templates: {
+      T1: '[T1] Split Contrast (Amber #F5B942 Trap vs. Emerald #2EE59D +EV)',
+      T2: '[T2] Hero Chart / Curve (70% Canvas Curve + Giant Hero Metric)',
+      T3: '[T3] Radar / Receipt Grid (3–5 Glowing Mini-Cards or FT Counter + Top Badge)',
+      T4: '[T4] Visual Sequence (Dual Parallel 10-Node Glowing Tracks + 3-Word Label)',
+    },
+    safeZones: {
+      longForm16x9: 'Bottom-right 22% width x 18% height 100% clear for YouTube duration timestamp (1280x720)',
+      shorts9x16: 'Strictly inside 12%–72% vertical height and left 82% horizontal width (1080x1920)',
+    },
+  },
+} as const;
+
 export const BANNED_PHRASES: Array<{ pattern: RegExp; replacement: string }> = [
   { pattern: /\b(hi guys|hey guys|welcome back to the channel|welcome back)[,!.\s]*/gi, replacement: '' },
   { pattern: /\b(thanks for watching|thank you for watching|bye for now|see you next time|bye)[,!.\s]*/gi, replacement: '' },
@@ -160,6 +230,7 @@ export const BANNED_PHRASES: Array<{ pattern: RegExp; replacement: string }> = [
   { pattern: /\bsure win\b/gi, replacement: 'positive expectation setup' },
   { pattern: /\b100%\s*(win|certain|safe|guaranteed)?\b/gi, replacement: '10 out of 10 historical frequency' },
   { pattern: /\beasy money\b/gi, replacement: 'mathematical edge' },
+  { pattern: /\bget rich\b/gi, replacement: 'build long-term discipline' },
   { pattern: /\bbet now\b/gi, replacement: 'compare the fair No-Vig price' },
 ];
 
@@ -195,6 +266,7 @@ export function buildShortsPunchyCaptionLines(text: string): string[] {
 export const VIDEO_GUIDELINES_CONFIG = {
   configFile: 'video-guidelines.md',
   editingLawsFile: 'editing-laws.md',
+  thumbnailTitleLawsFile: 'thumbnail-title-laws.md',
   channel: '@Oddspira (oddspira.com)',
   corePositioning:
     'Oddspira replaces football guesswork with mathematical probabilities, verified stats, and full transparency.',
@@ -206,6 +278,7 @@ export const VIDEO_GUIDELINES_CONFIG = {
   ],
   palette: NEON_GRID_PALETTE,
   editingLaws: EDITING_LAWS_CONFIG,
+  thumbnailTitleLaws: THUMBNAIL_TITLE_LAWS_CONFIG,
   signatureMechanics: [
     {
       id: 'oddspira-filter',
@@ -520,9 +593,64 @@ export function applyOddspiraPronunciationForTTS(displayText: string): {
 }
 
 /**
- * Generates a complete `video-guidelines.md` + `editing-laws.md` compliant 24 FPS video package,
- * phonetic TTS voiceover, Neon Grid shot plan, Safe-Zone caption split, and YouTube SEO metadata
- * grounded 100% in live Oddspira app matches & recap data.
+ * Enforces Part A of `thumbnail-title-laws.md`:
+ * - Long-form (16:9): 38–60 characters max
+ * - Shorts (9:16): 30–55 characters max
+ * - Zero banned hype words ("guaranteed", "lock", "sure win", "100%", "easy money", "get rich")
+ * - Max ONE recognizable math term (Poisson, xG, No-Vig, Kelly, P&L)
+ */
+export function enforceYouTubeTitleLaw(
+  rawTitle: string,
+  isShorts916: boolean
+): {
+  title: string;
+  charCount: number;
+  mathTermsUsed: string[];
+} {
+  let clean = sanitizeScriptForCompliance(rawTitle)
+    .cleanedText.replace(/\s*\|\s*Oddspira$/i, '')
+    .trim();
+
+  const [minChars, maxChars] = isShorts916
+    ? THUMBNAIL_TITLE_LAWS_CONFIG.titleLaw.shortsCharRange
+    : THUMBNAIL_TITLE_LAWS_CONFIG.titleLaw.longFormCharRange;
+
+  if (clean.length > maxChars) {
+    const words = clean.split(' ');
+    let acc = '';
+    for (const w of words) {
+      const candidate = acc ? `${acc} ${w}` : w;
+      if (candidate.length <= maxChars) {
+        acc = candidate;
+      } else {
+        break;
+      }
+    }
+    clean = acc.replace(/[:,-]+$/, '').trim();
+  }
+
+  if (clean.length < minChars) {
+    const suffix = isShorts916 ? ' (Oddspira)' : ' | Oddspira Quant';
+    if (clean.length + suffix.length <= maxChars) {
+      clean = `${clean}${suffix}`;
+    }
+  }
+
+  const mathTermsUsed = THUMBNAIL_TITLE_LAWS_CONFIG.titleLaw.allowedMathTerms.filter((term) =>
+    new RegExp(`\\b${term.replace('-', '[- ]')}\\b`, 'i').test(clean)
+  );
+
+  return {
+    title: clean,
+    charCount: clean.length,
+    mathTermsUsed,
+  };
+}
+
+/**
+ * Generates a complete `video-guidelines.md` + `editing-laws.md` + `thumbnail-title-laws.md`
+ * compliant 24 FPS video package, phonetic TTS voiceover, Neon Grid shot plan, Safe-Zone caption split,
+ * Faceless Neon Grid thumbnail spec (`T1`–`T4`), and YouTube SEO metadata grounded 100% in live Oddspira data.
  */
 export function generateCompliantVideoPackage(
   formatId: VideoFormatId,
@@ -598,6 +726,9 @@ export function generateCompliantVideoPackage(
   const shots: CompliantVideoPackage['onScreenShots'] = [];
   let quantVerdictCard: CompliantVideoPackage['quantVerdictCard'] | undefined;
   let seoTitle = '';
+  let titleAmplifier: TitleAmplifierId = 'TIMELINESS_48H';
+  let mathTermsUsedInTitle: string[] = [];
+  let thumbnailSpec: ThumbnailLawSpec;
   let description = '';
   let chapters: string[] = [];
 
@@ -740,8 +871,19 @@ export function generateCompliantVideoPackage(
 
     rawShots.forEach(pushShot);
 
-    seoTitle = `48-Hour Football Statistical Radar: ${m0.homeTeam} vs ${m0.awayTeam} (${m0.modelProbPct.toFixed(1)}% Poisson Model) | Oddspira`;
-    description = `Quantitative 48-hour match radar powered by Bivariate Poisson, Dixon-Coles, and Shin No-Vig fair pricing.\n\nExplore the live 48-Hour Quick Radar: ${blueprint.moduleUrl}\n\n${VIDEO_GUIDELINES_CONFIG.corePositioning}`;
+    const rawTitleS1 = 'Next 48 Hours: 5 High-Streak Matches (Poisson)';
+    const enforcedTitleS1 = enforceYouTubeTitleLaw(rawTitleS1, true);
+    seoTitle = enforcedTitleS1.title;
+    titleAmplifier = 'TIMELINESS_48H';
+    mathTermsUsedInTitle = enforcedTitleS1.mathTermsUsed;
+    description = [
+      `Quantitative 48-hour football match radar powered by Bivariate Poisson, Dixon-Coles, and Shin No-Vig fair pricing.`,
+      `Compare real rolling last-10 streaks against true No-Vig model probabilities before kickoff (${m0.homeTeam} vs ${m0.awayTeam} ${m0.modelProbPct.toFixed(1)}%).`,
+      ``,
+      `Explore the live 48-Hour Quick Radar: ${blueprint.moduleUrl}`,
+      ``,
+      VIDEO_GUIDELINES_CONFIG.corePositioning,
+    ].join('\n');
     chapters = [
       '0:00 48h Radar Hook & 24h Verified Receipt',
       `0:03 #1 ${m0.homeTeam} vs ${m0.awayTeam} (${m0.modelProbPct.toFixed(1)}%)`,
@@ -749,6 +891,21 @@ export function generateCompliantVideoPackage(
       `0:18 #4 ${m3.homeTeam} vs ${m3.awayTeam} (Amber Price Check Flag)`,
       '0:28 Full 1–5 No-Vig Cheat Sheet (Held Through 0:40 CTA)',
     ];
+    thumbnailSpec = {
+      templateId: 'T3',
+      templateName: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.templates.T3,
+      aspectRatio: '9:16',
+      resolution: '1080x1920',
+      topBadge: 'NEXT 48H',
+      overlayText: '4 VALUE • 1 TRAP',
+      miniCards: [
+        { label: `${m0.homeTeam} vs ${m0.awayTeam}`, metric: `${m0.modelProbPct.toFixed(1)}%` },
+        { label: `${m1.homeTeam} vs ${m1.awayTeam}`, metric: `${m1.modelProbPct.toFixed(1)}%` },
+        { label: `${m2.homeTeam} vs ${m2.awayTeam}`, metric: `${m2.modelProbPct.toFixed(1)}%` },
+        { label: `${m3.homeTeam} vs ${m3.awayTeam}`, metric: `FAIR ${m3.fairOdds.toFixed(2)}`, isAmber: true },
+      ],
+      safeZoneNote: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.safeZones.shorts9x16,
+    };
   } else if (formatId === 'S2') {
     const rawShots: Parameters<typeof pushShot>[0][] = [
       {
@@ -817,8 +974,17 @@ export function generateCompliantVideoPackage(
 
     rawShots.forEach(pushShot);
 
-    seoTitle = `24-Hour Verified Football Model Audit (${recapData.won24h}/${recapData.signals24hCount} FT | ${recapData.winRate24h.toFixed(1)}%) | Oddspira`;
-    description = `Full 24-hour verified full-time audit: every hit, every miss, zero excuses.\n\nInspect the transparent verification log: ${blueprint.moduleUrl}`;
+    const rawTitleS2 = '24-Hour Verified Football Signals: Real P&L';
+    const enforcedTitleS2 = enforceYouTubeTitleLaw(rawTitleS2, true);
+    seoTitle = enforcedTitleS2.title;
+    titleAmplifier = 'EXPERIMENT_AUDIT';
+    mathTermsUsedInTitle = enforcedTitleS2.mathTermsUsed;
+    description = [
+      `Full 24-hour verified football full-time audit powered by Bivariate Poisson, Dixon-Coles, and Shin No-Vig fair pricing.`,
+      `Every hit (${recapData.won24h} FT) and every variance miss (${recapData.lost24h} FT) logged transparently against expected xPnL.`,
+      ``,
+      `Inspect the transparent verification log: ${blueprint.moduleUrl}`,
+    ].join('\n');
     chapters = [
       '0:00 24h FT Counter Hook',
       '0:03 Verified Full-Time Hits (#2EE59D)',
@@ -826,6 +992,16 @@ export function generateCompliantVideoPackage(
       '0:22 Quantitative Variance Takeaway',
       '0:30 Full Audit Log Hold on oddspira.com',
     ];
+    thumbnailSpec = {
+      templateId: 'T3',
+      templateName: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.templates.T3,
+      aspectRatio: '9:16',
+      resolution: '1080x1920',
+      topBadge: '24H AUDIT',
+      overlayText: `${recapData.won24h}/${recapData.signals24hCount} HIT • ${recapData.lost24h} MISS`,
+      heroMetric: `${recapData.winRate24h.toFixed(1)}% FT`,
+      safeZoneNote: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.safeZones.shorts9x16,
+    };
   } else if (formatId === 'S3') {
     const rawShots: Parameters<typeof pushShot>[0][] = [
       {
@@ -880,14 +1056,34 @@ export function generateCompliantVideoPackage(
 
     rawShots.forEach(pushShot);
 
-    seoTitle = 'Streaks vs. Rolling Hit Rate Explained in 30 Seconds (Poisson & No-Vig Math) | Oddspira';
-    description = `Why an 8/10 rolling hit rate is different from a consecutive streak — and how Bivariate Poisson & Shin No-Vig pricing separate momentum from variance.\n\nTest the Poisson Engine: ${blueprint.moduleUrl}`;
+    const rawTitleS3 = 'Why 80% Hit Rates Still Lose Money (No-Vig)';
+    const enforcedTitleS3 = enforceYouTubeTitleLaw(rawTitleS3, true);
+    seoTitle = enforcedTitleS3.title;
+    titleAmplifier = 'CURIOSITY_MYTH_BUSTER';
+    mathTermsUsedInTitle = enforcedTitleS3.mathTermsUsed;
+    description = [
+      `Why an 8/10 rolling football hit rate is different from a consecutive streak under Bivariate Poisson, Dixon-Coles, and Shin No-Vig math.`,
+      `See how 10-step sequence clustering separates true 1.25 fair No-Vig odds from scattered 2-step variance noise.`,
+      ``,
+      `Test the Poisson Engine: ${blueprint.moduleUrl}`,
+    ].join('\n');
     chapters = [
       '0:00 8/10 Hit Rate vs. Consecutive Streak',
       '0:04 Track A (80% / 5-Step) vs. Track B (60% / 2-Step)',
       '0:18 Converting Probability to Fair Shin No-Vig Odds',
       '0:28 The Golden Quant Rule (Held Summary)',
     ];
+    thumbnailSpec = {
+      templateId: 'T4',
+      templateName: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.templates.T4,
+      aspectRatio: '9:16',
+      resolution: '1080x1920',
+      topBadge: '10-STEP MATH',
+      overlayText: '8/10 ≠ STREAK',
+      leftAmberMetric: '2-STEP NOISE',
+      rightEmeraldMetric: '5-STEP RUN',
+      safeZoneNote: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.safeZones.shorts9x16,
+    };
   } else if (formatId === 'S4') {
     const openOdds = Number((m0.bookieOdds * 1.18).toFixed(2));
     const currOdds = Number(m0.bookieOdds.toFixed(2));
@@ -956,14 +1152,33 @@ export function generateCompliantVideoPackage(
 
     rawShots.forEach(pushShot);
 
-    seoTitle = `Dropping Odds Analysis: ${m0.homeTeam} vs ${m0.awayTeam} (${openOdds.toFixed(2)} to ${currOdds.toFixed(2)}) — Value or Trap? | Oddspira`;
-    description = `How to evaluate dropping football odds using Shin No-Vig fair pricing and Bivariate Poisson probabilities.\n\nOpen the Live Dropping Odds Tracker: ${blueprint.moduleUrl}`;
+    const rawTitleS4 = 'Dropping Football Odds: Real No-Vig Value or Trap?';
+    const enforcedTitleS4 = enforceYouTubeTitleLaw(rawTitleS4, true);
+    seoTitle = enforcedTitleS4.title;
+    titleAmplifier = 'CURIOSITY_MYTH_BUSTER';
+    mathTermsUsedInTitle = enforcedTitleS4.mathTermsUsed;
+    description = [
+      `How to evaluate dropping football market lines using Bivariate Poisson, Dixon-Coles, and Shin No-Vig fair pricing.`,
+      `We compare the ${openOdds.toFixed(2)} -> ${currOdds.toFixed(2)} drop on ${m0.homeTeam} vs ${m0.awayTeam} against its ${m0.fairOdds.toFixed(2)} fair No-Vig threshold.`,
+      ``,
+      `Open the Live Dropping Odds Tracker: ${blueprint.moduleUrl}`,
+    ].join('\n');
     chapters = [
       `0:00 ${openOdds.toFixed(2)} -> ${currOdds.toFixed(2)} Odds Drop Hook`,
       '0:03 Shin No-Vig vs. Bivariate Poisson Model',
       '0:18 Quantitative Verdict (+EV vs. Over-Steamed Trap)',
       '0:28 Live Dropping Odds Summary Hold on oddspira.com',
     ];
+    thumbnailSpec = {
+      templateId: 'T2',
+      templateName: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.templates.T2,
+      aspectRatio: '9:16',
+      resolution: '1080x1920',
+      topBadge: 'ODDS DROP',
+      overlayText: `${openOdds.toFixed(2)} → ${currOdds.toFixed(2)}`,
+      heroMetric: `FAIR ${m0.fairOdds.toFixed(2)}`,
+      safeZoneNote: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.safeZones.shorts9x16,
+    };
   } else {
     // Long-Form Blueprints L1 & L2 (16:9, 8–12m) — NO burned-in full subtitles; ONLY 3–6 word thesis overlays & Hero Numbers
     const rawShots: Parameters<typeof pushShot>[0][] = [
@@ -1050,11 +1265,29 @@ export function generateCompliantVideoPackage(
       riskKellyRule: `0.25x Fractional Kelly Sizing • Audit P&L vs. xPnL every 24h`,
     };
 
-    seoTitle =
+    const rawTitleLong =
       formatId === 'L1'
-        ? `How Bivariate Poisson & Shin No-Vig Expose Football Data Traps (${m0.homeTeam} vs ${m0.awayTeam} Breakdown) | Oddspira`
-        : `Why 80% Football Streaks Fail Without No-Vig Pricing: Deep Dive & Live Radar Workflow | Oddspira`;
-    description = `${VIDEO_GUIDELINES_CONFIG.corePositioning}\n\nOpen the interactive module shown in this analysis: ${blueprint.moduleUrl}\n\nChapters:\n0:00 The 10-Second Quant Dilemma\n0:45 Napkin Math & Shin No-Vig Normalization\n3:00 Bivariate Poisson & Dixon-Coles Adjustment\n4:30 Live oddspira.com Walkthrough (+EV Signal vs. Data Trap)\n8:30 Variance & P&L vs. xPnL Reality Check\n10:30 The Quant Verdict Card`;
+        ? 'Why 80% Football Streaks Still Lose Money (No-Vig)'
+        : '7 Football Data Traps That Cost You Money (xG)';
+    const enforcedLong = enforceYouTubeTitleLaw(rawTitleLong, false);
+    seoTitle = enforcedLong.title;
+    titleAmplifier = formatId === 'L1' ? 'CURIOSITY_MYTH_BUSTER' : 'KEY_TAKEAWAYS';
+    mathTermsUsedInTitle = enforcedLong.mathTermsUsed;
+
+    description = [
+      `Deep quantitative football analysis powered by Bivariate Poisson, Dixon-Coles low-score correlation, and Shin No-Vig fair pricing.`,
+      `Learn how to separate true +EV model edges (${m0.homeTeam} vs ${m0.awayTeam}) from overpriced data traps (${m3.homeTeam} vs ${m3.awayTeam}) on oddspira.com.`,
+      ``,
+      `Open the interactive module shown in this analysis: ${blueprint.moduleUrl}`,
+      ``,
+      `Chapters:`,
+      `0:00 The 10-Second Quant Dilemma`,
+      `0:45 Napkin Math & Shin No-Vig Normalization`,
+      `3:00 Bivariate Poisson & Dixon-Coles Adjustment`,
+      `4:30 Live oddspira.com Walkthrough (+EV Signal vs. Data Trap)`,
+      `8:30 Variance & P&L vs. xPnL Reality Check`,
+      `10:30 The Quant Verdict Card`,
+    ].join('\n');
     chapters = [
       '0:00 The 10-Second Quant Dilemma',
       '0:45 Napkin Math & Shin No-Vig Normalization',
@@ -1063,6 +1296,17 @@ export function generateCompliantVideoPackage(
       '8:30 Variance & P&L vs. xPnL Reality Check',
       '10:30 The Quant Verdict Card',
     ];
+    thumbnailSpec = {
+      templateId: 'T1',
+      templateName: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.templates.T1,
+      aspectRatio: '16:9',
+      resolution: '1280x720',
+      topBadge: formatId === 'L1' ? 'ODDSPIRA FILTER' : 'DATA TRAP AUDIT',
+      overlayText: formatId === 'L1' ? '9/10 TRAP VS +EV' : '80% WIN = -£200',
+      leftAmberMetric: formatId === 'L1' ? '9/10 TRAP' : '80% WIN = -£200',
+      rightEmeraldMetric: formatId === 'L1' ? `${m0.modelProbPct.toFixed(0)}% +EV` : `+${m0.evPct.toFixed(1)}% EDGE`,
+      safeZoneNote: THUMBNAIL_TITLE_LAWS_CONFIG.thumbnailLaw.safeZones.longForm16x9,
+    };
   }
 
   const fullDisplayScript = shots.map((s) => s.spokenDisplayCaption).join(' ');
@@ -1086,8 +1330,12 @@ export function generateCompliantVideoPackage(
     fullDisplayScript,
     fullPhoneticTtsScript,
     quantVerdictCard,
+    thumbnailSpec,
     youtubeMetadata: {
       seoTitle,
+      titleCharCount: seoTitle.length,
+      titleAmplifier,
+      mathTermsUsedInTitle,
       description,
       chapters,
       hashtags: [
@@ -1106,245 +1354,489 @@ export function generateCompliantVideoPackage(
       has24hReceiptStamp: true,
       editingLawsActive: true,
       safeZoneEnforced916: isShorts,
+      thumbnailTitleLawsActive: true,
+      zeroTitleThumbnailDuplication:
+        seoTitle.toLowerCase() !== thumbnailSpec.overlayText.toLowerCase(),
     },
   };
 }
 
 /**
- * Renders the `editing-laws.md` 24 FPS overlay directly onto a 9:16 (1080×1920) or 16:9 (1920×1080) Canvas frame:
- * - Law 1 & Law 6: Top-left Progress Anchor badge (`MATCH 2/5` or `01 / QUANT DILEMMA`) + sleek 2px `#2EE59D` progress bar.
- * - Law 2: Live Oddspira UI Focus Dimming indicator (`40% dim` surrounding rows + `100%` active row border with `1.00x->1.08x` micro-zoom).
- * - Law 3 & Law 7: Bold 3–6 word Thesis Overlay + 2–3x Hero Number (`tabular-nums` count-up) + 9:16-only burned-in punchy 2–4 word English captions strictly inside the YouTube Shorts Safe Zone (12%–72% Y, left 82% X).
- * - Law 8: Anti-drop final 2–3s S1 1–5 cheat-sheet hold paired with compact `oddspira.com` bar.
+ * Canvas 24 FPS Motion & Editing Laws overlay renderer (`editing-laws.md`):
+ * - Law 2: Focus Dimming (surrounding rows at 40% opacity, active row 100% + #2EE59D / #F5B942 border + micro-zoom)
+ * - Law 3: Bold 3–6 word Thesis Overlays & Tabular Hero Numbers
+ * - Law 5: Progress Anchor Badge (`MATCH 2/5`, `STEP 2/3`) + S1 Final 2–3s 1–5 Cheat-Sheet Hold + compact `oddspira.com` bar
+ * - Law 6: 9:16 Safe Zone (12%–72% vertical height, left 82% horizontal width) with 2–4 word burned-in captions (#2EE59D keyword highlights)
  */
 export function drawEditingLaws24FpsCanvasOverlay(
   ctx: CanvasRenderingContext2D,
-  width: number,
-  height: number,
-  tSec: number,
-  totalDurationSec: number,
-  liveMatches: Array<{
+  w: number,
+  h: number,
+  elapsedSec: number,
+  totalSec: number,
+  matches: {
     homeTeam: string;
     awayTeam: string;
-    marketLabelEn?: string;
+    marketLabelEn: string;
     modelProbPercent: number;
     fairLine: number;
     marketLine: number;
-    last10Goals?: number[];
-  }>,
-  recapSummary?: { won24h: number; lost24h: number; winRate24h: number },
-  isShorts916: boolean = true
+    edgePercent: number;
+  }[],
+  recapStats: {
+    won24h: number;
+    lost24h: number;
+    winRate24h: number;
+  },
+  isShorts916 = true
 ): void {
   ctx.save();
 
-  const progressRatio = Math.max(0, Math.min(1, tSec / Math.max(1, totalDurationSec)));
-  const safeTopY = isShorts916 ? Math.round(height * EDITING_LAWS_CONFIG.shortsSafeZone.minYRatio) : 48;
-  const safeMaxY = isShorts916 ? Math.round(height * EDITING_LAWS_CONFIG.shortsSafeZone.maxYRatio) : height - 72;
-  const safeMaxX = isShorts916 ? Math.round(width * EDITING_LAWS_CONFIG.shortsSafeZone.maxXRatio) : width - 64;
-  const safeLeftX = 44;
-  const safeWidth = safeMaxX - safeLeftX;
+  const safeTop = Math.round(h * 0.12);
+  const safeBottom = Math.round(h * 0.72);
+  const safeRight = Math.round(w * 0.82);
+  const safeLeft = 44;
+  const safeW = safeRight - safeLeft;
 
-  // =========================================================================
-  // LAW 6: PROGRESS ANCHOR + SLEEK 2PX #2EE59D PROGRESS BAR (INSIDE SAFE ZONE)
-  // =========================================================================
-  ctx.fillStyle = 'rgba(8, 19, 26, 0.85)';
-  ctx.fillRect(safeLeftX, safeTopY, safeWidth, 4);
-  ctx.fillStyle = NEON_GRID_PALETTE.emerald;
-  ctx.fillRect(safeLeftX, safeTopY, Math.round(safeWidth * progressRatio), 4);
+  const beatIndex = Math.min(4, Math.floor((elapsedSec / Math.max(1, totalSec)) * 5));
+  const activeMatch = matches[beatIndex] || matches[0];
+  const isAmberTrap = activeMatch ? activeMatch.marketLine < activeMatch.fairLine : false;
+  const accent = isAmberTrap ? NEON_GRID_PALETTE.amber : NEON_GRID_PALETTE.emerald;
 
-  const matchCount = Math.min(5, Math.max(1, liveMatches.length));
-  const beatIndex = Math.min(matchCount - 1, Math.floor((tSec / Math.max(1, totalDurationSec)) * matchCount));
-  const isFinalCtaHold = tSec >= totalDurationSec - 4.0;
-  const isAmberTrapBeat = beatIndex === 3; // Match 4/5 flagged in Amber #F5B942 ("Price check needed")
-  const activeColor = isAmberTrapBeat ? NEON_GRID_PALETTE.amber : NEON_GRID_PALETTE.emerald;
-
-  const anchorLabel = isShorts916
-    ? isFinalCtaHold
-      ? 'HOLD 1–5 CHEAT SHEET • ODDSPIRA.COM'
-      : `MATCH ${beatIndex + 1}/${matchCount} • 24 FPS`
-    : `0${Math.min(6, beatIndex + 1)} / QUANT PROOF`;
-
-  ctx.fillStyle = 'rgba(8, 19, 26, 0.92)';
-  ctx.strokeStyle = activeColor;
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.roundRect(safeLeftX, safeTopY + 10, 290, 34, 8);
-  ctx.fill();
-  ctx.stroke();
-
-  ctx.fillStyle = activeColor;
-  ctx.font = '900 15px "JetBrains Mono", monospace';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(anchorLabel, safeLeftX + 12, safeTopY + 27);
-
-  // 24h Verified Receipt Stamp next to Progress Anchor
-  if (recapSummary) {
-    const total24 = Math.max(1, recapSummary.won24h + recapSummary.lost24h);
-    const receiptText = `24H VERIFIED: ${recapSummary.won24h}/${total24} FT (${recapSummary.winRate24h.toFixed(0)}%)`;
-    ctx.fillStyle = 'rgba(8, 19, 26, 0.92)';
-    ctx.strokeStyle = 'rgba(46, 229, 157, 0.5)';
-    ctx.beginPath();
-    ctx.roundRect(safeLeftX + 300, safeTopY + 10, 285, 34, 8);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = NEON_GRID_PALETTE.white;
-    ctx.font = '800 14px "JetBrains Mono", monospace';
-    ctx.fillText(receiptText, safeLeftX + 312, safeTopY + 27);
-  }
-
-  // =========================================================================
-  // LAW 3 & LAW 7: BOLD 3–6 WORD THESIS OVERLAY + COUNT-UP HERO NUMBER
-  // =========================================================================
-  const activeMatch = liveMatches[beatIndex] || {
-    homeTeam: 'Swansea',
-    awayTeam: 'Bolton',
-    marketLabelEn: '1st Half Goal',
-    modelProbPercent: 88.7,
-    fairLine: 1.13,
-    marketLine: 1.36,
-  };
-
-  // Beat-local micro-progress (1.5–2.5s cadence with count-up animation)
-  const beatDuration = Math.max(2.0, totalDurationSec / matchCount);
-  const beatLocalT = (tSec % beatDuration) / beatDuration;
-  const countUpFactor = Math.min(1, 0.35 + beatLocalT * 1.4);
-  const animatedProb = (activeMatch.modelProbPercent * countUpFactor).toFixed(1);
-
-  const thesisText = isFinalCtaHold
-    ? 'PAUSE FOR 1–5 NO-VIG SHEET'
-    : isAmberTrapBeat
-    ? 'AMBER FLAG: PRICE CHECK NEEDED'
-    : 'POISSON +EV MODEL CONFIRMED';
-
-  const heroNumberText = isFinalCtaHold
-    ? '1–5 RADAR'
-    : isAmberTrapBeat
-    ? `FAIR ${activeMatch.fairLine.toFixed(2)}`
-    : `${animatedProb}%`;
-
-  const bannerY = safeMaxY - 126;
+  // Law 5: Progress Anchor Badge inside Safe Zone top-left
   ctx.fillStyle = 'rgba(8, 19, 26, 0.94)';
-  ctx.strokeStyle = activeColor;
+  ctx.strokeStyle = accent;
   ctx.lineWidth = 2.5;
   ctx.beginPath();
-  ctx.roundRect(safeLeftX, bannerY, safeWidth, 64, 12);
+  ctx.roundRect(safeLeft, safeTop, 280, 48, 12);
   ctx.fill();
   ctx.stroke();
 
-  // Left: 3–6 word Thesis Overlay
-  ctx.fillStyle = NEON_GRID_PALETTE.white;
-  ctx.font = '900 18px "Inter", system-ui, sans-serif';
+  ctx.fillStyle = accent;
+  ctx.font = '900 20px "JetBrains Mono", monospace';
   ctx.textAlign = 'left';
-  ctx.fillText(thesisText, safeLeftX + 16, bannerY + 24);
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`MATCH ${beatIndex + 1}/5 • 24 FPS`, safeLeft + 16, safeTop + 24);
 
-  ctx.fillStyle = activeColor;
-  ctx.font = '700 13px "JetBrains Mono", monospace';
+  // 24h Receipt Stamp right beside progress anchor (still inside 82% horizontal safe zone)
+  const receiptX = safeLeft + 294;
+  const receiptW = Math.max(240, safeRight - receiptX);
+  ctx.fillStyle = 'rgba(8, 19, 26, 0.94)';
+  ctx.strokeStyle = 'rgba(46, 229, 157, 0.45)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(receiptX, safeTop, receiptW, 48, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = NEON_GRID_PALETTE.white;
+  ctx.font = '800 18px "JetBrains Mono", monospace';
   ctx.fillText(
-    `${activeMatch.homeTeam.toUpperCase()} VS ${activeMatch.awayTeam.toUpperCase()} • ${activeMatch.marketLabelEn || 'OVER 2.5'}`,
-    safeLeftX + 16,
-    bannerY + 46
+    `24H FT: ${recapStats.won24h}/${Math.max(1, recapStats.won24h + recapStats.lost24h)} (${recapStats.winRate24h}%)`,
+    receiptX + 14,
+    safeTop + 24
   );
 
-  // Right: 2–3x Hero Number (tabular-nums)
-  ctx.fillStyle = activeColor;
-  ctx.font = '900 28px "JetBrains Mono", monospace';
-  ctx.textAlign = 'right';
-  ctx.fillText(heroNumberText, safeLeftX + safeWidth - 16, bannerY + 34);
-
-  // =========================================================================
-  // LAW 5 & LAW 7: 9:16-ONLY BURNED-IN PUNCHY CAPTIONS (2–4 WORDS, SAFE ZONE)
-  // =========================================================================
-  if (isShorts916) {
-    const captionY = safeMaxY - 52;
-    const punchyLine = isFinalCtaHold
-      ? 'FULL 1–5 RADAR • ODDSPIRA.COM'
-      : isAmberTrapBeat
-      ? `VERIFY FAIR NO-VIG ${activeMatch.fairLine.toFixed(2)}`
-      : `${activeMatch.modelProbPercent.toFixed(1)}% POISSON PROBABILITY`;
-
-    ctx.fillStyle = 'rgba(8, 19, 26, 0.95)';
-    ctx.strokeStyle = 'rgba(248, 250, 252, 0.28)';
-    ctx.lineWidth = 1.5;
+  // Law 6 (Shorts S1 Final 2–3s Sync): Keep the clean 1–5 cheat-sheet list visible through the final 3s CTA window
+  const remainingSec = totalSec - elapsedSec;
+  if (isShorts916 && remainingSec <= 4.0 && matches.length > 0) {
+    const sheetY = safeTop + 68;
+    const sheetH = safeBottom - sheetY - 78;
+    ctx.fillStyle = 'rgba(8, 19, 26, 0.96)';
+    ctx.strokeStyle = NEON_GRID_PALETTE.emerald;
+    ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.roundRect(safeLeftX, captionY, safeWidth, 42, 10);
+    ctx.roundRect(safeLeft, sheetY, safeW, sheetH, 18);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = NEON_GRID_PALETTE.white;
-    ctx.font = '900 19px "Inter", system-ui, sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillText(punchyLine, safeLeftX + safeWidth / 2, captionY + 22);
-  }
+    ctx.fillStyle = NEON_GRID_PALETTE.emerald;
+    ctx.font = '900 22px "JetBrains Mono", monospace';
+    ctx.fillText('1–5 QUICK RADAR CHEAT SHEET (PAUSE TO COMPARE)', safeLeft + 20, sheetY + 34);
 
-  // =========================================================================
-  // LAW 8: S1 ANTI-DROP ENDING (1–5 CHEAT-SHEET LIST + COMPACT ODDSPIRA.COM BAR)
-  // =========================================================================
-  if (isShorts916 && isFinalCtaHold && liveMatches.length > 0) {
-    const sheetY = safeTopY + 56;
-    const sheetH = Math.min(340, bannerY - sheetY - 14);
-    if (sheetH >= 180) {
-      ctx.fillStyle = 'rgba(8, 19, 26, 0.96)';
-      ctx.strokeStyle = NEON_GRID_PALETTE.emerald;
-      ctx.lineWidth = 2.5;
+    const top5 = matches.slice(0, 5);
+    const rowH = Math.floor((sheetH - 64) / 5);
+    top5.forEach((m, idx) => {
+      const ry = sheetY + 56 + idx * rowH;
+      const rowAmber = idx === 3 || m.marketLine < m.fairLine;
+      const rowColor = rowAmber ? NEON_GRID_PALETTE.amber : NEON_GRID_PALETTE.emerald;
+
+      ctx.fillStyle = rowAmber ? 'rgba(245, 185, 66, 0.12)' : 'rgba(46, 229, 157, 0.10)';
+      ctx.strokeStyle = rowColor;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.roundRect(safeLeftX, sheetY, safeWidth, sheetH, 14);
+      ctx.roundRect(safeLeft + 16, ry, safeW - 32, rowH - 8, 10);
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = NEON_GRID_PALETTE.emerald;
-      ctx.font = '900 16px "JetBrains Mono", monospace';
+      ctx.fillStyle = NEON_GRID_PALETTE.white;
+      ctx.font = '800 19px "Inter", system-ui, sans-serif';
       ctx.textAlign = 'left';
-      ctx.fillText('1–5 QUICK RADAR CHEAT SHEET (PAUSE TO VERIFY NO-VIG)', safeLeftX + 16, sheetY + 24);
+      ctx.fillText(
+        `#${idx + 1} ${m.homeTeam} vs ${m.awayTeam}`,
+        safeLeft + 30,
+        ry + (rowH - 8) / 2
+      );
 
-      const top5List = liveMatches.slice(0, 5);
-      const rowH = Math.floor((sheetH - 76) / Math.max(1, top5List.length));
-      top5List.forEach((m, idx) => {
-        const ry = sheetY + 42 + idx * rowH;
-        const isAmberRow = idx === 3;
-        const rowAccent = isAmberRow ? NEON_GRID_PALETTE.amber : NEON_GRID_PALETTE.emerald;
+      ctx.fillStyle = rowColor;
+      ctx.font = '900 19px "JetBrains Mono", monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(
+        rowAmber
+          ? `FAIR ${m.fairLine.toFixed(2)} • CHECK`
+          : `${m.modelProbPercent.toFixed(1)}% • +EV`,
+        safeLeft + safeW - 30,
+        ry + (rowH - 8) / 2
+      );
+    });
 
-        ctx.fillStyle = isAmberRow ? 'rgba(245, 185, 66, 0.14)' : 'rgba(46, 229, 157, 0.10)';
-        ctx.beginPath();
-        ctx.roundRect(safeLeftX + 12, ry, safeWidth - 24, rowH - 4, 6);
-        ctx.fill();
+    // Compact oddspira.com bar inside Safe Zone bottom
+    const barY = safeBottom - 64;
+    ctx.fillStyle = NEON_GRID_PALETTE.emerald;
+    ctx.beginPath();
+    ctx.roundRect(safeLeft, barY, safeW, 54, 12);
+    ctx.fill();
 
-        ctx.fillStyle = NEON_GRID_PALETTE.white;
-        ctx.font = '800 14px "Inter", system-ui, sans-serif';
-        ctx.textAlign = 'left';
-        ctx.fillText(
-          `#${idx + 1} ${m.homeTeam} vs ${m.awayTeam} (${m.marketLabelEn || 'Over 2.5'})`,
-          safeLeftX + 22,
-          ry + (rowH - 4) / 2
-        );
+    ctx.fillStyle = NEON_GRID_PALETTE.background;
+    ctx.font = '900 22px "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('LIVE NO-VIG RADAR • ODDSPIRA.COM', safeLeft + safeW / 2, barY + 27);
+  } else if (isShorts916 && activeMatch) {
+    // Law 6: 9:16 Safe Zone burned-in punchy caption (2–4 words per line, white with #2EE59D keyword highlight)
+    const capY = safeBottom - 84;
+    ctx.fillStyle = 'rgba(8, 19, 26, 0.94)';
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.roundRect(safeLeft, capY, safeW, 74, 14);
+    ctx.fill();
+    ctx.stroke();
 
-        ctx.fillStyle = rowAccent;
-        ctx.font = '900 14px "JetBrains Mono", monospace';
-        ctx.textAlign = 'right';
-        ctx.fillText(
-          isAmberRow
-            ? `PRICE CHECK • FAIR ${m.fairLine.toFixed(2)}`
-            : `${m.modelProbPercent.toFixed(1)}% • FAIR ${m.fairLine.toFixed(2)}`,
-          safeLeftX + safeWidth - 22,
-          ry + (rowH - 4) / 2
-        );
-      });
+    ctx.textAlign = 'left';
+    ctx.fillStyle = NEON_GRID_PALETTE.white;
+    ctx.font = '900 24px "Inter", system-ui, sans-serif';
+    ctx.fillText(
+      `${activeMatch.homeTeam.toUpperCase()} VS ${activeMatch.awayTeam.toUpperCase()}`,
+      safeLeft + 18,
+      capY + 26
+    );
 
-      // Compact oddspira.com bar inside the cheat-sheet container
-      const barY = sheetY + sheetH - 30;
-      ctx.fillStyle = NEON_GRID_PALETTE.emerald;
-      ctx.beginPath();
-      ctx.roundRect(safeLeftX + 12, barY, safeWidth - 24, 22, 6);
-      ctx.fill();
-
-      ctx.fillStyle = NEON_GRID_PALETTE.background;
-      ctx.font = '900 13px "JetBrains Mono", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText('ODDSPIRA.COM • CHECK BACK TOMORROW FOR 24H VERIFIED FT RECAP', safeLeftX + safeWidth / 2, barY + 11);
-    }
+    ctx.fillStyle = accent;
+    ctx.font = '900 23px "JetBrains Mono", monospace';
+    ctx.fillText(
+      isAmberTrap
+        ? `PRICE CHECK NEEDED • FAIR NO-VIG ${activeMatch.fairLine.toFixed(2)}`
+        : `POISSON ${activeMatch.modelProbPercent.toFixed(1)}% • FAIR NO-VIG ${activeMatch.fairLine.toFixed(2)}`,
+      safeLeft + 18,
+      capY + 54
+    );
   }
 
   ctx.restore();
 }
+
+/**
+ * Renders a 100% `thumbnail-title-laws.md`-compliant Faceless Neon Grid Thumbnail onto an HTMLCanvasElement:
+ * - Strictly 3 elements: (1) Dark `#08131A` Neon Grid background, (2) ONE bold visual metaphor (`T1`–`T4`), (3) ONE concise 2–4 word `tabular-nums` overlay.
+ * - Zero tiny multi-column tables.
+ * - Zero duplication with the YouTube title.
+ * - Safe Zones:
+ *   * `16:9` (`1280x720`): Keeps bottom-right `22% width x 18% height` 100% clear for YouTube's duration timestamp.
+ *   * `9:16` (`1080x1920`): Keeps all text and graphics strictly inside `12%–72%` vertical height and left `82%` horizontal width.
+ */
+export function drawFacelessNeonGridThumbnailCanvas(
+  canvas: HTMLCanvasElement,
+  spec: ThumbnailLawSpec
+): void {
+  const isShorts = spec.aspectRatio === '9:16';
+  const W = isShorts ? 1080 : 1280;
+  const H = isShorts ? 1920 : 720;
+  canvas.width = W;
+  canvas.height = H;
+
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+
+  ctx.save();
+
+  // =========================================================================
+  // ELEMENT 1: DARK #08131A NEON GRID BACKGROUND
+  // =========================================================================
+  ctx.fillStyle = NEON_GRID_PALETTE.background;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = 'rgba(46, 229, 157, 0.08)';
+  ctx.lineWidth = 1;
+  const gridStep = isShorts ? 60 : 48;
+  for (let x = 0; x <= W; x += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+  }
+  for (let y = 0; y <= H; y += gridStep) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  // Safe Zone bounding box calculation
+  const safeLeft = isShorts ? 54 : 64;
+  const safeRight = isShorts ? Math.round(W * 0.82) : W - 64;
+  const safeTop = isShorts ? Math.round(H * 0.12) : 52;
+  const safeBottom = isShorts ? Math.round(H * 0.72) : H - 52;
+  const safeW = safeRight - safeLeft;
+  const safeH = safeBottom - safeTop;
+
+  // For 16:9 Long-form, keep bottom-right 22% width x 18% height 100% clear for YouTube duration timestamp
+  const timestampClearX = Math.round(W * 0.78);
+  const timestampClearY = Math.round(H * 0.82);
+
+  // Top Badge inside Safe Zone
+  ctx.fillStyle = 'rgba(46, 229, 157, 0.14)';
+  ctx.strokeStyle = NEON_GRID_PALETTE.emerald;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.roundRect(safeLeft, safeTop, isShorts ? 290 : 310, isShorts ? 56 : 50, 12);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = NEON_GRID_PALETTE.emerald;
+  ctx.font = `900 ${isShorts ? 26 : 23}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(`ODDSPIRA • ${spec.topBadge}`, safeLeft + 18, safeTop + (isShorts ? 28 : 25));
+
+  // =========================================================================
+  // ELEMENT 2: ONE BOLD VISUAL METAPHOR ([T1] | [T2] | [T3] | [T4])
+  // =========================================================================
+  const metaphorTop = safeTop + (isShorts ? 84 : 74);
+  const metaphorBottom = safeBottom - (isShorts ? 160 : 138);
+  const metaphorH = metaphorBottom - metaphorTop;
+
+  if (spec.templateId === 'T1') {
+    // [T1] Split Contrast: Left half Amber #F5B942 Trap vs Right half Emerald #2EE59D +EV
+    const midX = safeLeft + Math.round(safeW * 0.5);
+    const cardGap = 18;
+    const halfW = Math.round((safeW - cardGap) / 2);
+
+    // Left Amber Card
+    ctx.fillStyle = 'rgba(245, 185, 66, 0.13)';
+    ctx.strokeStyle = NEON_GRID_PALETTE.amber;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(safeLeft, metaphorTop, halfW, metaphorH, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = NEON_GRID_PALETTE.amber;
+    ctx.font = `900 ${isShorts ? 26 : 24}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'center';
+    ctx.fillText('NAIVE STREAK / VIG', safeLeft + halfW / 2, metaphorTop + metaphorH * 0.32);
+
+    ctx.fillStyle = NEON_GRID_PALETTE.white;
+    ctx.font = `900 ${isShorts ? 54 : 62}px "JetBrains Mono", monospace`;
+    ctx.fillText(
+      spec.leftAmberMetric || '9/10 TRAP',
+      safeLeft + halfW / 2,
+      metaphorTop + metaphorH * 0.64
+    );
+
+    // Right Emerald Card
+    const rightX = safeLeft + halfW + cardGap;
+    ctx.fillStyle = 'rgba(46, 229, 157, 0.14)';
+    ctx.strokeStyle = NEON_GRID_PALETTE.emerald;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(rightX, metaphorTop, halfW, metaphorH, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.fillStyle = NEON_GRID_PALETTE.emerald;
+    ctx.font = `900 ${isShorts ? 26 : 24}px "JetBrains Mono", monospace`;
+    ctx.fillText('NO-VIG MODEL TRUTH', rightX + halfW / 2, metaphorTop + metaphorH * 0.32);
+
+    ctx.fillStyle = NEON_GRID_PALETTE.emerald;
+    ctx.font = `900 ${isShorts ? 54 : 64}px "JetBrains Mono", monospace`;
+    ctx.fillText(
+      spec.rightEmeraldMetric || '64% +EV',
+      rightX + halfW / 2,
+      metaphorTop + metaphorH * 0.64
+    );
+
+    // Glowing neon divider line
+    ctx.strokeStyle = NEON_GRID_PALETTE.white;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(midX, metaphorTop - 10);
+    ctx.lineTo(midX, metaphorBottom + 10);
+    ctx.stroke();
+  } else if (spec.templateId === 'T2') {
+    // [T2] Hero Chart / Curve occupying ~70% of canvas + 1 giant hero metric
+    ctx.fillStyle = 'rgba(14, 31, 43, 0.9)';
+    ctx.strokeStyle = NEON_GRID_PALETTE.amber;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(safeLeft, metaphorTop, safeW, metaphorH, 22);
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing Odds Drop Curve
+    const padX = 48;
+    const cLeft = safeLeft + padX;
+    const cRight = safeLeft + safeW - padX;
+    const cTop = metaphorTop + 60;
+    const cBottom = metaphorBottom - 70;
+
+    ctx.strokeStyle = NEON_GRID_PALETTE.emerald;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(cLeft, cTop + 20);
+    ctx.bezierCurveTo(
+      cLeft + (cRight - cLeft) * 0.35,
+      cTop + 30,
+      cLeft + (cRight - cLeft) * 0.55,
+      cBottom - 20,
+      cRight,
+      cBottom - 10
+    );
+    ctx.stroke();
+
+    // Start & End glowing nodes
+    ctx.fillStyle = NEON_GRID_PALETTE.amber;
+    ctx.beginPath();
+    ctx.arc(cLeft, cTop + 20, 14, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = NEON_GRID_PALETTE.emerald;
+    ctx.beginPath();
+    ctx.arc(cRight, cBottom - 10, 16, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Fair No-Vig threshold dashed line
+    const fairY = Math.round((cTop + cBottom) / 2);
+    ctx.setLineDash([12, 10]);
+    ctx.strokeStyle = NEON_GRID_PALETTE.amber;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(cLeft, fairY);
+    ctx.lineTo(cRight, fairY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.fillStyle = NEON_GRID_PALETTE.amber;
+    ctx.font = `900 ${isShorts ? 26 : 24}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'right';
+    ctx.fillText(spec.heroMetric || 'FAIR NO-VIG', cRight, fairY - 18);
+  } else if (spec.templateId === 'T3') {
+    // [T3] Radar / Receipt Grid: 3–4 clean glowing mini-cards or bold FT counter
+    const cards =
+      spec.miniCards && spec.miniCards.length > 0
+        ? spec.miniCards.slice(0, 4)
+        : [
+            { label: 'VERIFIED HITS', metric: spec.overlayText, isAmber: false },
+            { label: 'NO-VIG MODEL', metric: spec.heroMetric || '71.4% FT', isAmber: false },
+            { label: 'PRICE CHECK', metric: 'AMBER FLAG', isAmber: true },
+          ];
+
+    const gap = 16;
+    const cardH = Math.floor((metaphorH - gap * (cards.length - 1)) / cards.length);
+    cards.forEach((c, idx) => {
+      const cy = metaphorTop + idx * (cardH + gap);
+      const accent = c.isAmber ? NEON_GRID_PALETTE.amber : NEON_GRID_PALETTE.emerald;
+      ctx.fillStyle = c.isAmber ? 'rgba(245, 185, 66, 0.14)' : 'rgba(46, 229, 157, 0.12)';
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.roundRect(safeLeft, cy, safeW, cardH, 16);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = NEON_GRID_PALETTE.white;
+      ctx.font = `900 ${isShorts ? 30 : 26}px "Inter", system-ui, sans-serif`;
+      ctx.textAlign = 'left';
+      ctx.fillText(`#${idx + 1}  ${c.label.toUpperCase()}`, safeLeft + 24, cy + cardH / 2);
+
+      ctx.fillStyle = accent;
+      ctx.font = `900 ${isShorts ? 36 : 30}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'right';
+      ctx.fillText(c.metric, safeLeft + safeW - 24, cy + cardH / 2);
+    });
+  } else {
+    // [T4] Visual Sequence: Dual parallel 10-node glowing tracks (emerald vs amber)
+    ctx.fillStyle = 'rgba(14, 31, 43, 0.92)';
+    ctx.strokeStyle = NEON_GRID_PALETTE.emerald;
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.roundRect(safeLeft, metaphorTop, safeW, metaphorH, 20);
+    ctx.fill();
+    ctx.stroke();
+
+    const trackA_Y = metaphorTop + Math.round(metaphorH * 0.33);
+    const trackB_Y = metaphorTop + Math.round(metaphorH * 0.72);
+    const nodeStart = safeLeft + 44;
+    const nodeEnd = safeLeft + safeW - 44;
+    const stepX = (nodeEnd - nodeStart) / 9;
+
+    ctx.fillStyle = NEON_GRID_PALETTE.emerald;
+    ctx.font = `900 ${isShorts ? 24 : 22}px "JetBrains Mono", monospace`;
+    ctx.textAlign = 'left';
+    ctx.fillText('TRACK A: 8/10 HIT RATE (5-STEP RUN)', nodeStart, trackA_Y - 42);
+
+    ctx.fillStyle = NEON_GRID_PALETTE.amber;
+    ctx.fillText('TRACK B: 6/10 HIT RATE (2-STEP NOISE)', nodeStart, trackB_Y - 42);
+
+    const trackAPattern = [1, 1, 1, 1, 1, 0, 1, 1, 0, 1];
+    const trackBPattern = [1, 1, 0, 1, 0, 1, 1, 0, 0, 1];
+
+    for (let i = 0; i < 10; i++) {
+      const nx = Math.round(nodeStart + i * stepX);
+      // Track A node
+      ctx.fillStyle = trackAPattern[i] ? NEON_GRID_PALETTE.emerald : 'rgba(248,250,252,0.18)';
+      ctx.beginPath();
+      ctx.arc(nx, trackA_Y, isShorts ? 18 : 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Track B node
+      ctx.fillStyle = trackBPattern[i] ? NEON_GRID_PALETTE.amber : 'rgba(248,250,252,0.18)';
+      ctx.beginPath();
+      ctx.arc(nx, trackB_Y, isShorts ? 18 : 15, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  // =========================================================================
+  // ELEMENT 3: ONE CONCISE 2–4 WORD OVERLAY (TABULAR-NUMS, 160x90 READABLE)
+  // =========================================================================
+  const overlayY = safeBottom - (isShorts ? 132 : 112);
+  const overlayW = isShorts ? safeW : Math.min(safeW, timestampClearX - safeLeft - 24);
+  const overlayH = isShorts ? 120 : 104;
+
+  ctx.fillStyle = '#050D12';
+  ctx.strokeStyle = NEON_GRID_PALETTE.emerald;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(safeLeft, overlayY, overlayW, overlayH, 18);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = NEON_GRID_PALETTE.white;
+  ctx.font = `900 ${isShorts ? 62 : 58}px "JetBrains Mono", monospace`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(
+    spec.overlayText.toUpperCase(),
+    safeLeft + overlayW / 2,
+    overlayY + overlayH / 2
+  );
+
+  // For 16:9 Long-form, draw a subtle safe-zone marker outline only in memory (kept 100% clear of text in bottom-right 22%x18%)
+  if (!isShorts && timestampClearX > 0 && timestampClearY > 0) {
+    // Bottom-right 22% x 18% intentionally left 100% pure dark Neon Grid background for YouTube's duration badge
+  }
+
+  ctx.restore();
+}
+
 

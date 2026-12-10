@@ -10188,22 +10188,29 @@ async function startServer() {
     try {
       const guidelinesPath = path.join(process.cwd(), 'video-guidelines.md');
       const editingLawsPath = path.join(process.cwd(), 'editing-laws.md');
+      const thumbnailTitleLawsPath = path.join(process.cwd(), 'thumbnail-title-laws.md');
       const markdown = fs.existsSync(guidelinesPath)
         ? fs.readFileSync(guidelinesPath, 'utf8')
         : '';
       const editingLawsMarkdown = fs.existsSync(editingLawsPath)
         ? fs.readFileSync(editingLawsPath, 'utf8')
         : '';
+      const thumbnailTitleLawsMarkdown = fs.existsSync(thumbnailTitleLawsPath)
+        ? fs.readFileSync(thumbnailTitleLawsPath, 'utf8')
+        : '';
       res.json({
         ok: true,
         active: Boolean(markdown),
         editingLawsActive: Boolean(editingLawsMarkdown),
+        thumbnailTitleLawsActive: Boolean(thumbnailTitleLawsMarkdown),
         fps: 24,
         configFile: 'video-guidelines.md',
         editingLawsFile: 'editing-laws.md',
+        thumbnailTitleLawsFile: 'thumbnail-title-laws.md',
         channel: '@Oddspira (oddspira.com)',
         markdown,
         editingLawsMarkdown,
+        thumbnailTitleLawsMarkdown,
       });
     } catch (err) {
       res.status(500).json({ ok: false, error: String(err) });
@@ -10230,6 +10237,25 @@ async function startServer() {
     }
   });
 
+  app.get('/api/admin/social-studio/thumbnail-title-laws', (_req: Request, res: Response) => {
+    try {
+      const thumbnailTitleLawsPath = path.join(process.cwd(), 'thumbnail-title-laws.md');
+      const markdown = fs.existsSync(thumbnailTitleLawsPath)
+        ? fs.readFileSync(thumbnailTitleLawsPath, 'utf8')
+        : '';
+      res.json({
+        ok: true,
+        active: Boolean(markdown),
+        configFile: 'thumbnail-title-laws.md',
+        syncedWith: ['video-guidelines.md', 'editing-laws.md'],
+        channel: '@Oddspira (oddspira.com)',
+        markdown,
+      });
+    } catch (err) {
+      res.status(500).json({ ok: false, error: String(err) });
+    }
+  });
+
   const enforceVideoGuidelinesOnTts = (rawText: string): string => {
     const text = String(rawText || '')
       .replace(/\b(hi guys|hey guys|welcome back to the channel|welcome back)[,!.\s]*/gi, '')
@@ -10239,6 +10265,7 @@ async function startServer() {
       .replace(/\bsure win\b/gi, 'positive expectation setup')
       .replace(/\b100%\s*(win|certain|safe|guaranteed)?\b/gi, '10 out of 10 historical frequency')
       .replace(/\beasy money\b/gi, 'mathematical edge')
+      .replace(/\bget rich\b/gi, 'build long-term discipline')
       .replace(/\bbet now\b/gi, 'compare the fair No-Vig price')
       .replace(/\boddspira\.com\b/gi, 'Odd-SPEE-rah dot com')
       .replace(/\bOddspira\b/gi, 'Odd-SPEE-rah')
