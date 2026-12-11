@@ -356,6 +356,13 @@ interface LiveTrafficStats {
     pageViews?: number;
     hitsCount?: number;
   }[];
+  byUtm?: {
+    utmSource: string;
+    utmMedium: string;
+    utmCampaign: string;
+    uniqueVisitors: number;
+    pageViews: number;
+  }[];
   recentVisits: {
     source_channel?: string;
     sourceChannel?: string;
@@ -363,6 +370,12 @@ interface LiveTrafficStats {
     pagePath?: string;
     device_type?: string;
     deviceType?: string;
+    utm_source?: string;
+    utmSource?: string;
+    utm_medium?: string;
+    utmMedium?: string;
+    utm_campaign?: string;
+    utmCampaign?: string;
     created_at?: string;
     createdAt?: string;
   }[];
@@ -2322,12 +2335,40 @@ export function AdminSocialStudioTab({
             return (
               <span
                 key={src.source}
-                className="px-2.5 py-1 rounded-lg bg-[#081320] border border-[#1e334d] text-[10px] font-bold text-white"
+                className="px-2.5 py-1 rounded-lg bg-[#081320] border border-[#1e334d] text-[10px] font-bold text-white tabular-nums"
               >
-                {src.source}: <span className="text-[#43f08a] font-black">{uVis}</span> чов. ({pViews} прегл.)
+                {src.source}: <span className="text-[#2EE59D] font-black">{uVis}</span> чов. ({pViews} прегл.)
               </span>
             );
           })}
+        </div>
+
+        {/* UTM кампании (utm_source / utm_medium / utm_campaign) */}
+        <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-[#182c42]">
+          <span className="text-[10px] font-bold text-[#F5B942] uppercase">
+            UTM КАМПАНИИ (SOURCE / MEDIUM / CAMPAIGN):
+          </span>
+          {trafficStats?.byUtm && trafficStats.byUtm.length > 0 ? (
+            trafficStats.byUtm.map((u, idx) => (
+              <span
+                key={`${u.utmSource}-${u.utmMedium}-${u.utmCampaign}-${idx}`}
+                className="px-2.5 py-1 rounded-lg bg-[#08131A] border border-[#F5B942]/40 text-[10px] font-bold text-[#F8FAFC] tabular-nums"
+              >
+                <span className="text-[#2EE59D]">{u.utmSource || '—'}</span>
+                <span className="text-[#64748b]"> / </span>
+                <span className="text-cyan-300">{u.utmMedium || '—'}</span>
+                <span className="text-[#64748b]"> / </span>
+                <span className="text-[#F5B942]">{u.utmCampaign || '—'}</span>
+                <span className="text-[#94a3b8] ml-1.5">
+                  {u.uniqueVisitors} чов. ({u.pageViews} прегл.)
+                </span>
+              </span>
+            ))
+          ) : (
+            <span className="text-[10px] text-[#94a3b8]">
+              Няма записани UTM кликове все още — линкове с ?utm_source=youtube&amp;utm_medium=shorts&amp;utm_campaign=... се групират тук автоматично.
+            </span>
+          )}
         </div>
 
         {/* Списък на последните реални хора, влезли в сайта */}
@@ -2346,25 +2387,50 @@ export function AdminSocialStudioTab({
               </button>
             </div>
             {trafficStats?.recentVisits && trafficStats.recentVisits.length > 0 ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-44 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-52 overflow-y-auto">
                 {trafficStats.recentVisits.map((v, idx) => {
                   const sourceChannel = String(v.source_channel || v.sourceChannel || 'Google / Direct');
                   const pagePath = String(v.page_path || v.pagePath || '/');
                   const deviceType = String(v.device_type || v.deviceType || 'Desktop');
+                  const utmSource = String(v.utm_source || v.utmSource || '');
+                  const utmMedium = String(v.utm_medium || v.utmMedium || '');
+                  const utmCampaign = String(v.utm_campaign || v.utmCampaign || '');
+                  const hasUtm = Boolean(utmSource || utmMedium || utmCampaign);
                   const rawCreated = String(v.created_at || v.createdAt || '');
                   const timeLabel = rawCreated.length >= 16 ? rawCreated.slice(11, 16) : rawCreated || 'сега';
                   return (
                     <div
                       key={idx}
-                      className="px-2.5 py-1.5 rounded-lg bg-[#0a1626] border border-[#1b2e47] flex items-center justify-between gap-2 text-[10px]"
+                      className="px-2.5 py-1.5 rounded-lg bg-[#08131A] border border-[#1b2e47] flex flex-col gap-1 text-[10px]"
                     >
-                      <div>
-                        <span className="font-black text-[#43f08a]">{sourceChannel}</span>{' '}
-                        <span className="text-white font-bold">→ {pagePath}</span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="truncate">
+                          <span className="font-black text-[#2EE59D]">{sourceChannel}</span>{' '}
+                          <span className="text-[#F8FAFC] font-bold">→ {pagePath}</span>
+                        </div>
+                        <div className="text-[#94a3b8] shrink-0 tabular-nums">
+                          {deviceType.toLowerCase().includes('mobile') ? '📱 Тел.' : '💻 Комп.'} • {timeLabel}
+                        </div>
                       </div>
-                      <div className="text-[#94a3b8] shrink-0">
-                        {deviceType.toLowerCase().includes('mobile') ? '📱 Тел.' : '💻 Комп.'} • {timeLabel}
-                      </div>
+                      {hasUtm && (
+                        <div className="flex flex-wrap items-center gap-1 text-[9px] font-mono">
+                          {utmSource && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#2EE59D]/15 text-[#2EE59D] border border-[#2EE59D]/30">
+                              src:{utmSource}
+                            </span>
+                          )}
+                          {utmMedium && (
+                            <span className="px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-400/30">
+                              med:{utmMedium}
+                            </span>
+                          )}
+                          {utmCampaign && (
+                            <span className="px-1.5 py-0.5 rounded bg-[#F5B942]/15 text-[#F5B942] border border-[#F5B942]/30">
+                              cmp:{utmCampaign}
+                            </span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   );
                 })}

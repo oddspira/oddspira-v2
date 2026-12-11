@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="bg">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -44,14 +44,14 @@
         );
       })();
     </script>
-    <title>Oddspira — Математически Спортен Анализ, +EV Скенер & Кели Калкулатор</title>
+    <title>Oddspira — Quantitative Football Analytics &amp; No-Vig Radar</title>
     <meta
       name="description"
-      content="Платформа за математически футболен анализ с Poisson & Dixon-Coles модели, +EV скенер в реално време, No-Vig калкулатор и Критерий на Кели."
+      content="Replace football guesswork with Bivariate Poisson, Dixon-Coles probabilities, Shin No-Vig fair pricing, Fractional Kelly sizing, and verified match audits."
     />
     <meta
       name="keywords"
-      content="Oddspira, value bets, +EV залози, Poisson football calculator, Dixon-Coles модел, Kelly Criterion калкулатор, No-Vig odds, CLV, математически прогнози футбол"
+      content="Oddspira, quantitative football analytics, Bivariate Poisson model, Dixon-Coles football, Shin No-Vig fair odds, expected value football, Closing Line Value CLV, Fractional Kelly calculator"
     />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://oddspira.com/" id="canonical-link" />
@@ -73,14 +73,14 @@
 
     <!-- OpenGraph Social Cards (Telegram, Facebook, Discord, Viber, LinkedIn) -->
     <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Oddspira Quant Engine" />
+    <meta property="og:site_name" content="Oddspira" />
     <meta
       property="og:title"
-      content="Oddspira — Математически Спортен Анализ, +EV Скенер & Кели Калкулатор"
+      content="Oddspira — Quantitative Football Analytics &amp; No-Vig Radar"
     />
     <meta
       property="og:description"
-      content="Платформа за математически футболен анализ с Poisson & Dixon-Coles модели, +EV скенер в реално време, No-Vig калкулатор и Критерий на Кели."
+      content="Replace football guesswork with Bivariate Poisson, Dixon-Coles probabilities, Shin No-Vig fair pricing, Fractional Kelly sizing, and verified match audits."
     />
     <meta property="og:url" content="https://oddspira.com/" />
     <meta property="og:image" content="/assets/og-banner.jpg" />
@@ -93,11 +93,11 @@
     <meta name="twitter:site" content="@oddspira" />
     <meta
       name="twitter:title"
-      content="Oddspira — Математически Спортен Анализ, +EV Скенер & Кели Калкулатор"
+      content="Oddspira — Quantitative Football Analytics &amp; No-Vig Radar"
     />
     <meta
       name="twitter:description"
-      content="Платформа за математически футболен анализ с Poisson & Dixon-Coles модели, +EV скенер в реално време, No-Vig калкулатор и Критерий на Кели."
+      content="Replace football guesswork with Bivariate Poisson, Dixon-Coles probabilities, Shin No-Vig fair pricing, Fractional Kelly sizing, and verified match audits."
     />
     <meta name="twitter:image" content="/assets/og-banner.jpg" />
 
@@ -113,7 +113,7 @@
             "operatingSystem": "Web",
             "url": "https://oddspira.com",
             "image": "https://oddspira.com/assets/og-banner.jpg",
-            "description": "Quantitative football analytics platform featuring bivariate Poisson & Dixon-Coles match simulations, No-Vig margin removal, Expected Value (+EV) scanning, and Fractional Kelly bankroll management.",
+            "description": "Quantitative football analytics platform featuring Bivariate Poisson & Dixon-Coles match simulations, Shin No-Vig margin removal, Expected Value (+EV) scanning, and Fractional Kelly bankroll modeling.",
             "offers": {
               "@type": "Offer",
               "price": "0",
@@ -139,18 +139,26 @@
             "mainEntity": [
               {
                 "@type": "Question",
-                "name": "Какво е +EV (Expected Value) при спортните анализи?",
+                "name": "What is Expected Value (+EV) in quantitative football analysis?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Expected Value (+EV) измерва математическото предимство, когато реалната вероятност за даден изход е по-висока от вероятността, заложена в коефициента на букмейкъра след премахване на маржа (No-Vig)."
+                  "text": "Positive Expected Value (+EV) measures the mathematical edge when a model probability exceeds the implied probability of a market price after removing bookmaker overround using Shin No-Vig normalization."
                 }
               },
               {
                 "@type": "Question",
-                "name": "Как работи моделът на Поасон и Dixon-Coles във футбола?",
+                "name": "How do the Bivariate Poisson and Dixon-Coles models estimate football probabilities?",
                 "acceptedAnswer": {
                   "@type": "Answer",
-                  "text": "Бивариатният модел на Поасон и корекцията на Dixon-Coles използват очакваните голове (xG) на домакина и госта, за да симулират 6x6 матрица с точните вероятности за всеки резултат, 1X2, Над/Под 2.5 и Гол/Гол."
+                  "text": "Bivariate Poisson modeling with Dixon-Coles low-score correlation uses team expected goals (xG) to generate a 6x6 scoreline probability matrix covering 1X2, Over/Under goals, and Both Teams To Score markets."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "How does Oddspira verify historical football model performance?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Every published signal is logged permanently with full-time scores, fair Shin No-Vig prices, Closing Line Value (CLV) benchmarks, and both hits and misses for transparent sample-size auditing."
                 }
               }
             ]
@@ -171,7 +179,7 @@
   </head>
   <body class="bg-neutral-950 text-neutral-100 antialiased selection:bg-emerald-500 selection:text-neutral-950">
     <div id="root">
-      <h1 class="sr-only">Oddspira — Математически Спортен Анализ, Poisson xG &amp; +EV Скенер</h1>
+      <h1 class="sr-only">Oddspira — Quantitative Football Analytics, Bivariate Poisson &amp; Shin No-Vig Radar</h1>
     </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

@@ -30,12 +30,86 @@ import {
 import { MatchDetailPage } from './components/MatchDetailPage';
 import { TeamDetailPage } from './components/TeamDetailPage';
 import { PlayerDetailPage } from './components/PlayerDetailPage';
+import { QuickRadar48h } from './components/QuickRadar48h';
+import { QuantMarketRadars } from './components/QuantMarketRadars';
+import { DailyRecapPage } from './components/DailyRecapPage';
 import { Footer } from './components/Footer';
 
+const SUPPORTED_LANGUAGES: readonly Language[] = [
+  'bg',
+  'en',
+  'es',
+  'de',
+  'it',
+  'pt',
+  'fr',
+  'tr',
+  'pl',
+  'el',
+  'ro',
+  'ru',
+];
+
+function parseValidLanguage(raw: string | null | undefined): Language | null {
+  if (!raw) return null;
+  const normalized = raw.trim().toLowerCase().slice(0, 2) as Language;
+  return SUPPORTED_LANGUAGES.includes(normalized) ? normalized : null;
+}
+
+function resolveInitialLanguage(): Language {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlLang = parseValidLanguage(params.get('lang'));
+    if (urlLang) {
+      localStorage.setItem('oddspira_lang', urlLang);
+      return urlLang;
+    }
+  } catch {
+    // ignore URL/storage read errors
+  }
+
+  try {
+    const savedLang = parseValidLanguage(localStorage.getItem('oddspira_lang'));
+    if (savedLang) {
+      return savedLang;
+    }
+  } catch {
+    // ignore localStorage read errors
+  }
+
+  try {
+    const browserLang = String(
+      (typeof navigator !== 'undefined' && (navigator.language || navigator.languages?.[0])) || ''
+    )
+      .trim()
+      .toLowerCase();
+    if (browserLang.startsWith('bg')) {
+      return 'bg';
+    }
+  } catch {
+    // ignore navigator read errors
+  }
+
+  return 'en';
+}
+
 export default function AppView() {
-  const [language, setLanguage] = useState<Language>('bg');
+  const [language, setLanguage] = useState<Language>(resolveInitialLanguage);
+  const handleLanguageChange = (nextLang: Language) => {
+    setLanguage(nextLang);
+    try {
+      localStorage.setItem('oddspira_lang', nextLang);
+    } catch {
+      // ignore localStorage write errors
+    }
+    document.documentElement.lang = nextLang;
+  };
+
   const [activeTab, setActiveTab] = useState<ActiveTab>(() => {
     const path = window.location.pathname.toLowerCase();
+    if (path.startsWith('/radar-48h')) return 'radar-48h';
+    if (path.startsWith('/dropping-odds')) return 'dropping-odds';
+    if (path.startsWith('/recap')) return 'recap';
     if (path.startsWith('/analysis')) return 'analysis';
     if (path.startsWith('/live')) return 'live';
     if (path.startsWith('/leagues') || path.startsWith('/competitions')) return 'competitions';
@@ -53,6 +127,7 @@ export default function AppView() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         path: window.location.pathname + window.location.search,
+        search: window.location.search || '',
         referrer: document.referrer || '',
         isOwner: isOwnerFlag,
       }),
@@ -147,6 +222,9 @@ export default function AppView() {
       calculators: '/tools',
       learn: '/guides',
       vip: '/vip',
+      'radar-48h': '/radar-48h',
+      'dropping-odds': '/dropping-odds',
+      recap: '/recap',
     };
     return routeMap[tab] || '/';
   };
@@ -242,11 +320,23 @@ export default function AppView() {
       .catch(() => {});
   };
 
-  // Parse initial URL & browser Back/Forward (popstate) for /player/:id, /team/:id, /match/:id
+  // Parse initial URL & browser Back/Forward (popstate) for /player/:id, /team/:id, /match/:id, deep links & ?lang=
   useEffect(() => {
     const syncStateFromLocation = () => {
       const path = window.location.pathname;
       const lower = path.toLowerCase();
+
+      try {
+        const params = new URLSearchParams(window.location.search);
+        const urlLang = parseValidLanguage(params.get('lang'));
+        if (urlLang) {
+          setLanguage(urlLang);
+          localStorage.setItem('oddspira_lang', urlLang);
+          document.documentElement.lang = urlLang;
+        }
+      } catch {
+        // ignore URL/storage errors
+      }
 
       const playerMatch = path.match(/^\/player\/([^/?#]+)/i);
       if (playerMatch) {
@@ -285,12 +375,16 @@ export default function AppView() {
         return;
       }
 
-      // Standard Top-Level Section Routes
+      // Standard Top-Level & Deep-Link Section Routes
       setSelectedPlayer(null);
       setSelectedTeam(null);
       setSelectedMatchId(null);
       setSelectedCustomMatch(null);
-      if (lower.startsWith('/analysis')) setActiveTab('analysis');
+      if (lower.startsWith('/radar-48h')) setActiveTab('radar-48h');
+      else if (lower.startsWith('/dropping-odds')) setActiveTab('dropping-odds');
+      else if (lower.startsWith('/recap')) setActiveTab('recap');
+      else if (lower.startsWith('/vip')) setActiveTab('vip');
+      else if (lower.startsWith('/analysis')) setActiveTab('analysis');
       else if (lower.startsWith('/live')) setActiveTab('live');
       else if (lower.startsWith('/leagues') || lower.startsWith('/competitions')) setActiveTab('competitions');
       else if (lower.startsWith('/bets')) setActiveTab('bets');
@@ -580,6 +674,10 @@ export default function AppView() {
           bets: 'Моите Залози & Автоматизирано Управление на Банката | Oddspira',
           tools: 'Калкулатори за Залози: Поасон, No-Vig, Критерий на Кели & Дъчинг | Oddspira',
           learn: 'Quant Академия: Научи +EV, Модела на Поасон, Dixon-Coles & CLV | Oddspira',
+          vip: 'Oddspira VIP & Pro Количествен Достъп | Oddspira',
+          'radar-48h': '48-Часов Бърз Радар — Серии, 1-во Полувреме, Корнери & +EV | Oddspira',
+          'dropping-odds': 'Падащи Коефициенти & Движение на Остри Пари в Реално Време | Oddspira',
+          recap: '24-Часов Верифициран Отчет — Реални FT Резултати, HIT/MISS & Win Rate | Oddspira',
         }
       : isRu
       ? {
@@ -590,15 +688,23 @@ export default function AppView() {
           bets: 'Мои ставки & Управление банком | Oddspira',
           tools: 'Калькуляторы ставок: Пуассон, No-Vig, Критерий Келли & Датчинг | Oddspira',
           learn: 'Quant Академия: +EV, модель Пуассона, Dixon-Coles & CLV | Oddspira',
+          vip: 'Oddspira VIP & Pro Доступ | Oddspira',
+          'radar-48h': '48-Часовой Радар — Серии, 1-й Тайм, Угловые & +EV | Oddspira',
+          'dropping-odds': 'Падающие Коэффициенты & Движение Линии в Реальном Времени | Oddspira',
+          recap: '24-Часовой Верифицированный Отчёт — FT Результаты & Win Rate | Oddspira',
         }
       : {
-          home: 'Oddspira — Quantitative Sports Analytics, +EV Scanner & Kelly Calculator',
+          home: 'Oddspira — Quantitative Football Analytics, No-Vig Radar & Kelly Models',
           live: 'Live Matches & Real-Time +EV Odds | Oddspira',
           competitions: 'Football Leagues, Standings & Team xG Ratings | Oddspira',
           analysis: 'Interactive Match Analysis Hub, Tactical Pitch & 5D Radar | Oddspira',
           bets: 'My Bets & Automated Bankroll Tracker | Oddspira',
-          tools: 'Betting Calculators: Poisson, No-Vig, Kelly Criterion & Dutching | Oddspira',
-          learn: 'Quant Academy: Master +EV, Poisson Model, Dixon-Coles & CLV | Oddspira',
+          tools: 'Quantitative Calculators: Poisson, Shin No-Vig, Kelly Criterion & Dutching | Oddspira',
+          learn: 'Quant Academy: Master +EV, Bivariate Poisson, Dixon-Coles & CLV | Oddspira',
+          vip: 'Oddspira Pro & VIP Quantitative Access | Oddspira',
+          'radar-48h': '48-Hour Quick Radar — Verified Football Streaks & +EV Markets | Oddspira',
+          'dropping-odds': 'Live Dropping Odds & Sharp Market Movement Radar | Oddspira',
+          recap: 'Daily Verified Recap — Real 24h FT Results, HIT/MISS Ledger & Win Rate | Oddspira',
         };
 
     const playerSuffix: Record<Language, string> = {
@@ -804,7 +910,7 @@ export default function AppView() {
         activeTab={activeTab}
         setActiveTab={handleTabChange}
         language={language}
-        setLanguage={setLanguage}
+        setLanguage={handleLanguageChange}
         onOpenSearch={() => setIsSearchOpen(true)}
         onOpenJoinModal={() => setIsJoinModalOpen(true)}
         onOpenAdmin={isOwnerAdmin ? () => setIsAdminOpen(true) : undefined}
@@ -968,6 +1074,39 @@ export default function AppView() {
               {/* 7. join oddspira / VIP */}
               {activeTab === 'vip' && (
                 <VipSection language={language} />
+              )}
+
+              {/* 8. Direct Above-the-Fold Deep Link: /radar-48h */}
+              {activeTab === 'radar-48h' && (
+                <div className="space-y-4">
+                  <QuickRadar48h
+                    language={language}
+                    matches={matches}
+                    setActiveTab={handleTabChange}
+                    onLogBet={handleLogBetFromMatch}
+                    onOpenMatch={handleOpenMatchPage}
+                  />
+                </div>
+              )}
+
+              {/* 9. Direct Above-the-Fold Deep Link: /dropping-odds */}
+              {activeTab === 'dropping-odds' && (
+                <div className="space-y-4">
+                  <QuantMarketRadars
+                    language={language}
+                    activeMatch={matches[0] || initialMatches[0]}
+                    matches={matches}
+                    refereeStrictness={75}
+                    refereeAvgYellow={4.2}
+                    refereeName="UEFA Average"
+                    onLogBet={handleLogBetFromMatch}
+                  />
+                </div>
+              )}
+
+              {/* 10. Direct Above-the-Fold Deep Link: /recap */}
+              {activeTab === 'recap' && (
+                <DailyRecapPage language={language} setActiveTab={handleTabChange} />
               )}
             </>
           )}

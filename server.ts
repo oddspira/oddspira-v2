@@ -9966,6 +9966,9 @@ async function startServer() {
       source_channel TEXT NOT NULL,
       page_path TEXT NOT NULL,
       device_type TEXT NOT NULL,
+      utm_source TEXT NOT NULL DEFAULT '',
+      utm_medium TEXT NOT NULL DEFAULT '',
+      utm_campaign TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
     CREATE TABLE IF NOT EXISTS site_owner_hashes (
@@ -9973,6 +9976,25 @@ async function startServer() {
       updated_at TEXT NOT NULL
     );
   `);
+
+  // Safe zero-data-loss migration for existing SQLite databases missing UTM columns
+  try {
+    const visitorHitCols = db
+      .prepare(`PRAGMA table_info(site_visitor_hits)`)
+      .all() as { name: string }[];
+    const existingColNames = new Set(visitorHitCols.map((c) => String(c.name || '').toLowerCase()));
+    if (!existingColNames.has('utm_source')) {
+      db.exec(`ALTER TABLE site_visitor_hits ADD COLUMN utm_source TEXT NOT NULL DEFAULT ''`);
+    }
+    if (!existingColNames.has('utm_medium')) {
+      db.exec(`ALTER TABLE site_visitor_hits ADD COLUMN utm_medium TEXT NOT NULL DEFAULT ''`);
+    }
+    if (!existingColNames.has('utm_campaign')) {
+      db.exec(`ALTER TABLE site_visitor_hits ADD COLUMN utm_campaign TEXT NOT NULL DEFAULT ''`);
+    }
+  } catch {
+    // ignore if columns already exist
+  }
 
   const computeVisitorHash = (req: Request): string => {
     const ua = String(req.headers['user-agent'] || '');
@@ -9985,6 +10007,14 @@ async function startServer() {
       .update(`${rawIp}__${ua.slice(0, 48)}`)
       .digest('hex')
       .slice(0, 12);
+  };
+
+  const sanitizeUtmValue = (raw: string | null | undefined): string => {
+    return String(raw || '')
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9._\-+/ ]/g, '')
+      .slice(0, 80);
   };
 
   app.post('/api/traffic/hit', (req: Request, res: Response) => {
@@ -10014,9 +10044,44 @@ async function startServer() {
       }
 
       const ref = String(req.body?.referrer || req.headers['referer'] || '').toLowerCase();
-      const pagePath = String(req.body?.path || '/').slice(0, 120);
+      const rawPath = String(req.body?.path || '/');
+      const pagePath = rawPath.slice(0, 180);
+
+      // Extract UTM parameters from explicit req.body.search or query string attached to path
+      const rawSearch =
+        typeof req.body?.search === 'string' && req.body.search.length > 0
+          ? req.body.search
+          : rawPath.includes('?')
+          ? rawPath.slice(rawPath.indexOf('?'))
+          : '';
+      const searchParams = new URLSearchParams(rawSearch.startsWith('?') ? rawSearch.slice(1) : rawSearch);
+      const utmSource = sanitizeUtmValue(req.body?.utm_source || searchParams.get('utm_source'));
+      const utmMedium = sanitizeUtmValue(req.body?.utm_medium || searchParams.get('utm_medium'));
+      const utmCampaign = sanitizeUtmValue(req.body?.utm_campaign || searchParams.get('utm_campaign'));
+
+      // Prioritize utm_source over document.referrer (fixes mobile YouTube/social app blank referrers)
       let sourceChannel = 'Google / Direct';
-      if (ref.includes('t.me') || ref.includes('telegram') || pagePath.includes('tg')) {
+      if (utmSource) {
+        if (utmSource === 'youtube' || utmSource === 'yt' || utmSource.includes('youtube')) {
+          sourceChannel = 'YouTube';
+        } else if (utmSource === 'telegram' || utmSource === 'tg' || utmSource.includes('telegram')) {
+          sourceChannel = 'Telegram';
+        } else if (utmSource === 'x' || utmSource === 'twitter' || utmSource.includes('twitter')) {
+          sourceChannel = 'X / Twitter';
+        } else if (utmSource === 'tiktok' || utmSource === 'tt' || utmSource.includes('tiktok')) {
+          sourceChannel = 'TikTok';
+        } else if (utmSource === 'instagram' || utmSource === 'ig' || utmSource.includes('instagram')) {
+          sourceChannel = 'Instagram';
+        } else if (utmSource === 'facebook' || utmSource === 'fb' || utmSource.includes('facebook')) {
+          sourceChannel = 'Facebook';
+        } else if (utmSource.includes('google')) {
+          sourceChannel = 'Google / Direct';
+        } else {
+          sourceChannel = utmSource.charAt(0).toUpperCase() + utmSource.slice(1);
+        }
+      } else if (ref.includes('youtube') || ref.includes('youtu.be')) {
+        sourceChannel = 'YouTube';
+      } else if (ref.includes('t.me') || ref.includes('telegram') || pagePath.toLowerCase().includes('tg')) {
         sourceChannel = 'Telegram';
       } else if (ref.includes('t.co') || ref.includes('x.com') || ref.includes('twitter')) {
         sourceChannel = 'X / Twitter';
@@ -10026,8 +10091,6 @@ async function startServer() {
         sourceChannel = 'TikTok';
       } else if (ref.includes('instagram')) {
         sourceChannel = 'Instagram';
-      } else if (ref.includes('youtube') || ref.includes('youtu.be')) {
-        sourceChannel = 'YouTube';
       }
 
       const deviceType = /android|iphone|ipad|mobile/i.test(ua) ? 'Mobile' : 'Desktop';
@@ -10035,9 +10098,19 @@ async function startServer() {
       const nowIso = new Date().toISOString();
 
       db.prepare(
-        `INSERT INTO site_visitor_hits (visit_date, visitor_hash, source_channel, page_path, device_type, created_at)
-         VALUES (?, ?, ?, ?, ?, ?)`
-      ).run(todaySofia, visitorHash, sourceChannel, pagePath, deviceType, nowIso);
+        `INSERT INTO site_visitor_hits (visit_date, visitor_hash, source_channel, page_path, device_type, utm_source, utm_medium, utm_campaign, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(
+        todaySofia,
+        visitorHash,
+        sourceChannel,
+        pagePath,
+        deviceType,
+        utmSource,
+        utmMedium,
+        utmCampaign,
+        nowIso
+      );
 
       res.json({ ok: true });
     } catch {
@@ -10087,6 +10160,27 @@ async function startServer() {
           hitsCount: number;
         }[];
 
+      const byUtmRows = db
+        .prepare(
+          `SELECT utm_source as utmSource,
+                  utm_medium as utmMedium,
+                  utm_campaign as utmCampaign,
+                  COUNT(DISTINCT visitor_hash) as uniqueVisitors,
+                  COUNT(*) as pageViews
+           FROM site_visitor_hits
+           WHERE utm_source != '' OR utm_medium != '' OR utm_campaign != ''
+           GROUP BY utm_source, utm_medium, utm_campaign
+           ORDER BY uniqueVisitors DESC, pageViews DESC
+           LIMIT 25`
+        )
+        .all() as {
+          utmSource: string;
+          utmMedium: string;
+          utmCampaign: string;
+          uniqueVisitors: number;
+          pageViews: number;
+        }[];
+
       const recentVisits = db
         .prepare(
           `SELECT visit_date as visitDate,
@@ -10099,6 +10193,12 @@ async function startServer() {
                   page_path,
                   device_type as deviceType,
                   device_type,
+                  utm_source as utmSource,
+                  utm_source,
+                  utm_medium as utmMedium,
+                  utm_medium,
+                  utm_campaign as utmCampaign,
+                  utm_campaign,
                   created_at as createdAt,
                   created_at
            FROM site_visitor_hits ORDER BY id DESC LIMIT 30`
@@ -10113,6 +10213,7 @@ async function startServer() {
         monthUniqueVisitors: Number(totalRow?.uniqueVisitors || 0),
         monthPageViews: Number(totalRow?.pageViews || 0),
         bySource: bySourceRows,
+        byUtm: byUtmRows,
         recentVisits,
       });
     } catch {
@@ -10123,6 +10224,7 @@ async function startServer() {
         monthUniqueVisitors: 0,
         monthPageViews: 0,
         bySource: [],
+        byUtm: [],
         recentVisits: [],
       });
     }
@@ -11112,11 +11214,15 @@ async function startServer() {
 
     const seoRoutes = [
       { path: '/', priority: '1.0', changefreq: 'hourly' },
+      { path: '/radar-48h', priority: '0.96', changefreq: 'hourly' },
+      { path: '/dropping-odds', priority: '0.95', changefreq: 'always' },
+      { path: '/recap', priority: '0.95', changefreq: 'hourly' },
       { path: '/live', priority: '0.95', changefreq: 'always' },
       { path: '/analysis', priority: '0.95', changefreq: 'hourly' },
       { path: '/tools', priority: '0.90', changefreq: 'daily' },
       { path: '/guides', priority: '0.90', changefreq: 'weekly' },
       { path: '/leagues', priority: '0.85', changefreq: 'daily' },
+      { path: '/vip', priority: '0.85', changefreq: 'weekly' },
       { path: '/bets', priority: '0.80', changefreq: 'daily' },
       // High-intent organic Google keywords (Calculators & Quant Academy)
       { path: '/tools?calc=ev-clv', priority: '0.88', changefreq: 'weekly' },
