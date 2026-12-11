@@ -3442,7 +3442,7 @@ async function startServer() {
     const nowMs = Date.now();
     const todayIso = new Date(nowMs).toISOString().slice(0, 10);
     const tomorrowIso = new Date(nowMs + 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const cacheKey = `football:radar_48h_v3:${todayIso}`;
+    const cacheKey = `football:radar_48h_v4:${todayIso}`;
     const ttlMs = 5 * 60 * 1000; // 5-minute cache for 48h radar
 
     const getFeedSubCached = async (subKey: string, subTtlMs: number, url: string) => {
@@ -4097,68 +4097,127 @@ async function startServer() {
             sampleSize: totalSampleCount,
             recentMatchesPreview,
             combinedXg: Number((baseXgHome + baseXgAway).toFixed(2)),
+            oddsSource: parsedMulti.bookmakerName || 'Market Avg',
+            updatedAt: nowMs,
             over25: {
               dots: over25Dots,
               hits: over25Hits,
+              homeHits: hSamples.filter((s) => s.isOver25).length,
+              awayHits: aSamples.filter((s) => s.isOver25).length,
               hitRatePct: Math.round((over25Hits / totalSampleCount) * 100),
               avgGoals,
               modelProbPct: Number((blendedO25Prob * 100).toFixed(1)),
+              purePoissonProbPct: Number((pmOver25Prob * 100).toFixed(1)),
               odds: over25Odds,
               evPct: over25Ev,
+              trueEvPct: Number(((pmOver25Prob * over25Odds - 1) * 100).toFixed(1)),
               selection: 'Over 2.5 Goals',
             },
             btts: {
               dots: bttsDots,
               hits: bttsHits,
+              homeHits: hSamples.filter((s) => s.isBtts).length,
+              awayHits: aSamples.filter((s) => s.isBtts).length,
               hitRatePct: Math.round((bttsHits / totalSampleCount) * 100),
               avgGoals,
               modelProbPct: Number((blendedBttsProb * 100).toFixed(1)),
+              purePoissonProbPct: Number((pmBttsProb * 100).toFixed(1)),
               odds: bttsOdds,
               evPct: bttsEv,
+              trueEvPct: Number(((pmBttsProb * bttsOdds - 1) * 100).toFixed(1)),
               selection: 'BTTS - Yes',
             },
             topEv: {
               dots: bestEvCand.dots,
               hits: bestEvCand.hits,
+              homeHits:
+                bestEvCand.marketKey === 'over25'
+                  ? hSamples.filter((s) => s.isOver25).length
+                  : bestEvCand.marketKey === 'btts'
+                  ? hSamples.filter((s) => s.isBtts).length
+                  : hSamples.filter((s) => s.trackedTeamWon || s.trackedTeamUnbeaten).length,
+              awayHits:
+                bestEvCand.marketKey === 'over25'
+                  ? aSamples.filter((s) => s.isOver25).length
+                  : bestEvCand.marketKey === 'btts'
+                  ? aSamples.filter((s) => s.isBtts).length
+                  : aSamples.filter((s) => !s.trackedTeamWon).length,
               hitRatePct: Math.round((bestEvCand.hits / totalSampleCount) * 100),
               marketLabel: bestEvCand.selectionLabel,
               marketLabelBg: bestEvCand.selectionLabelBg,
               modelProbPct: Number((bestEvCand.prob * 100).toFixed(1)),
+              purePoissonProbPct: Number(
+                (
+                  (bestEvCand.marketKey === 'over25'
+                    ? pmOver25Prob
+                    : bestEvCand.marketKey === 'btts'
+                    ? pmBttsProb
+                    : rawFavProb) * 100
+                ).toFixed(1)
+              ),
               odds: bestEvCand.odds,
               evPct: bestEvCand.ev,
+              trueEvPct: Number(
+                (
+                  ((bestEvCand.marketKey === 'over25'
+                    ? pmOver25Prob
+                    : bestEvCand.marketKey === 'btts'
+                    ? pmBttsProb
+                    : rawFavProb) *
+                    bestEvCand.odds -
+                    1) *
+                  100
+                ).toFixed(1)
+              ),
               selection: bestEvCand.selectionLabel,
             },
             firstHalf: {
               dots: firstHalfDots,
               hits: firstHalfHits,
+              homeHits: hSamples.filter((s) => s.isFirstHalfGoal).length,
+              awayHits: aSamples.filter((s) => s.isFirstHalfGoal).length,
               hitRatePct: Math.round((firstHalfHits / totalSampleCount) * 100),
-              avg1HGoals: Number(((avgGoals * 0.46)).toFixed(2)),
+              avg1HGoals: Number((avgGoals * 0.46).toFixed(2)),
               modelProbPct: Number((blended1HProb * 100).toFixed(1)),
+              purePoissonProbPct: Number((raw1HPoisson * 100).toFixed(1)),
               odds: firstHalfOdds,
               evPct: firstHalfEv,
+              trueEvPct: Number(((raw1HPoisson * firstHalfOdds - 1) * 100).toFixed(1)),
               selection: '1st Half Over 0.5 Goals',
             },
             corners: {
               dots: cornersDots,
               hits: cornersHits,
+              homeHits: hSamples.filter((s) => s.estCornersOver95).length,
+              awayHits: aSamples.filter((s) => s.estCornersOver95).length,
               hitRatePct: Math.round((cornersHits / totalSampleCount) * 100),
               avgCorners,
               modelProbPct: Number((blendedCornersProb * 100).toFixed(1)),
+              purePoissonProbPct: Number(
+                (Math.min(0.84, Math.max(0.32, 0.46 + (avgCorners - 9.0) * 0.09)) * 100).toFixed(1)
+              ),
               odds: cornersOdds,
               evPct: cornersEv,
+              trueEvPct: Number(
+                ((Math.min(0.84, Math.max(0.32, 0.46 + (avgCorners - 9.0) * 0.09)) * cornersOdds - 1) * 100).toFixed(1)
+              ),
               selection: 'Over 9.5 Corners',
             },
             dropping: {
               dots: winStreakDots,
               hits: winStreakHits,
+              homeHits: hSamples.filter((s) => s.trackedTeamWon || s.trackedTeamUnbeaten).length,
+              awayHits: aSamples.filter((s) => s.trackedTeamWon || s.trackedTeamUnbeaten).length,
               hitRatePct: Math.round((winStreakHits / totalSampleCount) * 100),
               marketLabel: dropMarketLabel,
               openingOdds: dropOpenOdds,
               currentOdds: dropCurOdds,
               dropPct,
               modelProbPct: Number((blendedWinProb * 100).toFixed(1)),
+              purePoissonProbPct: Number((rawFavProb * 100).toFixed(1)),
               odds: dropCurOdds,
               evPct: winStreakEv,
+              trueEvPct: Number(((rawFavProb * dropCurOdds - 1) * 100).toFixed(1)),
               selection: favoredSide === 'home' ? `1 (${homeTeam})` : `2 (${awayTeam})`,
             },
             winStreak: {

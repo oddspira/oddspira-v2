@@ -1,6 +1,7 @@
 import { Language, ActiveTab } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { LegalTab, getNationalRegulator } from './LegalComplianceModal';
+import { PWAInstallButton } from './PWAInstallButton';
 
 export function Footer({
   language,
@@ -31,7 +32,7 @@ export function Footer({
       responsible: 'Отговорна игра',
       affiliate: 'Партньорска програма',
       followUs: 'Последвай ни',
-      copyright: '© 2024 Oddspira. Всички права запазени.',
+      copyright: '© 2026 Oddspira. Всички права запазени.',
     },
     en: {
       tagline: 'Smarter bets. Better results.',
@@ -50,7 +51,7 @@ export function Footer({
       responsible: 'Responsible Gaming',
       affiliate: 'Affiliate Program',
       followUs: 'Follow Us',
-      copyright: '© 2024 Oddspira. All rights reserved.',
+      copyright: '© 2026 Oddspira. All rights reserved.',
     },
     es: {
       tagline: 'Apuestas más inteligentes. Mejores resultados.',
@@ -69,7 +70,7 @@ export function Footer({
       responsible: 'Juego Responsable',
       affiliate: 'Programa de Afiliados',
       followUs: 'Síguenos',
-      copyright: '© 2024 Oddspira. Todos los derechos reservados.',
+      copyright: '© 2026 Oddspira. Todos los derechos reservados.',
     },
     de: {
       tagline: 'Intelligentere Wetten. Bessere Ergebnisse.',
@@ -88,7 +89,7 @@ export function Footer({
       responsible: 'Verantwortungsvolles Spielen',
       affiliate: 'Partnerprogramm',
       followUs: 'Folge uns',
-      copyright: '© 2024 Oddspira. Alle Rechte vorbehalten.',
+      copyright: '© 2026 Oddspira. Alle Rechte vorbehalten.',
     },
     it: {
       tagline: 'Scommesse più intelligenti. Risultati migliori.',
@@ -107,7 +108,7 @@ export function Footer({
       responsible: 'Gioco Responsabile',
       affiliate: 'Programma Affiliati',
       followUs: 'Seguici',
-      copyright: '© 2024 Oddspira. Tutti i diritti riservati.',
+      copyright: '© 2026 Oddspira. Tutti i diritti riservati.',
     },
     pt: {
       tagline: 'Apostas mais inteligentes. Melhores resultados.',
@@ -126,7 +127,7 @@ export function Footer({
       responsible: 'Jogo Responsável',
       affiliate: 'Programa de Afiliados',
       followUs: 'Siga-nos',
-      copyright: '© 2024 Oddspira. Todos os direitos reservados.',
+      copyright: '© 2026 Oddspira. Todos os direitos reservados.',
     },
     fr: {
       tagline: 'Des paris plus intelligents. De meilleurs résultats.',
@@ -145,7 +146,7 @@ export function Footer({
       responsible: 'Jeu Responsable',
       affiliate: 'Programme d’Affiliation',
       followUs: 'Suivez-nous',
-      copyright: '© 2024 Oddspira. Tous droits réservés.',
+      copyright: '© 2026 Oddspira. Tous droits réservés.',
     },
     tr: {
       tagline: 'Daha akıllı bahisler. Daha iyi sonuçlar.',
@@ -164,7 +165,7 @@ export function Footer({
       responsible: 'Sorumlu Oyun',
       affiliate: 'Ortaklık Programı',
       followUs: 'Bizi Takip Edin',
-      copyright: '© 2024 Oddspira. Tüm hakları saklıdır.',
+      copyright: '© 2026 Oddspira. Tüm hakları saklıdır.',
     },
     pl: {
       tagline: 'Mądrzejsze zakłady. Lepsze wyniki.',
@@ -183,7 +184,7 @@ export function Footer({
       responsible: 'Odpowiedzialna Gra',
       affiliate: 'Program Partnerski',
       followUs: 'Obserwuj nas',
-      copyright: '© 2024 Oddspira. Wszelkie prawa zastrzeżone.',
+      copyright: '© 2026 Oddspira. Wszelkie prawa zastrzeżone.',
     },
     el: {
       tagline: 'Πιο έξυπνα στοιχήματα. Καλύτερα αποτελέσματα.',
@@ -202,7 +203,7 @@ export function Footer({
       responsible: 'Υπεύθυνο Παιχνίδι',
       affiliate: 'Πρόγραμμα Συνεργατών',
       followUs: 'Ακολουθήστε μας',
-      copyright: '© 2024 Oddspira. Με επιφύλαξη παντός δικαιώματος.',
+      copyright: '© 2026 Oddspira. Με επιφύλαξη παντός δικαιώματος.',
     },
     ro: {
       tagline: 'Pariuri mai inteligente. Rezultate mai bune.',
@@ -221,7 +222,7 @@ export function Footer({
       responsible: 'Joc Responsabil',
       affiliate: 'Program de Afiliere',
       followUs: 'Urmărește-ne',
-      copyright: '© 2024 Oddspira. Toate drepturile rezervate.',
+      copyright: '© 2026 Oddspira. Toate drepturile rezervate.',
     },
     ru: {
       tagline: 'Умные ставки. Лучшие результаты.',
@@ -240,7 +241,7 @@ export function Footer({
       responsible: 'Ответственная игра',
       affiliate: 'Партнерская программа',
       followUs: 'Мы в соцсетях',
-      copyright: '© 2024 Oddspira. Все права защищены.',
+      copyright: '© 2026 Oddspira. Все права защищены.',
     },
   };
 
@@ -480,8 +481,11 @@ export function Footer({
               </div>
             </div>
 
-            <div className="text-[11px] text-neutral-400 lg:text-right pt-2 lg:pt-5">
-              {t.copyright}
+            <div className="flex flex-col items-start lg:items-end gap-2 pt-2 lg:pt-3">
+              <PWAInstallButton language={language} compact />
+              <div className="text-[11px] text-neutral-400 lg:text-right">
+                {t.copyright}
+              </div>
             </div>
           </div>
         </div>

@@ -3,6 +3,7 @@ import { Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
 import { computePoissonMatrix } from '../utils/mathModels';
 import { ANALYSIS_I18N } from '../utils/analysisI18n';
+import { useOddsFormat } from '../utils/oddsFormat';
 
 interface MasterAnalysisDashboardProps {
   language: Language;
@@ -375,6 +376,7 @@ export function MasterAnalysisDashboard({
   onLogBet,
   onOpenMatch,
 }: MasterAnalysisDashboardProps) {
+  const { formatOdds } = useOddsFormat();
   const ui = ANALYSIS_I18N[language] || ANALYSIS_I18N.en;
 
   // Helper to build a unique league key and clear "Country · League" display label
@@ -2598,8 +2600,8 @@ export function MasterAnalysisDashboard({
                   language === 'bg'
                     ? 'Липсващи / Контузени Титуляри'
                     : 'Key Missing / Injured Starters',
-                hVal: homeStarOut ? '1 Starter Out (-18% xG)' : '0 Starters Out (100%)',
-                aVal: awayStarOut ? '1 Starter Out (-16% xG)' : '0 Starters Out (100%)',
+                hVal: homeStarOut ? '1 Starter Out (-18% xG)' : '0 Starters Out (Full XI)',
+                aVal: awayStarOut ? '1 Starter Out (-16% xG)' : '0 Starters Out (Full XI)',
                 pct: homeStarOut ? 38 : awayStarOut ? 68 : 55,
               },
             ];
@@ -2607,15 +2609,15 @@ export function MasterAnalysisDashboard({
             const noVigScanRows = [
               {
                 mkt: sim.bestCandidate.selection,
-                bookie: sim.bestCandidate.bookieOdds.toFixed(2),
-                fair: sim.bestCandidate.fairOdds.toFixed(2),
+                bookie: formatOdds(sim.bestCandidate.bookieOdds),
+                fair: formatOdds(sim.bestCandidate.fairOdds),
                 edge: `+${Math.max(2.1, sim.bestCandidate.ev).toFixed(1)}% EV`,
                 hot: true,
               },
               {
                 mkt: language === 'bg' ? 'Над 2.5 Общо Гола (Over 2.5)' : 'Over 2.5 Total Goals',
-                bookie: (activeMatch.bookmakerOdds.over25 || 1.92).toFixed(2),
-                fair: sim.poisson.fairOdds.over25.toFixed(2),
+                bookie: formatOdds(activeMatch.bookmakerOdds.over25 || 1.92),
+                fair: formatOdds(sim.poisson.fairOdds.over25),
                 edge: `${sim.over25Ev >= 0 ? '+' : ''}${sim.over25Ev.toFixed(1)}% EV`,
                 hot: sim.over25Ev > 2.0,
               },
@@ -2624,15 +2626,15 @@ export function MasterAnalysisDashboard({
                   language === 'bg'
                     ? 'BTTS — Гол/Гол (Двата отбора да отбележат)'
                     : 'BTTS — Both Teams To Score (Yes)',
-                bookie: (activeMatch.bookmakerOdds.bttsYes || 1.83).toFixed(2),
-                fair: sim.poisson.fairOdds.bttsYes.toFixed(2),
+                bookie: formatOdds(activeMatch.bookmakerOdds.bttsYes || 1.83),
+                fair: formatOdds(sim.poisson.fairOdds.bttsYes),
                 edge: `${sim.bttsYesEv >= 0 ? '+' : ''}${sim.bttsYesEv.toFixed(1)}% EV`,
                 hot: sim.bttsYesEv > 2.0,
               },
               {
                 mkt: `${activeMatch.homeTeam} -0.5 Asian Handicap`,
-                bookie: activeMatch.bookmakerOdds.home.toFixed(2),
-                fair: sim.poisson.fairOdds.home.toFixed(2),
+                bookie: formatOdds(activeMatch.bookmakerOdds.home),
+                fair: formatOdds(sim.poisson.fairOdds.home),
                 edge: `${sim.homeEv >= 0 ? '+' : ''}${sim.homeEv.toFixed(1)}% EV`,
                 hot: sim.homeEv > 2.0,
               },
@@ -2739,7 +2741,7 @@ export function MasterAnalysisDashboard({
                         </div>
                         <ul className="space-y-1.5 text-xs text-neutral-200">
                           <li>
-                            • Bookie Odds: {sim.bestCandidate.bookieOdds.toFixed(2)} | Model Win Prob:{' '}
+                            • Bookie Odds: {formatOdds(sim.bestCandidate.bookieOdds)} | Model Win Prob:{' '}
                             {(sim.bestCandidate.prob * 100).toFixed(0)}%
                           </li>
                           <li>• Half-Kelly Risk Protection Active</li>
@@ -2799,7 +2801,7 @@ export function MasterAnalysisDashboard({
                           <li>• 1-Click "+ Log Bet to Bankroll" from Analysis</li>
                           <li>• Tracks Closing Line Value (CLV) & Yield %</li>
                           <li className="text-amber-400 font-bold">
-                            ✓ 100% Transparent Full-Time Result Tracking
+                            ✓ Transparent Full-Time Result Tracking
                           </li>
                         </ul>
                       </div>

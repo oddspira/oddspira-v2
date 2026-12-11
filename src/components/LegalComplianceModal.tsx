@@ -190,8 +190,8 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                 </p>
                 <p>
                   {isBg
-                    ? 'Миналите резултати и положителният Closing Line Value (CLV) не гарантират бъдещи печалби. Спортните събития съдържат присъща стохастична дисперсия. Потребителят носи 100% лична отговорност за своите финансови решения.'
-                    : 'Past performance and positive Closing Line Value (CLV) do not guarantee future profits. Sports outcomes carry inherent stochastic variance. Users bear 100% sole responsibility for their own financial decisions.'}
+                    ? 'Миналите резултати и положителният Closing Line Value (CLV) не гарантират бъдещи печалби. Спортните събития съдържат присъща стохастична дисперсия. Потребителят носи пълна лична отговорност за своите финансови решения.'
+                    : 'Past performance and positive Closing Line Value (CLV) do not guarantee future profits. Sports outcomes carry inherent stochastic variance. Users bear sole personal responsibility for their own financial decisions.'}
                 </p>
               </div>
 
@@ -379,8 +379,8 @@ export const LegalComplianceModal: React.FC<LegalComplianceModalProps> = ({
                 </h3>
                 <p>
                   {isBg
-                    ? 'Справедливите коефициенти (Fair Odds) и вероятностите на Oddspira се изчисляват на 100% автоматично от нашите математически модели (Poisson, Dixon-Coles, Shin No-Vig) и никога не се манипулират в полза на който и да е букмейкър. Когато сравняваме коефициенти между букмейкъри, платформата може да съдържа партньорски връзки към лицензирани оператори.'
-                    : 'Oddspira Fair Odds and probabilities are 100% mathematically computed and are never altered to favor any bookmaker. Bookmaker comparison tables may include affiliate links to licensed operators.'}
+                    ? 'Справедливите коефициенти (Fair Odds) и вероятностите на Oddspira се изчисляват изцяло автоматично от нашите математически модели (Poisson, Dixon-Coles, Shin No-Vig) и никога не се манипулират в полза на който и да е букмейкър. Когато сравняваме коефициенти между букмейкъри, платформата може да съдържа партньорски връзки към лицензирани оператори.'
+                    : 'Oddspira Fair Odds and probabilities are computed entirely mathematically and are never altered to favor any bookmaker. Bookmaker comparison tables may include affiliate links to licensed operators.'}
                 </p>
               </div>
 
@@ -449,7 +449,7 @@ export const CookieConsentBanner: React.FC<{
   const isBg = language === 'bg';
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 z-40 max-w-5xl mx-auto rounded-2xl bg-[#0b0f19]/95 backdrop-blur-md border border-[#1e2d42] shadow-[0_15px_50px_rgba(0,0,0,0.85)] p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+    <div className="fixed bottom-20 md:bottom-4 left-3 right-3 sm:left-4 sm:right-4 z-40 max-w-5xl mx-auto rounded-2xl bg-[#08131A]/95 backdrop-blur-md border border-[#1e2d42] shadow-[0_15px_50px_rgba(0,0,0,0.85)] p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
       <div className="space-y-1 text-xs text-[#cbd5e1]">
         <div className="flex items-center gap-2">
           <span className="px-2 py-0.5 rounded bg-[#43f08a]/15 border border-[#43f08a]/40 text-[#43f08a] text-[10px] font-mono font-bold">

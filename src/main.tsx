@@ -33,6 +33,13 @@ if (typeof window !== 'undefined') {
     },
     true
   );
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/sw.js').catch(() => {
+        // Ignore service worker registration errors in restricted iframe/preview contexts
+      });
+    });
+  }
 }
 
 createRoot(document.getElementById('root')!).render(<AppView />);

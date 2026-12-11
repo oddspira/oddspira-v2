@@ -206,13 +206,13 @@ export function BrandLogo({
       {/* TYPOGRAPHIC WORDMARK - HIGH-END SWISS LUXURY FINTECH */}
       <div className="flex flex-col justify-center leading-none">
         <div className="flex items-baseline tracking-tight">
-          <span className="text-xl sm:text-2xl xl:text-3xl font-black text-white font-mono tracking-tight drop-shadow-sm group-hover:text-neutral-100 transition-colors">
+          <span className="text-lg sm:text-2xl xl:text-3xl font-black text-[#F8FAFC] font-mono tracking-tight drop-shadow-sm group-hover:text-white transition-colors">
             ODD
           </span>
-          <span className="text-xl sm:text-2xl xl:text-3xl font-black font-mono tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 via-teal-300 to-emerald-200 ml-0.5">
+          <span className="text-lg sm:text-2xl xl:text-3xl font-black font-mono tracking-tight text-[#2EE59D] ml-0.5">
             SPIRA
           </span>
-          <span className="text-emerald-400 font-mono text-lg sm:text-xl xl:text-2xl font-black ml-0.5">
+          <span className="text-[#2EE59D] font-mono text-base sm:text-xl xl:text-2xl font-black ml-0.5">
             ′
           </span>
         </div>
@@ -223,7 +223,7 @@ export function BrandLogo({
           </span>
         ) : showSubtitle ? (
           <div className="flex items-center gap-1.5 mt-1">
-            <span className="text-[10px] sm:text-[11px] font-mono font-bold tracking-[0.24em] text-emerald-400/90 uppercase">
+            <span className="text-[10px] sm:text-[11px] font-mono font-bold tracking-[0.24em] text-[#2EE59D]/90 uppercase">
               QUANTITATIVE SPORTS ANALYTICS
             </span>
           </div>

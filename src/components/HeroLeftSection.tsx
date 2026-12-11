@@ -192,6 +192,7 @@ export interface HeroLeftSectionProps {
   onFindMatches?: () => void;
   onLaunchSimulator?: () => void;
   onHowItWorks?: () => void;
+  onOpenSearch?: () => void;
   className?: string;
 }
 
@@ -201,15 +202,17 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
   onFindMatches,
   onLaunchSimulator,
   onHowItWorks,
+  onOpenSearch,
   className = '',
 }) => {
-  const t = heroTranslations[language] || heroTranslations.bg;
+  const t = heroTranslations[language] || heroTranslations.en;
+  const isBg = language === 'bg';
 
   return (
     <div className={`flex flex-col h-full justify-between ${className}`}>
       {/* 1. Header Badge */}
       {showBadge && (
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#10b981]/10 border border-[#10b981]/30 text-xs font-mono font-bold tracking-wider text-[#10b981] uppercase w-fit select-none mb-2.5">
+        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#2EE59D]/10 border border-[#2EE59D]/30 text-xs font-mono font-bold tracking-wider text-[#2EE59D] uppercase w-fit select-none mb-2.5">
           <span aria-hidden="true" className="text-sm">
             ⚙
           </span>
@@ -217,71 +220,94 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
         </div>
       )}
 
-      {/* Main Top Block: Title, Subtitle & 3 Action CTAs */}
+      {/* Main Top Block: Title, Subtitle, Search Trigger & Action CTAs */}
       <div className="flex flex-col">
-        {/* 2. Main Title (H1) - Tight bottom margin */}
+        {/* 2. Main Title (H1) — Solid #2EE59D accent (no bg-clip-text mobile bugs) */}
         <h1
-          className="text-3xl sm:text-4xl lg:text-[40px] xl:text-[44px] font-black tracking-tight text-[#f7f8fb] leading-[1.14] mb-2.5"
+          className="text-2xl sm:text-4xl lg:text-[40px] xl:text-[44px] font-black tracking-tight text-[#F8FAFC] leading-[1.14] mb-2.5"
           style={{ textWrap: 'balance' }}
         >
           {t.titlePrefix}{' '}
-          <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#10b981] via-[#34d399] to-[#6ee7b7]">
+          <span className="text-[#2EE59D]">
             {t.titleHighlight}
           </span>
         </h1>
 
-        {/* 3. Subtitle Paragraph - Exactly 2 lines across all languages (BG, EN, ES, DE) */}
-        <p className="text-sm sm:text-[15px] lg:text-base text-[#8f9cae] leading-relaxed max-w-2xl font-normal mb-3.5">
+        {/* 3. Subtitle Paragraph */}
+        <p className="text-sm sm:text-[15px] lg:text-base text-[#8f9cae] leading-relaxed max-w-2xl font-normal mb-4">
           {t.subtitle}
         </p>
 
-        {/* 4. Action Buttons - 1 Single Row across all languages on desktop with clean gap */}
-        <div className="flex items-center gap-2 sm:gap-2.5 lg:gap-3 mb-3 flex-wrap xl:flex-nowrap">
-          {/* CTA 1: Primary Emerald Gradient Button */}
+        {/* 4. Action Row: Solid High-Contrast Primary CTA + Quick Global Search Trigger */}
+        <div className="flex items-center gap-2 sm:gap-2.5 lg:gap-3 mb-3 flex-wrap">
+          {/* Primary CTA: Solid #2EE59D for 100% contrast on mobile & desktop */}
           <button
             type="button"
             onClick={onFindMatches}
-            className="group relative px-4 sm:px-4.5 lg:px-5 py-3 text-xs sm:text-[13px] font-bold text-[#070b11] bg-gradient-to-r from-[#10b981] via-[#34d399] to-[#059669] hover:from-[#34d399] hover:to-[#10b981] rounded-xl shadow-[0_0_20px_rgba(16,185,129,0.35)] hover:shadow-[0_0_28px_rgba(16,185,129,0.5)] transition-all duration-200 whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 shrink-0"
+            className="px-4 sm:px-5 py-3 text-xs sm:text-[13px] font-semibold text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] shrink-0"
           >
-            <span className="relative z-10">{t.cta1}</span>
+            <span>{t.cta1}</span>
           </button>
 
-          {/* CTA 2: Secondary Dark Slate Button with Border */}
+          {/* Quick Global Search Trigger */}
+          {onOpenSearch && (
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="px-3.5 sm:px-4 py-3 text-xs sm:text-[13px] font-medium text-[#cbd5e1] bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] hover:border-[#2EE59D]/55 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer flex items-center gap-2 active:scale-[0.98]"
+            >
+              <svg
+                className="w-4 h-4 text-[#2EE59D] shrink-0"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2.2"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <span>
+                {isBg ? 'Търси мач, отбор или лига...' : 'Search match, team or league...'}
+              </span>
+            </button>
+          )}
+
+          {/* Secondary Action */}
           <button
             type="button"
             onClick={onLaunchSimulator}
-            className="px-3.5 sm:px-4 lg:px-4.5 py-3 text-xs sm:text-[13px] font-bold text-[#f7f8fb] bg-[#0c1219] hover:bg-[#131b26] border border-[#1e293b] hover:border-[#10b981]/60 rounded-xl transition-all duration-200 whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 shadow-sm active:scale-95 shrink-0"
+            className="hidden sm:flex px-3.5 py-3 text-xs sm:text-[13px] font-semibold text-[#F8FAFC] bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] hover:border-[#2EE59D]/50 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer items-center justify-center gap-1.5 active:scale-[0.98] shrink-0"
           >
             <span>{t.cta2}</span>
           </button>
 
-          {/* CTA 3: Tertiary Discrete/Text Button */}
+          {/* Tertiary Action */}
           <button
             type="button"
             onClick={onHowItWorks}
-            className="px-2.5 sm:px-3 lg:px-3.5 py-3 text-xs sm:text-[13px] font-semibold text-[#8f9cae] hover:text-[#10b981] transition-colors duration-200 whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 group shrink-0"
+            className="hidden xl:flex px-2.5 py-3 text-xs sm:text-[13px] font-semibold text-[#8f9cae] hover:text-[#2EE59D] transition-colors duration-150 whitespace-nowrap cursor-pointer items-center justify-center gap-1.5 shrink-0"
           >
             <span>{t.cta3}</span>
           </button>
         </div>
       </div>
 
-      {/* 5. Indicators with Small Emerald Checkmarks - 1 Single Row Anchored Flush to the Bottom */}
-      <div className="mt-auto pt-2 flex items-center gap-y-2 gap-x-3.5 sm:gap-x-4 lg:gap-x-5 text-[11px] sm:text-xs font-mono text-[#8f9cae] flex-wrap xl:flex-nowrap whitespace-nowrap">
+      {/* 5. Indicators */}
+      <div className="mt-auto pt-1.5 flex items-center gap-y-1.5 gap-x-4 text-[11px] sm:text-xs font-mono text-[#8f9cae] flex-wrap">
         <div className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span className="text-[#10b981] font-bold" aria-hidden="true">
+          <span className="text-[#2EE59D] font-bold" aria-hidden="true">
             ✔
           </span>
           <span>{t.indicator1}</span>
         </div>
         <div className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span className="text-[#10b981] font-bold" aria-hidden="true">
+          <span className="text-[#2EE59D] font-bold" aria-hidden="true">
             ✔
           </span>
           <span>{t.indicator2}</span>
         </div>
         <div className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
-          <span className="text-[#10b981] font-bold" aria-hidden="true">
+          <span className="text-[#2EE59D] font-bold" aria-hidden="true">
             ✔
           </span>
           <span>{t.indicator3}</span>

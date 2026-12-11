@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
+import { useOddsFormat } from '../utils/oddsFormat';
 
 interface LiveMatchesBoardProps {
   language: Language;
@@ -899,6 +900,7 @@ export function LiveMatchesBoard({
   setActiveTab,
   onOpenMatch,
 }: LiveMatchesBoardProps) {
+  const { formatOdds } = useOddsFormat();
   const t = (DICT as Record<string, typeof DICT.en>)[language] || DICT.en;
 
   const droppingMarketLabels: Record<string, Record<string, string>> = {
@@ -2488,7 +2490,7 @@ export function LiveMatchesBoard({
                             1 · {featuredMatch.homeTeam}
                           </span>
                           <span className="text-sm font-black text-[#43f08a] mt-0.5 tabular-nums">
-                            {featuredMatch.bookmakerOdds.home.toFixed(2)}
+                            {formatOdds(featuredMatch.bookmakerOdds.home)}
                           </span>
                         </button>
 
@@ -2512,7 +2514,7 @@ export function LiveMatchesBoard({
                             X · {language === 'bg' ? 'Равенство' : 'Draw'}
                           </span>
                           <span className="text-sm font-black text-amber-300 mt-0.5 tabular-nums">
-                            {featuredMatch.bookmakerOdds.draw.toFixed(2)}
+                            {formatOdds(featuredMatch.bookmakerOdds.draw)}
                           </span>
                         </button>
 
@@ -2536,7 +2538,7 @@ export function LiveMatchesBoard({
                             2 · {featuredMatch.awayTeam}
                           </span>
                           <span className="text-sm font-black text-cyan-300 mt-0.5 tabular-nums">
-                            {featuredMatch.bookmakerOdds.away.toFixed(2)}
+                            {formatOdds(featuredMatch.bookmakerOdds.away)}
                           </span>
                         </button>
                       </div>
@@ -2791,7 +2793,7 @@ export function LiveMatchesBoard({
                       >
                         <span className="text-[#64748b]">1</span>
                         <span className="font-bold tabular-nums">
-                          {match.bookmakerOdds.home.toFixed(2)}
+                          {formatOdds(match.bookmakerOdds.home)}
                         </span>
                       </button>
 
@@ -2809,7 +2811,7 @@ export function LiveMatchesBoard({
                       >
                         <span className="text-[#64748b]">X</span>
                         <span className="font-bold tabular-nums">
-                          {match.bookmakerOdds.draw.toFixed(2)}
+                          {formatOdds(match.bookmakerOdds.draw)}
                         </span>
                       </button>
 
@@ -2827,7 +2829,7 @@ export function LiveMatchesBoard({
                       >
                         <span className="text-[#64748b]">2</span>
                         <span className="font-bold tabular-nums">
-                          {match.bookmakerOdds.away.toFixed(2)}
+                          {formatOdds(match.bookmakerOdds.away)}
                         </span>
                       </button>
 
@@ -3390,8 +3392,8 @@ export function LiveMatchesBoard({
                       {(detailMatch.fairOdds.homeProb * 100).toFixed(0)}% Fair
                     </span>
                   </div>
-                  <div className="text-lg font-mono font-black text-white mt-1 group-hover:text-[#43f08a]">
-                    @{detailMatch.bookmakerOdds.home.toFixed(2)}
+                  <div className="text-lg font-mono font-black text-white mt-1 group-hover:text-[#43f08a] tabular-nums">
+                    @{formatOdds(detailMatch.bookmakerOdds.home)}
                   </div>
                   <span className="text-[10px] text-[#43f08a] font-semibold mt-1 block">
                     {t.directMyBetsBtn}
@@ -3417,8 +3419,8 @@ export function LiveMatchesBoard({
                       {(detailMatch.fairOdds.drawProb * 100).toFixed(0)}% Fair
                     </span>
                   </div>
-                  <div className="text-lg font-mono font-black text-white mt-1 group-hover:text-[#43f08a]">
-                    @{detailMatch.bookmakerOdds.draw.toFixed(2)}
+                  <div className="text-lg font-mono font-black text-white mt-1 group-hover:text-[#43f08a] tabular-nums">
+                    @{formatOdds(detailMatch.bookmakerOdds.draw)}
                   </div>
                   <span className="text-[10px] text-[#43f08a] font-semibold mt-1 block">
                     {t.directMyBetsBtn}
@@ -3444,8 +3446,8 @@ export function LiveMatchesBoard({
                       {(detailMatch.fairOdds.awayProb * 100).toFixed(0)}% Fair
                     </span>
                   </div>
-                  <div className="text-lg font-mono font-black text-white mt-1 group-hover:text-[#43f08a]">
-                    @{detailMatch.bookmakerOdds.away.toFixed(2)}
+                  <div className="text-lg font-mono font-black text-white mt-1 group-hover:text-[#43f08a] tabular-nums">
+                    @{formatOdds(detailMatch.bookmakerOdds.away)}
                   </div>
                   <span className="text-[10px] text-[#43f08a] font-semibold mt-1 block">
                     {t.directMyBetsBtn}

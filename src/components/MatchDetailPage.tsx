@@ -1561,7 +1561,7 @@ const DICT = {
     trust2Sub: 'xG, моментум и Poisson',
     trust3Title: 'Персонални аларми',
     trust3Sub: 'Не изпускайте +EV стойност',
-    trust4Title: '100% Професионални модели',
+    trust4Title: 'Професионални модели',
     trust4Sub: 'Без скрити такси',
   },
   en: {
@@ -1631,7 +1631,7 @@ const DICT = {
     trust2Sub: 'xG, momentum & more',
     trust3Title: 'Custom alerts',
     trust3Sub: 'Never miss value',
-    trust4Title: '100% Free tools',
+    trust4Title: 'Free Quant Tools',
     trust4Sub: 'No hidden fees',
   },
   es: {
@@ -1701,7 +1701,7 @@ const DICT = {
     trust2Sub: 'xG, momentum y más',
     trust3Title: 'Alertas personalizadas',
     trust3Sub: 'Nunca pierdas valor',
-    trust4Title: 'Herramientas 100% gratis',
+    trust4Title: 'Herramientas gratis',
     trust4Sub: 'Sin cargos ocultos',
   },
   de: {
@@ -1771,7 +1771,7 @@ const DICT = {
     trust2Sub: 'xG, Momentum & mehr',
     trust3Title: 'Eigene Alarme',
     trust3Sub: 'Nie wieder Value verpassen',
-    trust4Title: '100% Kostenlose Tools',
+    trust4Title: 'Kostenlose Tools',
     trust4Sub: 'Keine versteckten Gebühren',
   },
   it: {
@@ -1841,7 +1841,7 @@ const DICT = {
     trust2Sub: 'xG, momentum e altro',
     trust3Title: 'Avvisi personalizzati',
     trust3Sub: 'Non perdere mai valore',
-    trust4Title: 'Strumenti 100% gratuiti',
+    trust4Title: 'Strumenti gratuiti',
     trust4Sub: 'Nessun costo nascosto',
   },
   pt: {
@@ -1911,7 +1911,7 @@ const DICT = {
     trust2Sub: 'xG, momentum e mais',
     trust3Title: 'Alertas personalizados',
     trust3Sub: 'Nunca perca valor',
-    trust4Title: 'Ferramentas 100% grátis',
+    trust4Title: 'Ferramentas grátis',
     trust4Sub: 'Sem taxas ocultas',
   },
   fr: {
@@ -1981,7 +1981,7 @@ const DICT = {
     trust2Sub: 'xG, momentum et plus',
     trust3Title: 'Alertes personnalisées',
     trust3Sub: 'Ne manquez aucune valeur',
-    trust4Title: 'Outils 100% gratuits',
+    trust4Title: 'Outils gratuits',
     trust4Sub: 'Aucun frais caché',
   },
   tr: {
@@ -2051,7 +2051,7 @@ const DICT = {
     trust2Sub: 'xG, momentum ve fazlası',
     trust3Title: 'Özel bildirimler',
     trust3Sub: 'Değeri asla kaçırmayın',
-    trust4Title: '%100 Ücretsiz araçlar',
+    trust4Title: 'Ücretsiz araçlar',
     trust4Sub: 'Gizli ücret yok',
   },
   pl: {
@@ -2121,7 +2121,7 @@ const DICT = {
     trust2Sub: 'xG, momentum i więcej',
     trust3Title: 'Własne alerty',
     trust3Sub: 'Nigdy nie przegap value',
-    trust4Title: 'W 100% darmowe narzędzia',
+    trust4Title: 'Darmowe narzędzia',
     trust4Sub: 'Brak ukrytych opłat',
   },
   el: {
@@ -2191,7 +2191,7 @@ const DICT = {
     trust2Sub: 'xG, μομέντουμ & άλλα',
     trust3Title: 'Προσωπικές ειδοποιήσεις',
     trust3Sub: 'Μη χάσετε ποτέ αξία',
-    trust4Title: '100% Δωρεάν εργαλεία',
+    trust4Title: 'Δωρεάν εργαλεία',
     trust4Sub: 'Χωρίς κρυφές χρεώσεις',
   },
   ro: {
@@ -2261,7 +2261,7 @@ const DICT = {
     trust2Sub: 'xG, momentum și altele',
     trust3Title: 'Alerte personalizate',
     trust3Sub: 'Nu rata niciodată valoarea',
-    trust4Title: 'Instrumente 100% gratuite',
+    trust4Title: 'Instrumente gratuite',
     trust4Sub: 'Fără costuri ascunse',
   },
   ru: {
@@ -2331,7 +2331,7 @@ const DICT = {
     trust2Sub: 'xG, моментум и Poisson',
     trust3Title: 'Персональные алерты',
     trust3Sub: 'Не упускайте +EV перевес',
-    trust4Title: '100% Бесплатные модели',
+    trust4Title: 'Бесплатные модели',
     trust4Sub: 'Без скрытых платежей',
   },
 };

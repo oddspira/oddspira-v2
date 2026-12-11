@@ -136,7 +136,7 @@ export function ArchitectureModal({
                 Cloudflare Pages Deployment via Wrangler CLI
               </h4>
               <p className="text-neutral-400">
-                Zero cold starts, global edge network, and guaranteed fast loading even under heavy live football traffic:
+                Zero cold starts, global edge network, and consistently fast loading even under heavy live football traffic:
               </p>
               
               <div className="p-4 rounded-lg bg-neutral-900 border border-neutral-800 space-y-3">

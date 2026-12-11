@@ -628,7 +628,7 @@ export const JoinOddspiraModal: React.FC<JoinOddspiraModalProps> = ({
                 : mode === 'login'
                 ? t.loginTitle
                 : t.forgotTitle}{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#43f08a] to-[#70f7a7]">
+              <span className="text-[#2EE59D]">
                 Oddspira
               </span>
             </h3>

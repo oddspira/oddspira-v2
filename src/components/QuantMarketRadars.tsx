@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Language, Match } from '../types';
 import { poissonPMF } from '../utils/mathModels';
+import { useOddsFormat } from '../utils/oddsFormat';
 
 interface DroppingOddRow {
   id: number;
@@ -122,6 +123,7 @@ export function QuantMarketRadars({
   refereeName,
   onLogBet,
 }: QuantMarketRadarsProps) {
+  const { formatOdds } = useOddsFormat();
   const [activeRadarTab, setActiveRadarTab] = useState<'drops' | 'bookmakers' | 'props'>('drops');
   const [drops, setDrops] = useState<DroppingOddRow[]>(FALLBACK_DROPS);
 
@@ -477,19 +479,19 @@ export function QuantMarketRadars({
                       <span className="text-[#43f08a] font-bold">{d.selection}</span>
                       <div className="text-[10px] text-[#8f9cae]">{d.market}</div>
                     </td>
-                    <td className="py-2.5 px-2 text-right text-[#64748b] line-through">
-                      {d.openingOdds.toFixed(2)}
+                    <td className="py-2.5 px-2 text-right text-[#64748b] line-through tabular-nums">
+                      {formatOdds(d.openingOdds)}
                     </td>
-                    <td className="py-2.5 px-2 text-right font-black text-white">
-                      {d.currentOdds.toFixed(2)}
+                    <td className="py-2.5 px-2 text-right font-black text-white tabular-nums">
+                      {formatOdds(d.currentOdds)}
                     </td>
-                    <td className="py-2.5 px-2 text-right">
+                    <td className="py-2.5 px-2 text-right tabular-nums">
                       <span className="px-2 py-0.5 rounded bg-amber-500/15 border border-amber-400/40 text-amber-300 font-bold">
                         ▼ {d.dropPercent.toFixed(1)}%
                       </span>
                     </td>
-                    <td className="py-2.5 px-2 text-right">
-                      <span className="text-[#93c5fd]">@{d.fairOdds.toFixed(2)}</span>{' '}
+                    <td className="py-2.5 px-2 text-right tabular-nums">
+                      <span className="text-[#93c5fd]">@{formatOdds(d.fairOdds)}</span>{' '}
                       <strong className="text-[#43f08a]">(+{d.edgePercent.toFixed(1)}%)</strong>
                     </td>
                     <td className="py-2.5 px-2">
@@ -560,7 +562,7 @@ export function QuantMarketRadars({
                   <tr key={b.name} className="hover:bg-[#11192a]">
                     <td className="py-2.5 pr-3 font-sans font-bold text-white">{b.name}</td>
                     <td className="py-2.5 px-2 text-[10px] text-[#8f9cae]">{b.tag}</td>
-                    <td className="py-2.5 px-2 text-center">
+                    <td className="py-2.5 px-2 text-center tabular-nums">
                       <span
                         className={`px-2 py-0.5 rounded font-bold ${
                           b.home === bookmakerMatrix.maxHome
@@ -568,10 +570,10 @@ export function QuantMarketRadars({
                             : 'text-white'
                         }`}
                       >
-                        {b.home.toFixed(2)}
+                        {formatOdds(b.home)}
                       </span>
                     </td>
-                    <td className="py-2.5 px-2 text-center">
+                    <td className="py-2.5 px-2 text-center tabular-nums">
                       <span
                         className={`px-2 py-0.5 rounded font-bold ${
                           b.draw === bookmakerMatrix.maxDraw
@@ -579,10 +581,10 @@ export function QuantMarketRadars({
                             : 'text-white'
                         }`}
                       >
-                        {b.draw.toFixed(2)}
+                        {formatOdds(b.draw)}
                       </span>
                     </td>
-                    <td className="py-2.5 px-2 text-center">
+                    <td className="py-2.5 px-2 text-center tabular-nums">
                       <span
                         className={`px-2 py-0.5 rounded font-bold ${
                           b.away === bookmakerMatrix.maxAway
@@ -590,10 +592,10 @@ export function QuantMarketRadars({
                             : 'text-white'
                         }`}
                       >
-                        {b.away.toFixed(2)}
+                        {formatOdds(b.away)}
                       </span>
                     </td>
-                    <td className="py-2.5 px-2 text-center">
+                    <td className="py-2.5 px-2 text-center tabular-nums">
                       <span
                         className={`px-2 py-0.5 rounded font-bold ${
                           b.over25 === bookmakerMatrix.maxOver25
@@ -601,10 +603,10 @@ export function QuantMarketRadars({
                             : 'text-[#cbd5e1]'
                         }`}
                       >
-                        {b.over25.toFixed(2)}
+                        {formatOdds(b.over25)}
                       </span>
                     </td>
-                    <td className="py-2.5 px-2 text-center">
+                    <td className="py-2.5 px-2 text-center tabular-nums">
                       <span
                         className={`px-2 py-0.5 rounded font-bold ${
                           b.corners95 === bookmakerMatrix.maxCorners
@@ -612,7 +614,7 @@ export function QuantMarketRadars({
                             : 'text-[#cbd5e1]'
                         }`}
                       >
-                        {b.corners95.toFixed(2)}
+                        {formatOdds(b.corners95)}
                       </span>
                     </td>
                     <td className="py-2.5 pl-2 text-right text-amber-300 font-bold">{b.vig}%</td>
@@ -654,17 +656,17 @@ export function QuantMarketRadars({
                 >
                   <div>
                     <strong className="text-white">{cl.line}</strong>
-                    <div className="text-[10px] text-[#8f9cae]">
-                      Model Prob: {cl.prob}% • Fair: @{cl.fairOdds}
+                    <div className="text-[10px] text-[#8f9cae] tabular-nums">
+                      Model Prob: {cl.prob}% • Fair: @{formatOdds(cl.fairOdds)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span
-                      className={`font-bold ${
+                      className={`font-bold tabular-nums ${
                         cl.edge >= 0 ? 'text-[#43f08a]' : 'text-[#f87171]'
                       }`}
                     >
-                      @{cl.marketOdds} ({cl.edge >= 0 ? `+${cl.edge}%` : `${cl.edge}%`})
+                      @{formatOdds(cl.marketOdds)} ({cl.edge >= 0 ? `+${cl.edge}%` : `${cl.edge}%`})
                     </span>
                     <button
                       type="button"
@@ -705,17 +707,17 @@ export function QuantMarketRadars({
                 >
                   <div>
                     <strong className="text-white">{cd.line}</strong>
-                    <div className="text-[10px] text-[#8f9cae]">
-                      Model Prob: {cd.prob}% • Fair: @{cd.fairOdds}
+                    <div className="text-[10px] text-[#8f9cae] tabular-nums">
+                      Model Prob: {cd.prob}% • Fair: @{formatOdds(cd.fairOdds)}
                     </div>
                   </div>
                   <div className="flex items-center gap-2.5">
                     <span
-                      className={`font-bold ${
+                      className={`font-bold tabular-nums ${
                         cd.edge >= 0 ? 'text-[#43f08a]' : 'text-[#f87171]'
                       }`}
                     >
-                      @{cd.marketOdds} ({cd.edge >= 0 ? `+${cd.edge}%` : `${cd.edge}%`})
+                      @{formatOdds(cd.marketOdds)} ({cd.edge >= 0 ? `+${cd.edge}%` : `${cd.edge}%`})
                     </span>
                     <button
                       type="button"

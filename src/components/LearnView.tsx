@@ -63,7 +63,7 @@ export const LearnView: React.FC<LearnViewProps> = ({ language = 'bg', setActive
 
             <h1 className="text-3xl sm:text-4xl lg:text-5xl font-black text-white tracking-tight leading-[1.12]">
               {ui.heroTitlePrefix}{' '}
-              <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#43f08a] via-[#34d399] to-[#6ee7b7]">
+              <span className="text-[#2EE59D]">
                 {ui.heroTitleHighlight}
               </span>
             </h1>

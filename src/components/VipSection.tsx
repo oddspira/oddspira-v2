@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Language } from '../types';
 import { VIP_I18N } from '../utils/vipI18n';
+import { useOddsFormat } from '../utils/oddsFormat';
 
 interface VerifiedRecord {
   id: number;
@@ -149,6 +150,7 @@ const FALLBACK_CURVE: MonthlyPoint[] = [
 ];
 
 export function VipSection({ language }: { language: Language }) {
+  const { formatOddsWithAt } = useOddsFormat();
   const t = VIP_I18N[language] || VIP_I18N.bg;
 
   const [records, setRecords] = useState<VerifiedRecord[]>(FALLBACK_RECORDS);
@@ -387,8 +389,8 @@ export function VipSection({ language }: { language: Language }) {
             <span className="text-2xl font-extrabold text-white font-mono tabular-nums mt-1 block">
               1,428
             </span>
-            <span className="text-[10px] font-mono text-emerald-400 mt-1 block">
-              100% Pre-Match Timestamped
+            <span className="text-[10px] font-mono text-[#2EE59D] mt-1 block">
+              Pre-Match Timestamped (SHA-256)
             </span>
           </div>
 
@@ -562,14 +564,14 @@ export function VipSection({ language }: { language: Language }) {
                     +{rec.clvPercent.toFixed(1)}% CLV
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono">
-                  <div className="bg-[#080d15] rounded-lg px-2.5 py-1.5 border border-emerald-500/30 flex items-center justify-between">
+                <div className="grid grid-cols-2 gap-2 text-[11px] font-mono tabular-nums">
+                  <div className="bg-[#080d15] rounded-lg px-2.5 py-1.5 border border-[#2EE59D]/30 flex items-center justify-between">
                     <span className="text-neutral-400">{t.colEntryOdds}:</span>
-                    <strong className="text-emerald-400">@{rec.entryOdds.toFixed(2)}</strong>
+                    <strong className="text-[#2EE59D]">{formatOddsWithAt(rec.entryOdds)}</strong>
                   </div>
                   <div className="bg-[#080d15] rounded-lg px-2.5 py-1.5 border border-white/10 flex items-center justify-between">
                     <span className="text-neutral-400">{t.colClosingOdds}:</span>
-                    <strong className="text-white">@{rec.pinnacleClosingOdds.toFixed(2)}</strong>
+                    <strong className="text-white">{formatOddsWithAt(rec.pinnacleClosingOdds)}</strong>
                   </div>
                 </div>
               </div>
@@ -971,10 +973,10 @@ export function VipSection({ language }: { language: Language }) {
                     </span>
                   </td>
                   <td className="py-3 px-3 font-bold text-white tabular-nums">
-                    @{rec.entryOdds.toFixed(2)}
+                    {formatOddsWithAt(rec.entryOdds)}
                   </td>
                   <td className="py-3 px-3 text-neutral-300 tabular-nums">
-                    @{rec.pinnacleClosingOdds.toFixed(2)}
+                    {formatOddsWithAt(rec.pinnacleClosingOdds)}
                   </td>
                   <td className="py-3 px-3">
                     <span className="px-2 py-0.5 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 font-bold tabular-nums">
@@ -1066,8 +1068,8 @@ export function VipSection({ language }: { language: Language }) {
             <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-white font-mono">{t.tierProName}</h3>
-                <span className="text-[10px] font-mono font-bold text-[#04120a] bg-emerald-400 px-2 py-0.5 rounded">
-                  EARLY ACCESS • 100% FREE
+                <span className="text-[10px] font-mono font-bold text-[#08131A] bg-[#2EE59D] px-2 py-0.5 rounded">
+                  FREE EARLY ACCESS
                 </span>
               </div>
               <div>
@@ -1115,35 +1117,35 @@ export function VipSection({ language }: { language: Language }) {
             <div className="space-y-4">
               <div className="flex items-center justify-between gap-2">
                 <h3 className="text-base font-bold text-white font-mono">{t.tierVipName}</h3>
-                <span className="text-[10px] font-mono font-bold text-emerald-300 bg-emerald-500/20 border border-emerald-400/40 px-2 py-0.5 rounded">
-                  EARLY ACCESS • 100% FREE
+                <span className="text-[10px] font-mono font-bold text-[#2EE59D] bg-[#2EE59D]/15 border border-[#2EE59D]/40 px-2 py-0.5 rounded">
+                  FREE EARLY ACCESS
                 </span>
               </div>
               <div>
                 <div className="flex items-baseline gap-2 font-mono tabular-nums">
-                  <span className="text-3xl font-extrabold text-emerald-400">€0</span>
+                  <span className="text-3xl font-extrabold text-[#2EE59D]">€0</span>
                   <span className="text-sm text-neutral-500 line-through">€49/{t.perMonth}</span>
-                  <span className="text-xs font-bold text-emerald-300">
+                  <span className="text-xs font-bold text-[#2EE59D]">
                     ({language === 'bg' ? 'Безплатно в момента' : 'Free Early Access'})
                   </span>
                 </div>
                 <p className="text-xs text-neutral-300 mt-1">{t.tierVipDesc}</p>
               </div>
-              <ul className="space-y-2 text-xs text-white font-mono pt-3 border-t border-emerald-500/30">
+              <ul className="space-y-2 text-xs text-white font-mono pt-3 border-t border-[#2EE59D]/30">
                 <li className="flex items-center gap-2">
-                  <span className="text-emerald-400">⚡</span>
+                  <span className="text-[#2EE59D]">⚡</span>
                   <span>Instant Private Telegram &amp; Discord Bot</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="text-emerald-400">🔥</span>
+                  <span className="text-[#2EE59D]">🔥</span>
                   <span>Auto-Push on &gt;5% EV High-Edge Signals</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="text-emerald-400">📋</span>
+                  <span className="text-[#2EE59D]">📋</span>
                   <span>T-60 Confirmed Lineups &amp; λ Recalculation</span>
                 </li>
                 <li className="flex items-center gap-2">
-                  <span className="text-emerald-400">📉</span>
+                  <span className="text-[#2EE59D]">📉</span>
                   <span>Pinnacle Steam Move &amp; Dropping Odds Alerts</span>
                 </li>
               </ul>
@@ -1152,7 +1154,7 @@ export function VipSection({ language }: { language: Language }) {
               <button
                 type="button"
                 onClick={() => handleStripeCheckout('vip', `${t.tierVipName} (Early Access €0)`)}
-                className="w-full py-2.5 rounded-xl text-xs font-mono font-bold text-[#04120a] bg-gradient-to-r from-emerald-400 to-teal-300 hover:from-emerald-300 hover:to-teal-200 transition-all cursor-pointer shadow-lg shadow-emerald-500/20"
+                className="w-full py-2.5 rounded-xl text-xs font-mono font-semibold text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] transition-colors cursor-pointer"
               >
                 {language === 'bg'
                   ? 'Активирай VIP Безплатно (€0 — Early Access)'

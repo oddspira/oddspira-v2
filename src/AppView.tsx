@@ -34,6 +34,9 @@ import { QuickRadar48h } from './components/QuickRadar48h';
 import { QuantMarketRadars } from './components/QuantMarketRadars';
 import { DailyRecapPage } from './components/DailyRecapPage';
 import { Footer } from './components/Footer';
+import { OddsFormatProvider } from './utils/oddsFormat';
+import { MobileBottomNav } from './components/MobileBottomNav';
+import { SectionPairSwitcher } from './components/SectionPairSwitcher';
 
 const SUPPORTED_LANGUAGES: readonly Language[] = [
   'bg',
@@ -904,8 +907,9 @@ export default function AppView() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[#070b11] text-[#f7f8fb] selection:bg-[#43f08a] selection:text-[#070b11] font-sans antialiased">
-      {/* Top Bar with user-specified menu order and aesthetics */}
+    <OddsFormatProvider>
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[#08131A] text-[#F8FAFC] selection:bg-[#2EE59D] selection:text-[#08131A] font-sans antialiased">
+      {/* Top Bar */}
       <Header
         activeTab={activeTab}
         setActiveTab={handleTabChange}
@@ -926,11 +930,19 @@ export default function AppView() {
           language={language}
           setActiveTab={handleTabChange}
           onOpenArchitecture={() => setIsArchitectureOpen(true)}
+          onOpenSearch={() => setIsSearchOpen(true)}
         />
       )}
 
-      {/* Primary Workspace Viewport (Identical max-w-[1440px] container matching Hero and Navbar) */}
-      <main className="flex-1 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6 w-full min-w-0">
+      {/* Primary Workspace Viewport (extra bottom padding on mobile for fixed MobileBottomNav) */}
+      <main className="flex-1 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:pb-8 w-full min-w-0">
+        {!activeDetailMatch && !selectedTeam && !selectedPlayer && (
+          <SectionPairSwitcher
+            activeTab={activeTab}
+            setActiveTab={handleTabChange}
+            language={language}
+          />
+        )}
         {/* Main Section Content */}
         <div>
           {/* Dedicated Player Profile Page when any player is clicked or searched */}
@@ -1161,8 +1173,8 @@ export default function AppView() {
 
       {/* Toast Notification */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 px-4 py-3 rounded-xl bg-[#0c1612] border border-[#43f08a] text-[#43f08a] text-xs font-mono shadow-2xl animate-fade-in flex items-center gap-2.5">
-          <span className="w-2 h-2 rounded-full bg-[#43f08a] animate-ping" />
+        <div className="fixed bottom-20 md:bottom-6 right-4 md:right-6 z-50 px-4 py-3 rounded-xl bg-[#0B1923] border border-[#2EE59D] text-[#2EE59D] text-xs font-mono shadow-2xl animate-fade-in flex items-center gap-2.5">
+          <span className="w-2 h-2 rounded-full bg-[#2EE59D] animate-ping" />
           <span>{toastMessage}</span>
         </div>
       )}
@@ -1174,6 +1186,14 @@ export default function AppView() {
         onOpenArchitecture={() => setIsArchitectureOpen(true)}
         onOpenLegal={(tab) => setLegalModalTab(tab)}
       />
+
+      {/* Mobile Fixed Thumb-Zone Bottom Navigation Bar */}
+      <MobileBottomNav
+        activeTab={activeTab}
+        setActiveTab={handleTabChange}
+        language={language}
+      />
     </div>
+    </OddsFormatProvider>
   );
 }

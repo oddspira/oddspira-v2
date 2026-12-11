@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ActiveTab, Language } from '../types';
 import { CheckCircle2, AlertTriangle, Clock, ShieldCheck, ArrowRight, Activity } from 'lucide-react';
+import { useOddsFormat } from '../utils/oddsFormat';
 
 interface TelegramSignalRow {
   id: number;
@@ -63,6 +64,7 @@ function normalizeMarketLabel(raw: string): string {
 }
 
 export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) {
+  const { formatOddsWithAt } = useOddsFormat();
   const isBg = language === 'bg';
   const [signals, setSignals] = useState<TelegramSignalRow[]>([]);
   const [auditRecords, setAuditRecords] = useState<VerifiedAuditRow[]>([]);
@@ -341,8 +343,8 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
                         </div>
                       </td>
                       <td className="py-2.5 px-2 font-mono tabular-nums text-[#F8FAFC]">
-                        <div>@{sig.bookmakerOdds.toFixed(2)}</div>
-                        <div className="text-[10px] text-[#94a3b8]">Fair @{sig.fairOdds.toFixed(2)}</div>
+                        <div>{formatOddsWithAt(sig.bookmakerOdds)}</div>
+                        <div className="text-[10px] text-[#94a3b8]">Fair {formatOddsWithAt(sig.fairOdds)}</div>
                       </td>
                       <td className="py-2.5 px-2 font-mono font-bold tabular-nums text-[#F8FAFC]">
                         {sig.finalScore || (sig.status === 'PENDING' ? '—' : 'FT')}
@@ -419,7 +421,7 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
                       </td>
                       <td className="py-2 px-2 text-[#cbd5e1]">{rec.selection}</td>
                       <td className="py-2 px-2 text-[#F8FAFC]">
-                        @{Number(rec.entryOdds).toFixed(2)} → @{Number(rec.pinnacleClosingOdds).toFixed(2)}
+                        {formatOddsWithAt(Number(rec.entryOdds))} → {formatOddsWithAt(Number(rec.pinnacleClosingOdds))}
                       </td>
                       <td className="py-2 px-2 text-[#2EE59D] font-bold">
                         +{Number(rec.clvPercent).toFixed(1)}%

@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActiveTab, Language, Match } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { UserProfile } from './JoinOddspiraModal';
+import { useOddsFormat, OddsFormat } from '../utils/oddsFormat';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -17,6 +19,8 @@ interface HeaderProps {
   onOpenMatch?: (match: Match) => void;
 }
 
+type DropdownGroup = 'radar' | 'matches' | 'terminal' | 'verified';
+
 export function Header({
   activeTab,
   setActiveTab,
@@ -30,7 +34,11 @@ export function Header({
   matches = [],
   onOpenMatch,
 }: HeaderProps) {
+  const { format: oddsFormat, setFormat: setOddsFormat, formatOdds } = useOddsFormat();
+  const [openDropdown, setOpenDropdown] = useState<DropdownGroup | null>(null);
   const [isAlertsOpen, setIsAlertsOpen] = useState(false);
+  const navRef = useRef<HTMLDivElement | null>(null);
+
   const [readAlertIds, setReadAlertIds] = useState<string[]>(() => {
     try {
       const saved = localStorage.getItem('oddspira_read_alerts_v1');
@@ -40,7 +48,29 @@ export function Header({
     }
   });
 
-  // Build real notifications from live matches and +EV signals in today's feed
+  useEffect(() => {
+    const onDocClick = (e: MouseEvent) => {
+      if (navRef.current && !navRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setOpenDropdown(null);
+        setIsAlertsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onDocClick);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, []);
+
+  const isBg = language === 'bg';
+
+  // Build live notifications from active matches and +EV signals
   const liveNotifications = matches
     .filter((m) => m.status === 'LIVE' || Boolean(m.valueBetDetected))
     .slice(0, 6)
@@ -53,8 +83,12 @@ export function Header({
           : sel === 'away'
           ? `2 (${m.awayTeam})`
           : sel === 'draw'
-          ? 'Равенство (X)'
-          : 'Над 2.5 Гола';
+          ? isBg
+            ? 'Равенство (X)'
+            : 'Draw (X)'
+          : isBg
+          ? 'Над 2.5 Гола'
+          : 'Over 2.5 Goals';
       const baseOver25Fair =
         m.fairOdds.fairOver25Odds || Number((1 / Math.max(0.2, m.fairOdds.over25Prob)).toFixed(2));
       const pickOdd =
@@ -72,12 +106,14 @@ export function Header({
         id: `alert-${m.id}-${m.homeScore}-${m.awayScore}`,
         matchObj: m,
         tag: isLive
-          ? `🟢 НА ЖИВО ${m.minute || 1}' (${m.homeScore} - ${m.awayScore})`
-          : `⚡ +${ev.toFixed(1)}% +EV СИГНАЛ`,
+          ? `${isBg ? 'НА ЖИВО' : 'LIVE'} ${m.minute || 1}' (${m.homeScore} - ${m.awayScore})`
+          : `+${ev.toFixed(1)}% +EV`,
         match: `${m.homeTeam} vs ${m.awayTeam}`,
         league: m.league,
-        pick: `${pickName} · Коеф. @${pickOdd.toFixed(2)} (Справедлив @${fairOdd.toFixed(2)})`,
-        time: isLive ? 'Сега' : m.startTime,
+        pick: isBg
+          ? `${pickName} · Коеф. ${formatOdds(pickOdd)} (Fair ${formatOdds(fairOdd)})`
+          : `${pickName} · Odds ${formatOdds(pickOdd)} (Fair ${formatOdds(fairOdd)})`,
+        time: isLive ? (isBg ? 'Сега' : 'Now') : m.startTime,
       };
     });
 
@@ -109,580 +145,551 @@ export function Header({
       return next;
     });
   };
+
   const handleGoHome = () => {
+    setOpenDropdown(null);
     setActiveTab('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const isLiveActive = activeTab === 'live' || activeTab === 'matches';
-  const isCompetitionsActive = activeTab === 'competitions';
-  const isAnalysisActive = activeTab === 'analysis' || activeTab === 'poisson';
+  const navigateTo = (tab: ActiveTab) => {
+    setOpenDropdown(null);
+    setActiveTab(tab);
+  };
+
+  const cycleOddsFormat = () => {
+    const order: OddsFormat[] = ['DEC', 'US', 'UK'];
+    const idx = order.indexOf(oddsFormat);
+    setOddsFormat(order[(idx + 1) % order.length]);
+  };
+
+  // Active group detection for the 5 core sections
+  const isRadarActive = activeTab === 'radar-48h' || activeTab === 'dropping-odds';
+  const isMatchesActive =
+    activeTab === 'live' || activeTab === 'matches' || activeTab === 'competitions';
+  const isTerminalActive =
+    activeTab === 'analysis' ||
+    activeTab === 'poisson' ||
+    activeTab === 'tools' ||
+    activeTab === 'calculators';
+  const isVerifiedActive = activeTab === 'recap' || activeTab === 'vip';
   const isBetsActive = activeTab === 'bets' || activeTab === 'bankroll';
-  const isToolsActive = activeTab === 'tools' || activeTab === 'calculators';
   const isLearnActive = activeTab === 'learn';
 
-  const navDict: Record<
-    Language,
-    {
-      tagline: string;
-      live: string;
-      competitions: string;
-      analysis: string;
-      bets: string;
-      tools: string;
-      learn: string;
-      search: string;
-      logout: string;
-      homeTitle: string;
-      searchTitle: string;
-      alertsTitle: string;
-      markRead: string;
-      noAlerts: string;
-    }
+  const t = isBg
+    ? {
+        tagline: 'Количествен футболен анализ & No-Vig радар',
+        radar: 'Радар',
+        radar48h: '48-Hour Quick Radar',
+        radar48hSub: 'Топ серии L10, Poisson вероятности & Data Traps',
+        droppingOdds: 'Dropping Odds',
+        droppingOddsSub: 'Рязко движение на линии и Sharp потоци',
+        matches: 'Мачове',
+        liveFixtures: 'На живо & Програма',
+        liveFixturesSub: 'Резултати в реално време и +EV филтри',
+        leagues: 'Лиги & Класирания',
+        leaguesSub: 'Топ европейски и световни първенства',
+        terminal: 'Терминал',
+        masterAnalysis: 'Master Analysis',
+        masterAnalysisSub: 'Bivariate Poisson, Dixon-Coles & Shin No-Vig',
+        calculators: '5 Quant Калкулатора',
+        calculatorsSub: 'No-Vig, EV, Kelly, Parlay & Monte Carlo',
+        verified: 'Верифицирани',
+        dailyRecap: '24ч Дневен Одит',
+        dailyRecapSub: 'Пълна прозрачност с FT резултати (HIT & MISS)',
+        trackRecordVip: 'Track Record & VIP',
+        trackRecordVipSub: 'Пълен архив на модела и Telegram канал',
+        myBets: 'Залози',
+        guides: 'Ръководства',
+        search: 'Търсене',
+        logout: 'Изход',
+        login: 'Вход',
+        homeTitle: 'Oddspira — Начална страница',
+        searchTitle: 'Търсене на мач, отбор или играч',
+        alertsTitle: 'ИЗВЕСТИЯ НА ЖИВО & +EV СИГНАЛИ',
+        markRead: 'Прочетени ✓',
+        noAlerts: 'Няма нови известия в момента.',
+        oddsTitle: 'Формат на коефициентите (DEC / US / UK)',
+      }
+    : {
+        tagline: 'Quantitative Football Analytics & No-Vig Radar',
+        radar: 'Radar',
+        radar48h: '48-Hour Quick Radar',
+        radar48hSub: 'Top L10 streaks, Poisson probabilities & Data Traps',
+        droppingOdds: 'Dropping Odds',
+        droppingOddsSub: 'Sharp line movement & market anomalies',
+        matches: 'Matches',
+        liveFixtures: 'Live & Fixtures',
+        liveFixturesSub: 'Real-time scores, xG & +EV filters',
+        leagues: 'Leagues & Standings',
+        leaguesSub: 'Global competitions & league tables',
+        terminal: 'Terminal',
+        masterAnalysis: 'Master Analysis',
+        masterAnalysisSub: 'Bivariate Poisson, Dixon-Coles & Shin No-Vig',
+        calculators: '5 Quant Calculators',
+        calculatorsSub: 'No-Vig, EV, Kelly, Parlay & Monte Carlo',
+        verified: 'Verified',
+        dailyRecap: '24h Daily Recap',
+        dailyRecapSub: 'Full FT transparency: every HIT & MISS logged',
+        trackRecordVip: 'Track Record & VIP',
+        trackRecordVipSub: 'Full verified archive & Telegram feed',
+        myBets: 'My Bets',
+        guides: 'Guides',
+        search: 'Search',
+        logout: 'Log out',
+        login: 'Sign in',
+        homeTitle: 'Oddspira — Home',
+        searchTitle: 'Search matches, teams or players',
+        alertsTitle: 'LIVE ALERTS & +EV SIGNALS',
+        markRead: 'Mark read ✓',
+        noAlerts: 'No new alerts right now.',
+        oddsTitle: 'Odds Format (DEC / US / UK)',
+      };
+
+  const dropdownMenus: Record<
+    DropdownGroup,
+    { label: string; isActive: boolean; items: { tab: ActiveTab; title: string; sub: string; badge?: string }[] }
   > = {
-    bg: {
-      tagline: 'По-умни залози. По-добри резултати.',
-      live: 'На живо',
-      competitions: 'Състезания',
-      analysis: 'Анализ',
-      bets: 'Моите залози',
-      tools: 'Инструменти',
-      learn: 'Научи',
-      search: 'Търсене',
-      logout: 'Изход',
-      homeTitle: 'Oddspira — Начална страница',
-      searchTitle: 'Търсене на мач, отбор или футболист',
-      alertsTitle: '⚡ ИЗВЕСТИЯ НА ЖИВО & +EV СИГНАЛИ',
-      markRead: 'Прочетени ✓',
-      noAlerts: 'Няма нови известия в момента.',
+    radar: {
+      label: t.radar,
+      isActive: isRadarActive,
+      items: [
+        { tab: 'radar-48h', title: t.radar48h, sub: t.radar48hSub, badge: '48H' },
+        { tab: 'dropping-odds', title: t.droppingOdds, sub: t.droppingOddsSub, badge: 'SHARP' },
+      ],
     },
-    en: {
-      tagline: 'Smarter bets. Better results.',
-      live: 'Live',
-      competitions: 'Leagues',
-      analysis: 'Analysis',
-      bets: 'My Bets',
-      tools: 'Tools',
-      learn: 'Guides',
-      search: 'Search',
-      logout: 'Log out',
-      homeTitle: 'Oddspira — Home',
-      searchTitle: 'Search matches, teams or players',
-      alertsTitle: '⚡ LIVE ALERTS & +EV SIGNALS',
-      markRead: 'Mark read ✓',
-      noAlerts: 'No new alerts right now.',
+    matches: {
+      label: t.matches,
+      isActive: isMatchesActive,
+      items: [
+        { tab: 'live', title: t.liveFixtures, sub: t.liveFixturesSub },
+        { tab: 'competitions', title: t.leagues, sub: t.leaguesSub },
+      ],
     },
-    es: {
-      tagline: 'Apuestas más inteligentes. Mejores resultados.',
-      live: 'En Vivo',
-      competitions: 'Ligas',
-      analysis: 'Análisis',
-      bets: 'Mis Apuestas',
-      tools: 'Herramientas',
-      learn: 'Guías',
-      search: 'Buscar',
-      logout: 'Salir',
-      homeTitle: 'Oddspira — Inicio',
-      searchTitle: 'Buscar partido, equipo o jugador',
-      alertsTitle: '⚡ ALERTAS EN VIVO Y SEÑALES +EV',
-      markRead: 'Leídas ✓',
-      noAlerts: 'No hay nuevas alertas en este momento.',
+    terminal: {
+      label: t.terminal,
+      isActive: isTerminalActive,
+      items: [
+        { tab: 'analysis', title: t.masterAnalysis, sub: t.masterAnalysisSub, badge: 'QUANT' },
+        { tab: 'tools', title: t.calculators, sub: t.calculatorsSub },
+      ],
     },
-    de: {
-      tagline: 'Intelligentere Wetten. Bessere Ergebnisse.',
-      live: 'Live',
-      competitions: 'Ligen',
-      analysis: 'Analyse',
-      bets: 'Meine Wetten',
-      tools: 'Tools',
-      learn: 'Guides',
-      search: 'Suche',
-      logout: 'Abmelden',
-      homeTitle: 'Oddspira — Startseite',
-      searchTitle: 'Spiel, Verein oder Spieler suchen',
-      alertsTitle: '⚡ LIVE-ALERTS & +EV-SIGNALE',
-      markRead: 'Gelesen ✓',
-      noAlerts: 'Derzeit keine neuen Benachrichtigungen.',
-    },
-    it: {
-      tagline: 'Scommesse più intelligenti. Risultati migliori.',
-      live: 'Live',
-      competitions: 'Campionati',
-      analysis: 'Analisi',
-      bets: 'Le Mie Scommesse',
-      tools: 'Strumenti',
-      learn: 'Guide',
-      search: 'Cerca',
-      logout: 'Esci',
-      homeTitle: 'Oddspira — Home',
-      searchTitle: 'Cerca partita, squadra o giocatore',
-      alertsTitle: '⚡ AVVISI LIVE E SEGNALI +EV',
-      markRead: 'Letti ✓',
-      noAlerts: 'Nessun nuovo avviso al momento.',
-    },
-    pt: {
-      tagline: 'Apostas mais inteligentes. Melhores resultados.',
-      live: 'Ao Vivo',
-      competitions: 'Ligas',
-      analysis: 'Análise',
-      bets: 'Minhas Apostas',
-      tools: 'Ferramentas',
-      learn: 'Guias',
-      search: 'Buscar',
-      logout: 'Sair',
-      homeTitle: 'Oddspira — Início',
-      searchTitle: 'Buscar jogo, equipa ou jogador',
-      alertsTitle: '⚡ ALERTAS AO VIVO E SINAIS +EV',
-      markRead: 'Lidos ✓',
-      noAlerts: 'Sem novos alertas no momento.',
-    },
-    fr: {
-      tagline: 'Des paris plus intelligents. De meilleurs résultats.',
-      live: 'En Direct',
-      competitions: 'Championnats',
-      analysis: 'Analyse',
-      bets: 'Mes Paris',
-      tools: 'Outils',
-      learn: 'Guides',
-      search: 'Rechercher',
-      logout: 'Déconnexion',
-      homeTitle: 'Oddspira — Accueil',
-      searchTitle: 'Rechercher un match, club ou joueur',
-      alertsTitle: '⚡ ALERTES EN DIRECT & SIGNAUX +EV',
-      markRead: 'Lus ✓',
-      noAlerts: 'Aucune nouvelle alerte pour le moment.',
-    },
-    tr: {
-      tagline: 'Daha akıllı bahisler. Daha iyi sonuçlar.',
-      live: 'Canlı',
-      competitions: 'Ligler',
-      analysis: 'Analiz',
-      bets: 'Bahislerim',
-      tools: 'Araçlar',
-      learn: 'Rehber',
-      search: 'Ara',
-      logout: 'Çıkış',
-      homeTitle: 'Oddspira — Ana Sayfa',
-      searchTitle: 'Maç, takım veya oyuncu ara',
-      alertsTitle: '⚡ CANLI BİLDİRİMLER & +EV SİNYALLERİ',
-      markRead: 'Okundu ✓',
-      noAlerts: 'Şu anda yeni bildirim yok.',
-    },
-    pl: {
-      tagline: 'Mądrzejsze zakłady. Lepsze wyniki.',
-      live: 'Na Żywo',
-      competitions: 'Ligi',
-      analysis: 'Analiza',
-      bets: 'Moje Zakłady',
-      tools: 'Narzędzia',
-      learn: 'Poradniki',
-      search: 'Szukaj',
-      logout: 'Wyloguj',
-      homeTitle: 'Oddspira — Strona główna',
-      searchTitle: 'Szukaj meczu, klubu lub piłkarza',
-      alertsTitle: '⚡ POWIADOMIENIA NA ŻYWO I SYGNAŁY +EV',
-      markRead: 'Przeczytane ✓',
-      noAlerts: 'Brak nowych powiadomień.',
-    },
-    el: {
-      tagline: 'Πιο έξυπνα στοιχήματα. Καλύτερα αποτελέσματα.',
-      live: 'Ζωντανά',
-      competitions: 'Πρωταθλήματα',
-      analysis: 'Ανάλυση',
-      bets: 'Τα Στοιχήματά μου',
-      tools: 'Εργαλεία',
-      learn: 'Οδηγοί',
-      search: 'Αναζήτηση',
-      logout: 'Έξοδος',
-      homeTitle: 'Oddspira — Αρχική',
-      searchTitle: 'Αναζήτηση αγώνα, ομάδας ή παίκτη',
-      alertsTitle: '⚡ ΖΩΝΤΑΝΕΣ ΕΙΔΟΠΟΙΗΣΕΙΣ & ΣΗΜΑΤΑ +EV',
-      markRead: 'Αναγνωσμένα ✓',
-      noAlerts: 'Δεν υπάρχουν νέες ειδοποιήσεις.',
-    },
-    ro: {
-      tagline: 'Pariuri mai inteligente. Rezultate mai bune.',
-      live: 'Live',
-      competitions: 'Campionate',
-      analysis: 'Analiză',
-      bets: 'Pariurile Mele',
-      tools: 'Instrumente',
-      learn: 'Ghiduri',
-      search: 'Caută',
-      logout: 'Ieșire',
-      homeTitle: 'Oddspira — Acasă',
-      searchTitle: 'Caută meci, echipă sau jucător',
-      alertsTitle: '⚡ ALERTE LIVE ȘI SEMNALE +EV',
-      markRead: 'Citite ✓',
-      noAlerts: 'Nu există alerte noi în acest moment.',
-    },
-    ru: {
-      tagline: 'Умные ставки. Лучшие результаты.',
-      live: 'Лайв',
-      competitions: 'Лиги',
-      analysis: 'Анализ',
-      bets: 'Мои Ставки',
-      tools: 'Инструменты',
-      learn: 'База знаний',
-      search: 'Поиск',
-      logout: 'Выход',
-      homeTitle: 'Oddspira — Главная',
-      searchTitle: 'Поиск матча, клуба или игрока',
-      alertsTitle: '⚡ ЛАЙВ-УВЕДОМЛЕНИЯ И +EV СИГНАЛЫ',
-      markRead: 'Прочитано ✓',
-      noAlerts: 'Новых уведомлений пока нет.',
+    verified: {
+      label: t.verified,
+      isActive: isVerifiedActive,
+      items: [
+        { tab: 'recap', title: t.dailyRecap, sub: t.dailyRecapSub, badge: '24H' },
+        { tab: 'vip', title: t.trackRecordVip, sub: t.trackRecordVipSub },
+      ],
     },
   };
 
-  const t = navDict[language] || navDict.en;
-
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#070b11]/95 backdrop-blur-md border-b border-[#18202c] select-none shadow-lg">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[68px] sm:h-[74px] flex items-center justify-between gap-2 xl:gap-4">
-        {/* Oddspira Brand Logo with translated tagline (Directly returns to home page) */}
-        <button
-          onClick={handleGoHome}
-          className="flex items-center text-left whitespace-nowrap shrink-0 hover:opacity-95 transition-opacity duration-150 focus:outline-none cursor-pointer"
-          title={t.homeTitle}
-        >
-          <BrandLogo showSubtitle={false} tagline={t.tagline} className="h-9 sm:h-10 xl:h-11" />
-        </button>
-
-        {/* Desktop Navigation Links: Evenly spaced between Logo and Search */}
-        <nav className="hidden lg:flex items-center justify-evenly flex-1 min-w-0 px-1 xl:px-4 h-full text-[13px] xl:text-sm font-medium gap-1 xl:gap-2">
-          {/* 1. На живо */}
+      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#08131A]/95 backdrop-blur-md border-b border-[#182633] select-none shadow-lg">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[60px] md:h-[72px] flex items-center justify-between gap-2 xl:gap-4">
+          {/* Oddspira Brand Logo (Full ODDSPIRA clearly visible on mobile & desktop) */}
           <button
-            onClick={() => setActiveTab('live')}
-            className={`relative h-full flex items-center px-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-              isLiveActive ? 'text-[#43f08a] font-semibold' : 'text-[#8f9cae] hover:text-[#f7f8fb]'
-            }`}
+            type="button"
+            onClick={handleGoHome}
+            className="flex items-center text-left whitespace-nowrap shrink-0 hover:opacity-95 transition-opacity duration-150 focus:outline-none cursor-pointer"
+            title={t.homeTitle}
           >
-            <span>{t.live}</span>
-            {isLiveActive && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#43f08a] rounded-t-sm" />
-            )}
+            <BrandLogo showSubtitle={false} tagline={t.tagline} className="h-8 sm:h-9 xl:h-10" />
           </button>
 
-          {/* 2. Състезания */}
-          <button
-            onClick={() => setActiveTab('competitions')}
-            className={`relative h-full flex items-center px-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-              isCompetitionsActive ? 'text-[#43f08a] font-semibold' : 'text-[#8f9cae] hover:text-[#f7f8fb]'
-            }`}
+          {/* Desktop 5-Section Navigation with Clean Dropdown Submenus */}
+          <nav
+            ref={navRef}
+            aria-label="Primary Navigation"
+            className="hidden md:flex items-center justify-center flex-1 min-w-0 px-2 h-full text-[13px] xl:text-sm font-medium gap-1 lg:gap-2 xl:gap-3"
           >
-            <span>{t.competitions}</span>
-            {isCompetitionsActive && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#43f08a] rounded-t-sm" />
-            )}
-          </button>
+            {(['radar', 'matches', 'terminal', 'verified'] as DropdownGroup[]).map((groupKey) => {
+              const group = dropdownMenus[groupKey];
+              const isOpen = openDropdown === groupKey;
+              return (
+                <div
+                  key={groupKey}
+                  className="relative h-full flex items-center"
+                  onMouseEnter={() => setOpenDropdown(groupKey)}
+                  onMouseLeave={() => setOpenDropdown((cur) => (cur === groupKey ? null : cur))}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenDropdown((cur) => (cur === groupKey ? null : groupKey))}
+                    aria-expanded={isOpen}
+                    className={`relative h-full flex items-center gap-1 px-2.5 lg:px-3 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                      group.isActive
+                        ? 'text-[#2EE59D] font-semibold'
+                        : 'text-[#94a3b8] hover:text-[#F8FAFC]'
+                    }`}
+                  >
+                    <span>{group.label}</span>
+                    <svg
+                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                        isOpen ? 'rotate-180 text-[#2EE59D]' : 'opacity-70'
+                      }`}
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
+                    </svg>
+                    {group.isActive && (
+                      <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-[#2EE59D] rounded-t-sm" />
+                    )}
+                  </button>
 
-          {/* 3. Анализ */}
-          <button
-            onClick={() => setActiveTab('analysis')}
-            className={`relative h-full flex items-center px-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-              isAnalysisActive ? 'text-[#43f08a] font-semibold' : 'text-[#8f9cae] hover:text-[#f7f8fb]'
-            }`}
-          >
-            <span>{t.analysis}</span>
-            {isAnalysisActive && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#43f08a] rounded-t-sm" />
-            )}
-          </button>
+                  {isOpen && (
+                    <div className="absolute left-0 top-[68px] w-72 rounded-xl bg-[#0B1923] border border-[#1E3342] shadow-[0_18px_50px_rgba(0,0,0,0.75)] p-1.5 z-50">
+                      {group.items.map((item) => {
+                        const itemActive =
+                          activeTab === item.tab ||
+                          (item.tab === 'live' && activeTab === 'matches') ||
+                          (item.tab === 'analysis' && activeTab === 'poisson') ||
+                          (item.tab === 'tools' && activeTab === 'calculators');
+                        return (
+                          <button
+                            key={item.tab}
+                            type="button"
+                            onClick={() => navigateTo(item.tab)}
+                            className={`w-full text-left px-3 py-2.5 rounded-lg transition-colors cursor-pointer flex flex-col gap-0.5 ${
+                              itemActive
+                                ? 'bg-[#2EE59D]/12 border border-[#2EE59D]/35'
+                                : 'hover:bg-[#112433] border border-transparent'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span
+                                className={`text-xs font-bold ${
+                                  itemActive ? 'text-[#2EE59D]' : 'text-[#F8FAFC]'
+                                }`}
+                              >
+                                {item.title}
+                              </span>
+                              {item.badge && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#08131A] border border-[#243B4D] text-[9px] font-mono font-bold text-[#2EE59D]">
+                                  {item.badge}
+                                </span>
+                              )}
+                            </div>
+                            <span className="text-[11px] text-[#8FA3B8] leading-snug">
+                              {item.sub}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
-          {/* 4. Моите залози */}
-          <button
-            onClick={() => setActiveTab('bets')}
-            className={`relative h-full flex items-center px-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-              isBetsActive ? 'text-[#43f08a] font-semibold' : 'text-[#8f9cae] hover:text-[#f7f8fb]'
-            }`}
-          >
-            <span>{t.bets}</span>
-            {isBetsActive && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#43f08a] rounded-t-sm" />
-            )}
-          </button>
-
-          {/* 5. Инструменти */}
-          <button
-            onClick={() => setActiveTab('tools')}
-            className={`relative h-full flex items-center px-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-              isToolsActive ? 'text-[#43f08a] font-semibold' : 'text-[#8f9cae] hover:text-[#f7f8fb]'
-            }`}
-          >
-            <span>{t.tools}</span>
-            {isToolsActive && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#43f08a] rounded-t-sm" />
-            )}
-          </button>
-
-          {/* 6. Научи */}
-          <button
-            onClick={() => setActiveTab('learn')}
-            className={`relative h-full flex items-center px-1.5 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-              isLearnActive ? 'text-[#43f08a] font-semibold' : 'text-[#8f9cae] hover:text-[#f7f8fb]'
-            }`}
-          >
-            <span>{t.learn}</span>
-            {isLearnActive && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2.5px] bg-[#43f08a] rounded-t-sm" />
-            )}
-          </button>
-        </nav>
-
-        {/* Right Side: Търсене → Известия → Админ → Език → JOIN ODDSPIRA */}
-        <div className="flex items-center gap-1.5 xl:gap-2 shrink-0">
-          {/* Търсене */}
-          <button
-            onClick={onOpenSearch}
-            className="flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-sm text-[#8f9cae] hover:text-[#f7f8fb] hover:bg-[#0f1522] border border-transparent hover:border-[#1b2230] transition-colors duration-150 cursor-pointer"
-            title={t.searchTitle}
-          >
-            <svg
-              className="w-4 h-4 text-[#8f9cae]"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth="2"
-            >
-              <circle cx="11" cy="11" r="8" />
-              <line x1="21" y1="21" x2="16.65" y2="16.65" />
-            </svg>
-            <span className="hidden 2xl:inline text-xs font-medium">{t.search}</span>
-          </button>
-
-          {/* Live Value Alerts Bell (Connected to Real Live & +EV Matches) */}
-          <div className="relative">
+            {/* 5. My Bets */}
             <button
               type="button"
-              onClick={() => setIsAlertsOpen((prev) => !prev)}
-              className="relative flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#0c1420] hover:bg-[#131f33] border border-[#1e293b] text-xs font-mono text-white cursor-pointer"
-              title="Известия за мачове на живо и +EV сигнали"
+              onClick={() => navigateTo('bets')}
+              className={`relative h-full flex items-center px-2.5 lg:px-3 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                isBetsActive
+                  ? 'text-[#2EE59D] font-semibold'
+                  : 'text-[#94a3b8] hover:text-[#F8FAFC]'
+              }`}
             >
-              <span>🔔</span>
-              {unreadCount > 0 ? (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#43f08a] text-[#04130a] text-[10px] font-black">
-                  {unreadCount}
-                </span>
-              ) : (
-                <span className="px-1.5 py-0.2 rounded-full bg-[#1a2636] text-[#8f9cae] text-[10px] font-bold">
-                  0
-                </span>
+              <span>{t.myBets}</span>
+              {isBetsActive && (
+                <span className="absolute bottom-0 left-2 right-2 h-[2.5px] bg-[#2EE59D] rounded-t-sm" />
               )}
             </button>
+          </nav>
 
-            {isAlertsOpen && (
-              <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[70px] sm:top-auto sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#0b0f19] border border-[#43f08a]/50 shadow-2xl p-3.5 z-50 space-y-2.5">
-                <div className="flex items-center justify-between border-b border-[#1c283d] pb-2">
-                  <span className="text-[10px] font-mono font-bold uppercase text-[#43f08a]">
-                    {t.alertsTitle} ({unreadCount})
-                  </span>
-                  <div className="flex items-center gap-2.5">
-                    {unreadCount > 0 && (
-                      <button
-                        type="button"
-                        onClick={markAllAlertsRead}
-                        className="text-[10px] font-semibold text-[#43f08a] hover:underline cursor-pointer"
-                      >
-                        {t.markRead}
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setIsAlertsOpen(false)}
-                      className="text-xs text-[#8f9cae] hover:text-white cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  </div>
-                </div>
-
-                {liveNotifications.length > 0 ? (
-                  <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
-                    {liveNotifications.map((al) => {
-                      const isRead = readAlertIds.includes(al.id);
-                      return (
-                        <div
-                          key={al.id}
-                          onClick={() => {
-                            markAlertRead(al.id);
-                            setIsAlertsOpen(false);
-                            if (onOpenMatch) {
-                              onOpenMatch(al.matchObj);
-                            } else {
-                              setActiveTab('live');
-                            }
-                          }}
-                          className={`p-2.5 rounded-xl border cursor-pointer transition-colors ${
-                            isRead
-                              ? 'bg-[#0b101b]/70 border-[#162030] opacity-70 hover:opacity-100'
-                              : 'bg-[#0e1624] hover:bg-[#152036] border-[#22354e]'
-                          }`}
-                        >
-                          <div className="flex items-center justify-between text-[10px] font-mono">
-                            <span className="text-[#43f08a] font-bold">{al.tag}</span>
-                            <span className="text-[#64748b]">{al.time}</span>
-                          </div>
-                          <div className="flex items-center justify-between gap-2 mt-0.5">
-                            <div className="text-xs font-bold text-white truncate">{al.match}</div>
-                            <span className="text-[10px] text-[#8f9cae] shrink-0">{al.league}</span>
-                          </div>
-                          <div className="text-[11px] font-mono text-[#cbd5e1] mt-0.5">{al.pick}</div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="py-6 text-center text-xs text-[#8f9cae]">
-                    {t.noAlerts}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Admin / Monetization / Brevo Control Button */}
-          {onOpenAdmin && (
+          {/* Right Controls: Guides (desktop) · Search · Odds Format · Alerts · Language · PWA · Admin · Profile/Login */}
+          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+            {/* Compact Guides Link (Desktop top-right next to Search) */}
             <button
               type="button"
-              onClick={onOpenAdmin}
-              className="px-1.5 sm:px-2 py-1.5 rounded-lg bg-[#0d1f18] hover:bg-[#132e23] border border-[#43f08a]/40 text-[11px] font-mono font-bold text-[#43f08a] transition-colors cursor-pointer whitespace-nowrap"
-              title="Admin, Monetization, Brevo & OVHcloud Control"
+              onClick={() => navigateTo('learn')}
+              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                isLearnActive
+                  ? 'bg-[#2EE59D]/12 border-[#2EE59D]/40 text-[#2EE59D]'
+                  : 'border-transparent text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#0F202D]'
+              }`}
+              title={t.guides}
             >
-              ⚙️ <span className="hidden sm:inline">Admin</span>
+              <svg
+                className="w-3.5 h-3.5"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
+                />
+              </svg>
+              <span className="hidden xl:inline">{t.guides}</span>
             </button>
-          )}
 
-          {/* Език Dropdown (12 Global Football Analytics & Betting Languages) */}
-          <div className="relative inline-flex items-center">
-            <select
-              aria-label="Language selection"
-              title="Select Platform Language (12 Global Markets)"
-              value={language}
-              onChange={(e) => setLanguage(e.target.value as Language)}
-              className="bg-[#070b11] border border-[#1e2638] rounded-lg px-1.5 sm:px-2 py-1.5 text-[11px] sm:text-xs font-mono font-bold text-[#f7f8fb] focus:outline-none focus:border-[#43f08a] cursor-pointer hover:border-[#2a374d] transition-colors duration-150 max-w-[68px] sm:max-w-none"
+            {/* Global Search Trigger */}
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              className="flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:h-auto md:px-2.5 md:py-1.5 rounded-lg text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#0F202D] border border-transparent hover:border-[#1E3342] transition-colors cursor-pointer"
+              title={t.searchTitle}
+              aria-label={t.searchTitle}
             >
-              <option value="bg">БГ · Български</option>
-              <option value="en">EN · English</option>
-              <option value="es">ES · Español</option>
-              <option value="de">DE · Deutsch</option>
-              <option value="it">IT · Italiano</option>
-              <option value="pt">PT · Português</option>
-              <option value="fr">FR · Français</option>
-              <option value="tr">TR · Türkçe</option>
-              <option value="pl">PL · Polski</option>
-              <option value="el">EL · Ελληνικά</option>
-              <option value="ro">RO · Română</option>
-              <option value="ru">RU · Русский</option>
-            </select>
-          </div>
+              <svg
+                className="w-4 h-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth="2.1"
+              >
+                <circle cx="11" cy="11" r="8" />
+                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+              </svg>
+              <span className="hidden 2xl:inline text-xs font-medium">{t.search}</span>
+            </button>
 
-          {/* AUTHENTICATED USER PROFILE OR JOIN ODDSPIRA CTA */}
-          {currentUser ? (
-            <div className="flex items-center gap-1.5 shrink-0">
+            {/* Odds Format Switcher: Segmented on lg+, compact cycle button on mobile/tablet */}
+            <div
+              className="hidden lg:inline-flex items-center rounded-lg bg-[#0B1923] border border-[#1E3342] p-0.5 font-mono text-[10px] font-bold tabular-nums"
+              title={t.oddsTitle}
+              role="group"
+              aria-label={t.oddsTitle}
+            >
+              {(['DEC', 'US', 'UK'] as OddsFormat[]).map((fmt) => (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => setOddsFormat(fmt)}
+                  className={`px-1.5 py-1 rounded-md transition-colors cursor-pointer ${
+                    oddsFormat === fmt
+                      ? 'bg-[#2EE59D] text-[#08131A]'
+                      : 'text-[#8FA3B8] hover:text-[#F8FAFC]'
+                  }`}
+                >
+                  {fmt}
+                </button>
+              ))}
+            </div>
+
+            <button
+              type="button"
+              onClick={cycleOddsFormat}
+              className="lg:hidden px-2 h-8 rounded-lg bg-[#0B1923] border border-[#1E3342] text-[10px] font-mono font-bold text-[#2EE59D] tabular-nums hover:border-[#2EE59D]/60 transition-colors cursor-pointer"
+              title={t.oddsTitle}
+            >
+              {oddsFormat}
+            </button>
+
+            {/* Live Alerts Bell (Hidden on extra-narrow mobile to keep top bar uncluttered) */}
+            <div className="relative hidden sm:block">
               <button
                 type="button"
-                onClick={() => setActiveTab('bets')}
-                className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0c1512] border border-emerald-500/40 text-xs font-semibold text-white hover:border-emerald-400 transition-colors cursor-pointer"
-                title={t.bets}
+                onClick={() => setIsAlertsOpen((prev) => !prev)}
+                className="relative flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] text-xs font-mono text-white cursor-pointer"
+                title={t.alertsTitle}
+                aria-label={t.alertsTitle}
               >
-                <span className="w-5 h-5 rounded-full bg-[#43f08a] text-[#05130b] font-black text-[10px] flex items-center justify-center uppercase shrink-0">
-                  {currentUser.name.charAt(0)}
-                </span>
-                <span className="max-w-[85px] xl:max-w-[110px] truncate">{currentUser.name}</span>
-              </button>
-              {onLogout && (
-                <button
-                  type="button"
-                  onClick={onLogout}
-                  className="px-2 py-1.5 rounded-lg bg-[#111926] border border-[#1e293b] hover:border-red-500/40 text-[11px] font-medium text-neutral-400 hover:text-red-300 transition-colors cursor-pointer whitespace-nowrap"
+                <svg
+                  className="w-3.5 h-3.5 text-[#cbd5e1]"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2"
                 >
-                  {t.logout}
-                </button>
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"
+                  />
+                </svg>
+                {unreadCount > 0 ? (
+                  <span className="px-1.5 py-0.2 rounded-full bg-[#2EE59D] text-[#08131A] text-[10px] font-black tabular-nums">
+                    {unreadCount}
+                  </span>
+                ) : (
+                  <span className="px-1.5 py-0.2 rounded-full bg-[#152837] text-[#8FA3B8] text-[10px] font-bold tabular-nums">
+                    0
+                  </span>
+                )}
+              </button>
+
+              {isAlertsOpen && (
+                <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[64px] sm:top-auto sm:mt-2 w-auto sm:w-96 max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#0B1923] border border-[#2EE59D]/45 shadow-2xl p-3.5 z-50 space-y-2.5">
+                  <div className="flex items-center justify-between border-b border-[#1A2E3E] pb-2">
+                    <span className="text-[10px] font-mono font-bold uppercase text-[#2EE59D]">
+                      {t.alertsTitle} ({unreadCount})
+                    </span>
+                    <div className="flex items-center gap-2.5">
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllAlertsRead}
+                          className="text-[10px] font-semibold text-[#2EE59D] hover:underline cursor-pointer"
+                        >
+                          {t.markRead}
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setIsAlertsOpen(false)}
+                        className="text-xs text-[#8FA3B8] hover:text-white cursor-pointer"
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  </div>
+
+                  {liveNotifications.length > 0 ? (
+                    <div className="space-y-2 max-h-80 overflow-y-auto pr-0.5">
+                      {liveNotifications.map((al) => {
+                        const isRead = readAlertIds.includes(al.id);
+                        return (
+                          <div
+                            key={al.id}
+                            onClick={() => {
+                              markAlertRead(al.id);
+                              setIsAlertsOpen(false);
+                              if (onOpenMatch) {
+                                onOpenMatch(al.matchObj);
+                              } else {
+                                setActiveTab('live');
+                              }
+                            }}
+                            className={`p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                              isRead
+                                ? 'bg-[#08131A]/70 border-[#162634] opacity-70 hover:opacity-100'
+                                : 'bg-[#0E1E2B] hover:bg-[#142A3B] border-[#213B4F]'
+                            }`}
+                          >
+                            <div className="flex items-center justify-between text-[10px] font-mono">
+                              <span className="text-[#2EE59D] font-bold">{al.tag}</span>
+                              <span className="text-[#64748b] tabular-nums">{al.time}</span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 mt-0.5">
+                              <div className="text-xs font-bold text-[#F8FAFC] truncate">
+                                {al.match}
+                              </div>
+                              <span className="text-[10px] text-[#8FA3B8] shrink-0">
+                                {al.league}
+                              </span>
+                            </div>
+                            <div className="text-[11px] font-mono text-[#cbd5e1] mt-0.5 tabular-nums">
+                              {al.pick}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ) : (
+                    <div className="py-6 text-center text-xs text-[#8FA3B8]">{t.noAlerts}</div>
+                  )}
+                </div>
               )}
             </div>
-          ) : (
-            <div className="relative group shrink-0">
-              {/* Ambient Breathing Emerald Glow Halo */}
-              <div
-                className="absolute -inset-1 rounded-xl bg-gradient-to-r from-[#43f08a] via-[#3fe384] to-[#2cd873] opacity-40 group-hover:opacity-100 blur-md transition-all duration-300 pointer-events-none"
-                aria-hidden="true"
-              />
 
-              {/* Main Interactive Button with Specular Rim & Shimmer */}
+            {/* Admin Control Button (Only shown for admins) */}
+            {onOpenAdmin && (
               <button
-                onClick={onOpenJoinModal}
-                className="relative px-2.5 sm:px-5 py-1.5 sm:py-2 rounded-xl font-black text-xs sm:text-sm text-[#05130b] bg-gradient-to-r from-[#43f08a] via-[#3fe384] to-[#2cd873] hover:from-[#56f498] hover:to-[#38e07e] transition-all duration-200 whitespace-nowrap cursor-pointer shadow-[inset_0_1px_1px_rgba(255,255,255,0.7),0_3px_12px_rgba(67,240,138,0.4)] hover:shadow-[inset_0_1px_1px_rgba(67,240,138,0.9),0_5px_20px_rgba(67,240,138,0.55)] flex items-center gap-1 sm:gap-1.5 overflow-hidden active:scale-95 uppercase"
+                type="button"
+                onClick={onOpenAdmin}
+                className="flex items-center justify-center w-8 h-8 md:w-auto md:h-auto md:px-2 md:py-1.5 rounded-lg bg-[#0D211B] hover:bg-[#133228] border border-[#2EE59D]/40 text-[11px] font-mono font-bold text-[#2EE59D] transition-colors cursor-pointer whitespace-nowrap"
+                title="Admin Panel"
               >
-                <div
-                  className="absolute inset-0 -translate-x-full group-hover:translate-x-full transition-transform duration-700 ease-out bg-gradient-to-r from-transparent via-white/40 to-transparent pointer-events-none"
-                  aria-hidden="true"
-                />
-                <span className="relative z-10 tracking-tight font-extrabold uppercase text-[10px] sm:text-xs">
-                  JOIN <span className="hidden sm:inline">ODDSPIRA</span>
-                </span>
-                <span className="relative z-10 text-[11px] sm:text-sm font-black transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
-                  ↗
+                <span aria-hidden="true">⚙</span>
+                <span className="hidden lg:inline ml-1">Admin</span>
+              </button>
+            )}
+
+            {/* Language Selector (12 Global Markets — compact on mobile) */}
+            <div className="relative inline-flex items-center">
+              <select
+                aria-label="Language selection"
+                title="Select Platform Language (12 Global Markets)"
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as Language)}
+                className="bg-[#0B1923] border border-[#1E3342] rounded-lg px-1.5 sm:px-2 h-8 md:h-auto md:py-1.5 text-[11px] font-mono font-bold text-[#F8FAFC] focus:outline-none focus:border-[#2EE59D] cursor-pointer hover:border-[#2D4A60] transition-colors max-w-[54px] sm:max-w-none"
+              >
+                <option value="bg">BG · Български</option>
+                <option value="en">EN · English</option>
+                <option value="es">ES · Español</option>
+                <option value="de">DE · Deutsch</option>
+                <option value="it">IT · Italiano</option>
+                <option value="pt">PT · Português</option>
+                <option value="fr">FR · Français</option>
+                <option value="tr">TR · Türkçe</option>
+                <option value="pl">PL · Polski</option>
+                <option value="el">EL · Ελληνικά</option>
+                <option value="ro">RO · Română</option>
+                <option value="ru">RU · Русский</option>
+              </select>
+            </div>
+
+            {/* Compact PWA Install Button (Desktop) */}
+            <div className="hidden xl:block">
+              <PWAInstallButton language={language} compact />
+            </div>
+
+            {/* Profile / Login Button */}
+            {currentUser ? (
+              <div className="flex items-center gap-1 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigateTo('bets')}
+                  className="flex items-center gap-1.5 px-2 md:px-2.5 h-8 md:h-auto md:py-1.5 rounded-lg bg-[#0D211B] border border-[#2EE59D]/40 text-xs font-semibold text-[#F8FAFC] hover:border-[#2EE59D] transition-colors cursor-pointer"
+                  title={currentUser.name}
+                >
+                  <span className="w-5 h-5 rounded-full bg-[#2EE59D] text-[#08131A] font-black text-[10px] flex items-center justify-center uppercase shrink-0">
+                    {currentUser.name.charAt(0)}
+                  </span>
+                  <span className="hidden md:inline max-w-[90px] truncate">{currentUser.name}</span>
+                </button>
+                {onLogout && (
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="hidden sm:inline-flex px-2 py-1.5 rounded-lg bg-[#0B1923] border border-[#1E3342] hover:border-red-500/40 text-[11px] font-medium text-[#8FA3B8] hover:text-red-300 transition-colors cursor-pointer whitespace-nowrap"
+                  >
+                    {t.logout}
+                  </button>
+                )}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenJoinModal}
+                className="flex items-center justify-center gap-1.5 w-8 h-8 md:w-auto md:h-auto md:px-3.5 md:py-2 rounded-lg font-semibold text-xs text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] transition-colors whitespace-nowrap cursor-pointer active:scale-[0.98]"
+                title={t.login}
+                aria-label={t.login}
+              >
+                <svg
+                  className="w-4 h-4 md:hidden"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
+                  />
+                </svg>
+                <span className="hidden md:inline tracking-tight font-bold">
+                  {isBg ? 'Вход / Регистрация' : 'Join Oddspira'}
                 </span>
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </div>
-
-      {/* Mobile & Tablet Navigation Strip */}
-      <div className="lg:hidden flex items-center justify-start sm:justify-between gap-1.5 overflow-x-auto no-scrollbar px-3 sm:px-4 py-2 bg-[#05080c] border-t border-[#18202c] text-xs">
-        <button
-          onClick={() => setActiveTab('live')}
-          className={`px-2.5 py-1 rounded whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-            isLiveActive ? 'text-[#43f08a] font-bold border-b border-[#43f08a]' : 'text-[#8f9cae]'
-          }`}
-        >
-          {t.live}
-        </button>
-        <button
-          onClick={() => setActiveTab('competitions')}
-          className={`px-2.5 py-1 rounded whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-            isCompetitionsActive ? 'text-[#43f08a] font-bold border-b border-[#43f08a]' : 'text-[#8f9cae]'
-          }`}
-        >
-          {t.competitions}
-        </button>
-        <button
-          onClick={() => setActiveTab('analysis')}
-          className={`px-2.5 py-1 rounded whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-            isAnalysisActive ? 'text-[#43f08a] font-bold border-b border-[#43f08a]' : 'text-[#8f9cae]'
-          }`}
-        >
-          {t.analysis}
-        </button>
-        <button
-          onClick={() => setActiveTab('bets')}
-          className={`px-2.5 py-1 rounded whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-            isBetsActive ? 'text-[#43f08a] font-bold border-b border-[#43f08a]' : 'text-[#8f9cae]'
-          }`}
-        >
-          {t.bets}
-        </button>
-        <button
-          onClick={() => setActiveTab('tools')}
-          className={`px-2.5 py-1 rounded whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-            isToolsActive ? 'text-[#43f08a] font-bold border-b border-[#43f08a]' : 'text-[#8f9cae]'
-          }`}
-        >
-          {t.tools}
-        </button>
-        <button
-          onClick={() => setActiveTab('learn')}
-          className={`px-2.5 py-1 rounded whitespace-nowrap transition-colors duration-150 cursor-pointer ${
-            isLearnActive ? 'text-[#43f08a] font-bold border-b border-[#43f08a]' : 'text-[#8f9cae]'
-          }`}
-        >
-          {t.learn}
-        </button>
-      </div>
       </header>
-      <div className="h-[105px] sm:h-[111px] lg:h-[74px] w-full shrink-0" aria-hidden="true" />
+
+      {/* Single-bar responsive header spacer */}
+      <div className="h-[60px] md:h-[72px] w-full shrink-0" aria-hidden="true" />
     </>
   );
 }
