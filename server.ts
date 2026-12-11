@@ -3458,6 +3458,7 @@ async function startServer() {
         const logosToWarm: string[] = [];
         for (const m of mappedMatches.slice(0, 20)) {
           if (m.leagueLogo) logosToWarm.push(m.leagueLogo);
+          if (m.leagueFlag) logosToWarm.push(m.leagueFlag);
           if (m.homeLogo) logosToWarm.push(m.homeLogo);
           if (m.awayLogo) logosToWarm.push(m.awayLogo);
         }
@@ -4271,6 +4272,7 @@ async function startServer() {
         const logosToWarm: string[] = [];
         for (const m of radarItems) {
           if (m.leagueLogo) logosToWarm.push(m.leagueLogo);
+          if (m.leagueFlag) logosToWarm.push(m.leagueFlag);
           if (m.homeLogo) logosToWarm.push(m.homeLogo);
           if (m.awayLogo) logosToWarm.push(m.awayLogo);
         }

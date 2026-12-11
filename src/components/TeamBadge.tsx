@@ -331,6 +331,7 @@ interface TeamBadgeProps {
   leagueName?: string;
   clickable?: boolean;
   size?: 'sm' | 'md' | 'lg';
+  variant?: 'box' | 'plain';
   className?: string;
 }
 
@@ -342,6 +343,7 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
   leagueName,
   clickable = true,
   size = 'md',
+  variant = 'box',
   className = '',
 }) => {
   const [imgError, setImgError] = useState(false);
@@ -746,6 +748,28 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
   const visuals = getTeamVisuals(name);
 
   if (resolvedLogo && !imgError) {
+    if (variant === 'plain') {
+      return (
+        <div
+          onClick={handleBadgeClick}
+          className={`relative inline-flex items-center justify-center ${sizeMap[size]} shrink-0 overflow-hidden select-none ${
+            clickable ? 'cursor-pointer transition-transform duration-150 hover:scale-105' : ''
+          } ${className}`}
+          title={clickable ? `${name} — Профил на отбора` : name}
+          aria-label={name}
+        >
+          <img
+            src={resolvedLogo}
+            alt={name}
+            loading="lazy"
+            referrerPolicy="no-referrer"
+            onError={() => setImgError(true)}
+            className="w-full h-full object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.55)]"
+          />
+        </div>
+      );
+    }
+
     return (
       <div
         onClick={handleBadgeClick}
@@ -759,6 +783,7 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
           src={resolvedLogo}
           alt={name}
           loading="lazy"
+          referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
           className="w-full h-full object-contain drop-shadow-sm"
         />
@@ -769,7 +794,9 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
   return (
     <div
       onClick={handleBadgeClick}
-      className={`relative inline-flex items-center justify-center rounded-xl bg-gradient-to-br ${visuals.bg} border ${visuals.border} ${sizeMap[size]} shadow-md ${visuals.glow} shrink-0 overflow-hidden select-none font-mono tracking-tighter ${
+      className={`relative inline-flex items-center justify-center ${
+        variant === 'plain' ? 'rounded-full' : 'rounded-xl'
+      } bg-gradient-to-br ${visuals.bg} border ${visuals.border} ${sizeMap[size]} shadow-md ${visuals.glow} shrink-0 overflow-hidden select-none font-mono tracking-tighter ${
         clickable ? 'cursor-pointer hover:border-[#43f08a]/60 transition-colors' : ''
       } ${className}`}
       title={clickable ? `${name} — Профил на отбора` : name}
@@ -777,7 +804,7 @@ export const TeamBadge: React.FC<TeamBadgeProps> = ({
     >
       {/* Subtle glass reflex */}
       <div className="absolute inset-0 bg-gradient-to-t from-black/40 via-transparent to-white/20 pointer-events-none" />
-      
+
       {/* Club Acronym / Emblem */}
       <span className={`relative z-10 font-bold ${visuals.text}`}>
         {visuals.initials}
