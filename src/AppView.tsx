@@ -909,7 +909,12 @@ export default function AppView() {
   return (
     <OddsFormatProvider>
     <WatchlistProvider>
-    <div className="md:min-h-screen w-full overflow-x-clip flex flex-col bg-[#08131A] text-[#F8FAFC] selection:bg-[#2EE59D] selection:text-[#08131A] font-sans antialiased">
+    <div className="relative md:min-h-screen w-full overflow-x-clip flex flex-col bg-[#08131A] text-[#F8FAFC] selection:bg-[#2EE59D] selection:text-[#08131A] font-sans antialiased">
+      {/* Global Subtle Neon Grid Coordinate Backdrop across all public routes */}
+      <div
+        className="pointer-events-none fixed inset-0 oddspira-neon-grid-global opacity-75 z-0"
+        aria-hidden="true"
+      />
       {/* Top Bar */}
       <Header
         activeTab={activeTab}
@@ -941,7 +946,7 @@ export default function AppView() {
       )}
 
       {/* Primary Workspace Viewport (compact natural height on mobile so no dark void above Footer) */}
-      <main className="md:flex-1 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-8 w-full min-w-0">
+      <main className="relative z-10 md:flex-1 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-8 w-full min-w-0">
         {!activeDetailMatch && !selectedTeam && !selectedPlayer && (
           <SectionPairSwitcher
             activeTab={activeTab}

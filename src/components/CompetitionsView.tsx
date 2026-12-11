@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActiveTab, Language, Match } from '../types';
 import { registerMatchLogos, TeamBadge, openTeamProfile, openPlayerProfile } from './TeamBadge';
+import { SpotlightCard } from './SpotlightCard';
 
 interface CompetitionsViewProps {
   language?: Language;
@@ -1849,22 +1850,23 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
               { val: String(matches.length || 45), label: t.kpi3, icon: '📈' },
               { val: String(Object.keys(LEAGUES_DATABASE).length), label: t.kpi4, icon: '🔥' },
             ].map((kpi, idx) => (
-              <div
+              <SpotlightCard
                 key={idx}
+                variant="value"
                 className="rounded-2xl border border-[#1b2c3b] bg-[#0a131c]/90 p-4 flex items-center gap-3.5 shadow-lg backdrop-blur-sm"
               >
                 <div className="w-10 h-10 rounded-full bg-[#0e261c] border border-[#22c55e]/40 flex items-center justify-center text-base text-[#43f08a] shrink-0">
                   {kpi.icon}
                 </div>
                 <div>
-                  <span className="text-xl sm:text-2xl font-black text-white font-mono block leading-none">
+                  <span className="text-xl sm:text-2xl font-black text-white font-mono block leading-none tabular-nums">
                     {kpi.val}
                   </span>
                   <span className="text-[11px] text-[#8f9cae] leading-tight block mt-1">
                     {kpi.label}
                   </span>
                 </div>
-              </div>
+              </SpotlightCard>
             ))}
           </div>
         </div>
@@ -2239,9 +2241,11 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
               {visibleSlice.map((lg, idx) => {
                 const isSelected = !customLeagueOverride && selectedLeagueKey === lg.key;
                 return (
-                  <button
+                  <SpotlightCard
+                    as="button"
                     key={`${lg.key}-${idx}`}
                     type="button"
+                    variant={isSelected ? 'value' : 'default'}
                     onClick={() => selectBuiltInLeague(lg.key)}
                     className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer flex items-center gap-2 ${
                       isSelected
@@ -2267,7 +2271,7 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                         <span>Live</span>
                       </div>
                     </div>
-                  </button>
+                  </SpotlightCard>
                 );
               })}
 

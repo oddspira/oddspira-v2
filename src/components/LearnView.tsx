@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ActiveTab, Language } from '../types';
 import { getLearnUI, getLocalizedArticles } from '../utils/learnI18n';
+import { SpotlightCard } from './SpotlightCard';
 
 interface LearnViewProps {
   language?: Language;
@@ -140,8 +141,9 @@ export const LearnView: React.FC<LearnViewProps> = ({ language = 'bg', setActive
           {filteredArticles.map((art) => {
             const isSelected = art.id === activeArticle.id;
             return (
-              <div
+              <SpotlightCard
                 key={art.id}
+                variant={isSelected ? 'value' : 'default'}
                 onClick={() => {
                   setSelectedArticleId(art.id);
                   const readerEl = document.getElementById('oddspira-article-reader');
@@ -199,7 +201,7 @@ export const LearnView: React.FC<LearnViewProps> = ({ language = 'bg', setActive
                     {isSelected ? ui.readingNow : ui.readArticle}
                   </span>
                 </div>
-              </div>
+              </SpotlightCard>
             );
           })}
         </div>
@@ -208,9 +210,11 @@ export const LearnView: React.FC<LearnViewProps> = ({ language = 'bg', setActive
       {/* =====================================================================
           3. FULL ILLUSTRATED MASTERCLASS READER + CUSTOM VISUAL DIAGRAMS
          ===================================================================== */}
-      <section
+      <SpotlightCard
+        as="section"
+        variant="default"
         id="oddspira-article-reader"
-        className="rounded-3xl border border-[#1f2e47] bg-[#0b101b] overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
+        className="rounded-3xl border border-[#1f2e47] bg-[#0b101b]/95 overflow-hidden shadow-[0_24px_80px_rgba(0,0,0,0.85)]"
       >
         <div className="relative h-64 sm:h-80 w-full overflow-hidden bg-[#060a12]">
           <img
@@ -491,12 +495,16 @@ export const LearnView: React.FC<LearnViewProps> = ({ language = 'bg', setActive
             </div>
           </div>
         </div>
-      </section>
+      </SpotlightCard>
 
       {/* =====================================================================
           4. INTERACTIVE LIVE MINI-LAB ("LIVE QUANT SANDBOX")
          ===================================================================== */}
-      <section className="rounded-3xl border border-[#43f08a]/40 bg-gradient-to-r from-[#09131c] via-[#0b1520] to-[#091815] p-6 sm:p-8 space-y-6">
+      <SpotlightCard
+        as="section"
+        variant="value"
+        className="rounded-3xl border border-[#43f08a]/40 bg-gradient-to-r from-[#09131c] via-[#0b1520] to-[#091815] p-6 sm:p-8 space-y-6"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#1c2d42] pb-4">
           <div>
             <span className="text-[11px] font-mono font-bold uppercase tracking-widest text-[#43f08a]">
@@ -610,7 +618,7 @@ export const LearnView: React.FC<LearnViewProps> = ({ language = 'bg', setActive
             </div>
           </div>
         </div>
-      </section>
+      </SpotlightCard>
 
       {/* =====================================================================
           5. QUANT GLOSSARY

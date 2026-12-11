@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Language } from '../types';
 import { VIP_I18N } from '../utils/vipI18n';
 import { useOddsFormat } from '../utils/oddsFormat';
+import { SpotlightCard } from './SpotlightCard';
 
 interface VerifiedRecord {
   id: number;
@@ -441,7 +442,10 @@ export function VipSection({ language }: { language: Language }) {
       {/* =================================================================== */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left 7 cols: Dual-Line Cumulative Profit vs Expected +EV SVG Chart */}
-        <div className="lg:col-span-7 rounded-2xl border border-[#1b2637] bg-[#090f18] p-5 flex flex-col justify-between">
+        <SpotlightCard
+          variant="value"
+          className="lg:col-span-7 rounded-2xl border border-[#1b2637] bg-[#090f18]/95 p-5 flex flex-col justify-between"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <div>
               <h2 className="text-sm sm:text-base font-bold text-white">{t.chartTitle}</h2>
@@ -537,10 +541,13 @@ export function VipSection({ language }: { language: Language }) {
               })}
             </svg>
           </div>
-        </div>
+        </SpotlightCard>
 
         {/* Right 5 cols: Entry Odds vs Pinnacle Closing Line (CLV X-Ray Box) */}
-        <div className="lg:col-span-5 rounded-2xl border border-[#1b2637] bg-[#090f18] p-5 flex flex-col justify-between space-y-4">
+        <SpotlightCard
+          variant="default"
+          className="lg:col-span-5 rounded-2xl border border-[#1b2637] bg-[#090f18]/95 p-5 flex flex-col justify-between space-y-4"
+        >
           <div className="space-y-1.5">
             <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 font-bold">
               PINNACLE T-0 BENCHMARK
@@ -577,13 +584,16 @@ export function VipSection({ language }: { language: Language }) {
               </div>
             ))}
           </div>
-        </div>
+        </SpotlightCard>
       </div>
 
       {/* =================================================================== */}
       {/* 2B. 24/7 AUTONOMOUS SERVER CRON PIPELINE (ZERO MANUAL WORK)         */}
       {/* =================================================================== */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-[#08101a] p-5 sm:p-6 space-y-4">
+      <SpotlightCard
+        variant="value"
+        className="rounded-2xl border border-emerald-500/30 bg-[#08101a]/95 p-5 sm:p-6 space-y-4"
+      >
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div>
             <div className="inline-flex items-center gap-2 text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-0.5 rounded mb-1">
@@ -661,7 +671,7 @@ export function VipSection({ language }: { language: Language }) {
             {cycleToast}
           </div>
         )}
-      </div>
+      </SpotlightCard>
 
       {/* =================================================================== */}
       {/* 3. VIP TELEGRAM & DISCORD WEBHOOK ENGINE (>5% EDGE & T-60 LINEUPS)  */}
@@ -786,7 +796,10 @@ export function VipSection({ language }: { language: Language }) {
 
           {/* Right 6 Cols: Realistic Phone / Webhook Live Message Preview */}
           <div className="lg:col-span-6">
-            <div className="rounded-2xl border border-[#223249] bg-[#070c14] p-5 shadow-2xl space-y-3">
+            <SpotlightCard
+              variant="value"
+              className="rounded-2xl border border-[#223249] bg-[#070c14]/95 p-5 shadow-2xl space-y-3"
+            >
               <div className="flex items-center justify-between border-b border-[#182334] pb-3">
                 <div className="flex items-center gap-2.5">
                   <div
@@ -879,7 +892,7 @@ export function VipSection({ language }: { language: Language }) {
                   </div>
                 </div>
               )}
-            </div>
+            </SpotlightCard>
           </div>
         </div>
       </div>

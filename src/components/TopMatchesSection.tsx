@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { QuickRadar48h } from './QuickRadar48h';
 import { LiveMarketPulse } from './LiveMarketPulse';
-import { useOddsFormat } from '../utils/oddsFormat';
+import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
+import { SpotlightCard } from './SpotlightCard';
 
 interface TopMatchesSectionProps {
   language: Language;
@@ -185,9 +186,11 @@ export function TopMatchesSection({
       />
 
       {/* 2. PUBLIC VERIFIED MODEL AUDIT (PINNACLE CLV & TELEGRAM FEED) */}
-      <section
+      <SpotlightCard
+        as="section"
+        variant="value"
         aria-label="Public Verified Model Audit"
-        className="rounded-2xl border border-[#2EE59D]/30 bg-[#08131A] px-4 sm:px-6 py-5 shadow-[0_15px_40px_rgba(0,0,0,0.55)]"
+        className="rounded-2xl border border-[#2EE59D]/30 bg-[#08131A]/95 px-4 sm:px-6 py-5 shadow-[0_15px_40px_rgba(0,0,0,0.55)]"
       >
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2 max-w-2xl">
@@ -285,12 +288,14 @@ export function TopMatchesSection({
             </div>
           </div>
         </div>
-      </section>
+      </SpotlightCard>
 
       {/* 3. NEWSLETTER BAR */}
-      <section
+      <SpotlightCard
+        as="section"
+        variant="default"
         aria-label="Newsletter"
-        className="rounded-2xl border border-[#1A2E3E] bg-[#08131A] px-4 sm:px-6 py-4 shadow-[0_15px_40px_rgba(0,0,0,0.5)]"
+        className="rounded-2xl border border-[#1A2E3E] bg-[#08131A]/95 px-4 sm:px-6 py-4 shadow-[0_15px_40px_rgba(0,0,0,0.5)]"
       >
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
@@ -332,7 +337,7 @@ export function TopMatchesSection({
             </button>
           </form>
         </div>
-      </section>
+      </SpotlightCard>
 
       {/* FALLBACK MATCH STATS MODAL (if onOpenMatch is omitted) */}
       {selectedStatsMatch && (
@@ -355,7 +360,11 @@ export function TopMatchesSection({
                   {selectedStatsMatch.league} •{' '}
                   {selectedStatsMatch.status === 'LIVE'
                     ? `LIVE ${selectedStatsMatch.minute}'`
-                    : selectedStatsMatch.startTime}
+                    : formatLocalKickoffTime(
+                        selectedStatsMatch.kickoffIso,
+                        selectedStatsMatch.startTime,
+                        language
+                      )}
                 </span>
               </div>
               <button

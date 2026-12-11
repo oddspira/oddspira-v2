@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Language } from '../types';
 import { getToolsUI } from '../utils/toolsI18n';
 import { computePoissonMatrix } from '../utils/mathModels';
+import { SpotlightCard } from './SpotlightCard';
 
 interface CalculatorsHubProps {
   language?: Language;
@@ -590,9 +591,11 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
         ].map((t) => {
           const active = activeTool === t.id;
           return (
-            <button
+            <SpotlightCard
+              as="button"
               key={t.id}
               type="button"
+              variant={active ? 'value' : 'default'}
               onClick={() => setActiveTool(t.id)}
               className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex flex-col justify-between gap-3 ${
                 active
@@ -622,7 +625,7 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
                   {active ? '● ACTIVE' : 'OPEN →'}
                 </span>
               </div>
-            </button>
+            </SpotlightCard>
           );
         })}
       </div>

@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { Language, Match } from '../types';
 import { poissonPMF } from '../utils/mathModels';
 import { useOddsFormat } from '../utils/oddsFormat';
+import { SpotlightCard } from './SpotlightCard';
 
 interface DroppingOddRow {
   id: number;
@@ -398,7 +399,11 @@ export function QuantMarketRadars({
   const labels = labelsDict[language] || labelsDict.en;
 
   return (
-    <section className="bg-[#0e1422] rounded-xl border border-[#1d293d] p-4 space-y-4">
+    <SpotlightCard
+      as="section"
+      variant="value"
+      className="bg-[#0e1422]/95 rounded-xl border border-[#1d293d] p-4 space-y-4"
+    >
       {/* Header & Switcher */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-[#1a2436] pb-3">
         <div>
@@ -735,6 +740,6 @@ export function QuantMarketRadars({
           </div>
         </div>
       )}
-    </section>
+    </SpotlightCard>
   );
 }

@@ -8,6 +8,7 @@ import {
   evaluateMarketTrap,
   getUnifiedMarketMath,
 } from './QuickRadar48h';
+import { SpotlightCard } from './SpotlightCard';
 
 interface HeroShowcaseProps {
   language: Language;
@@ -179,10 +180,21 @@ export function HeroShowcase({
     };
   }, [radarItems, matches]);
 
-  // Ranked pool for interactive Oddspira X-Ray broadcast stage
+  // Ranked pool for interactive Oddspira X-Ray broadcast stage (strictly upcoming pre-match fixtures)
   const xrayCandidates = useMemo(() => {
-    if (radarItems.length > 0) {
-      const scored = radarItems.map((item) => {
+    const nowMs = Date.now();
+    const isUpcomingPrematch = (m: Match) => {
+      if (m.status !== 'SCHEDULED') return false;
+      if (m.kickoffIso) {
+        const ko = Date.parse(m.kickoffIso);
+        if (Number.isFinite(ko) && ko <= nowMs - 2 * 60 * 1000) return false;
+      }
+      return true;
+    };
+
+    const upcomingRadar = radarItems.filter(isUpcomingPrematch);
+    if (upcomingRadar.length > 0) {
+      const scored = upcomingRadar.map((item) => {
         const stat = item.radar.over25;
         const unified = getUnifiedMarketMath(stat);
         const trap = evaluateMarketTrap('over25', stat, 'Over 2.5 Goals', 'Над 2.5 Гола');
@@ -198,7 +210,11 @@ export function HeroShowcase({
       return scored.slice(0, 6);
     }
 
-    const pool = matches.filter((m) => m.status === 'LIVE' || m.status === 'SCHEDULED').slice(0, 4);
+    const upcomingMatches = matches.filter(isUpcomingPrematch).slice(0, 4);
+    const pool =
+      upcomingMatches.length > 0
+        ? upcomingMatches
+        : matches.filter((m) => m.status === 'SCHEDULED').slice(0, 4);
     return pool.map((m) => {
       const o25Prob = Number(((m.fairOdds?.over25Prob || 0.57) * 100).toFixed(1));
       const o25Odds = Number((m.bookmakerOdds?.over25 || 1.78).toFixed(2));
@@ -286,7 +302,7 @@ export function HeroShowcase({
   const xrayMarketLabel = isBg ? 'Над 2.5 Гола' : 'Over 2.5 Goals';
 
   return (
-    <section className="relative overflow-hidden border-b border-[#182633] bg-[#08131A] py-5 sm:py-7 lg:py-8">
+    <section className="relative z-10 overflow-hidden border-b border-[#182633] bg-[#08131A]/95 py-5 sm:py-7 lg:py-8">
       {/* 1. True Engineering Neon Grid (1px lines with radial edge fade) */}
       <div
         className="pointer-events-none absolute inset-0 oddspira-neon-grid opacity-80"
@@ -335,7 +351,10 @@ export function HeroShowcase({
               aria-hidden="true"
             />
 
-            <div className="relative w-full h-full rounded-2xl border border-[#1E3446] bg-[#0A1721]/95 backdrop-blur-sm shadow-[0_22px_54px_rgba(0,0,0,0.78)] overflow-hidden flex flex-col justify-between">
+            <SpotlightCard
+              variant={xrayIsTrapOrNeg ? 'trap' : 'value'}
+              className="relative w-full h-full rounded-2xl border border-[#1E3446] bg-[#0A1721]/95 backdrop-blur-sm shadow-[0_22px_54px_rgba(0,0,0,0.78)] overflow-hidden flex flex-col justify-between"
+            >
               {/* Top Luminous Accent Hairline */}
               <div
                 className={`h-[2px] w-full bg-gradient-to-r from-transparent ${
@@ -496,7 +515,7 @@ export function HeroShowcase({
                             vs
                           </span>
                           <span className="text-[#2EE59D] font-bold text-right">
-                            {isBg ? 'Модел:' : 'Model Probability:'}{' '}
+                            {isBg ? 'Poisson Модел:' : 'Poisson Model:'}{' '}
                             <strong className="font-black">
                               {activeXray.unified.modelProbPct.toFixed(1)}%
                             </strong>
@@ -591,15 +610,17 @@ export function HeroShowcase({
                   </div>
                 )}
               </div>
-            </div>
+            </SpotlightCard>
           </div>
         </div>
 
         {/* 3 Visually Differentiated Data-Anchored Entry Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-1">
           {/* CARD 1: 48-Hour Quick Radar (Emerald Top Accent + Live Pulsing Telemetry Dot) */}
-          <button
+          <SpotlightCard
+            as="button"
             type="button"
+            variant="value"
             onClick={() => setActiveTab('radar-48h')}
             className="group relative overflow-hidden text-left rounded-xl p-4 border border-[#1E3C37] border-t-2 border-t-[#2EE59D] bg-gradient-to-b from-[#0E252D] to-[#0B1B24] hover:border-[#2EE59D] transition-all cursor-pointer flex flex-col justify-between gap-3"
           >
@@ -645,11 +666,13 @@ export function HeroShowcase({
                   : 'Scanning...'}
               </span>
             </div>
-          </button>
+          </SpotlightCard>
 
           {/* CARD 2: Verified Ledger (Expressive Segmented HIT/MISS Audit Bar) */}
-          <button
+          <SpotlightCard
+            as="button"
             type="button"
+            variant="default"
             onClick={() => setActiveTab('recap')}
             className="group text-left rounded-xl p-4 border border-[#1B2F40] bg-[#0A1721] hover:border-[#2EE59D]/55 hover:bg-[#0D1E2B] transition-all cursor-pointer flex flex-col justify-between gap-3"
           >
@@ -722,10 +745,13 @@ export function HeroShowcase({
                 </span>
               </div>
             </div>
-          </button>
+          </SpotlightCard>
 
           {/* CARD 3: Top Match · Quant Terminal (Mini Match Broadcast Card with 36px Team Emblems + League & Country) */}
-          <div className="rounded-xl p-4 border border-[#1E3345] bg-[#0B1A26] hover:border-[#2EE59D]/55 hover:bg-[#0E202F] transition-all flex flex-col justify-between gap-3">
+          <SpotlightCard
+            variant="default"
+            className="rounded-xl p-4 border border-[#1E3345] bg-[#0B1A26] hover:border-[#2EE59D]/55 hover:bg-[#0E202F] transition-all flex flex-col justify-between gap-3"
+          >
             {/* Mini Match Header: League Logo + Country & League + Kickoff */}
             <div className="flex items-center justify-between gap-2">
               {topMatchOfDay ? (
@@ -850,7 +876,7 @@ export function HeroShowcase({
                 {isBg ? 'Анализирай →' : 'Analyze →'}
               </button>
             </div>
-          </div>
+          </SpotlightCard>
         </div>
       </div>
     </section>

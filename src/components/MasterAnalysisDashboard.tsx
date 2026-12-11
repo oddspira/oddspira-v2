@@ -3,7 +3,8 @@ import { Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
 import { computePoissonMatrix } from '../utils/mathModels';
 import { ANALYSIS_I18N } from '../utils/analysisI18n';
-import { useOddsFormat } from '../utils/oddsFormat';
+import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
+import { SpotlightCard } from './SpotlightCard';
 
 interface MasterAnalysisDashboardProps {
   language: Language;
@@ -1327,7 +1328,7 @@ export function MasterAnalysisDashboard({
                       ? `🔴 LIVE ${m.minute || 1}' (${m.homeScore}-${m.awayScore})`
                       : m.status === 'FINISHED'
                       ? `FT (${m.homeScore}-${m.awayScore})`
-                      : `🕒 ${m.startTime}`;
+                      : `🕒 ${formatLocalKickoffTime(m.kickoffIso, m.startTime, language)}`;
                   return (
                     <option key={m.id} value={m.id} className="bg-[#0b1119] text-white">
                       {statusTag} · {m.homeTeam} vs {m.awayTeam} ({getLeagueDisplayLabel(m)})
@@ -1399,9 +1400,11 @@ export function MasterAnalysisDashboard({
                       const leagueFullLabel = getLeagueDisplayLabel(m);
                       const isLiveMatch = m.status === 'LIVE';
                       return (
-                        <button
+                        <SpotlightCard
+                          as="button"
                           key={m.id}
                           type="button"
+                          variant={isSelected ? 'value' : 'default'}
                           onClick={() => setSelectedMatchId(m.id)}
                           className={`text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-2.5 cursor-pointer ${
                             isSelected
@@ -1451,10 +1454,10 @@ export function MasterAnalysisDashboard({
                             <span className="text-xs font-mono font-extrabold text-neutral-300 tabular-nums">
                               {m.status === 'LIVE' || m.status === 'FINISHED'
                                 ? m.awayScore
-                                : m.startTime}
+                                : formatLocalKickoffTime(m.kickoffIso, m.startTime, language)}
                             </span>
                           </div>
-                        </button>
+                        </SpotlightCard>
                       );
                     })}
                   </div>
@@ -1470,7 +1473,10 @@ export function MasterAnalysisDashboard({
           })()}
 
           {/* Head-to-Head Match Confrontation Arena Banner */}
-          <div className="rounded-2xl border border-neutral-800 bg-[#080d14]/95 p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <SpotlightCard
+            variant="value"
+            className="rounded-2xl border border-neutral-800 bg-[#080d14]/95 p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+          >
             {/* Teams Confrontation & 1X2 Tug-of-War (7 Cols) */}
             <div className="lg:col-span-7 space-y-4">
               <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -1484,7 +1490,11 @@ export function MasterAnalysisDashboard({
                     {getLeagueDisplayLabel(activeMatch)} •{' '}
                     {activeMatch.status === 'LIVE'
                       ? `${activeMatch.minute}' LIVE`
-                      : activeMatch.startTime}
+                      : formatLocalKickoffTime(
+                          activeMatch.kickoffIso,
+                          activeMatch.startTime,
+                          language
+                        )}
                   </span>
                 </div>
                 <span className="px-2.5 py-1 rounded-full bg-[#43f08a]/15 border border-[#43f08a]/40 text-[#43f08a] text-[11px] font-mono font-extrabold">
@@ -1534,8 +1544,13 @@ export function MasterAnalysisDashboard({
                       {activeMatch.homeScore} : {activeMatch.awayScore}
                     </div>
                   ) : (
-                    <div className="px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-lg font-mono font-bold text-neutral-300">
-                      VS • {activeMatch.startTime}
+                    <div className="px-4 py-2 rounded-xl bg-neutral-900 border border-neutral-800 text-lg font-mono font-bold text-neutral-300 tabular-nums">
+                      VS •{' '}
+                      {formatLocalKickoffTime(
+                        activeMatch.kickoffIso,
+                        activeMatch.startTime,
+                        language
+                      )}
                     </div>
                   )}
                   <span className="text-[11px] font-mono text-neutral-400 mt-1">
@@ -1769,7 +1784,7 @@ export function MasterAnalysisDashboard({
                 </div>
               </div>
             </div>
-          </div>
+          </SpotlightCard>
         </div>
       </div>
 

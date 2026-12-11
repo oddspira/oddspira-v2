@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { ActiveTab, Language } from '../types';
 import { CheckCircle2, AlertTriangle, Clock, ShieldCheck, ArrowRight, Activity } from 'lucide-react';
 import { useOddsFormat } from '../utils/oddsFormat';
+import { SpotlightCard } from './SpotlightCard';
 
 interface TelegramSignalRow {
   id: number;
@@ -166,7 +167,10 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
   return (
     <section className="space-y-4 sm:space-y-5">
       {/* Above-the-Fold Neon Grid Compact Header */}
-      <div className="rounded-2xl bg-[#08131A] border border-[#2EE59D]/30 p-4 sm:p-5 shadow-[0_0_28px_rgba(46,229,157,0.08)]">
+      <SpotlightCard
+        variant="value"
+        className="rounded-2xl bg-[#08131A]/95 border border-[#2EE59D]/30 p-4 sm:p-5 shadow-[0_0_28px_rgba(46,229,157,0.08)]"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-2 text-[11px] font-mono font-bold uppercase tracking-wider text-[#2EE59D]">
@@ -208,7 +212,7 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
 
         {/* 4 Mobile-First Tabular KPI Cards (Immediately Visible Above the Fold) */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3 mt-4">
-          <div className="rounded-xl bg-[#0b1923] border border-[#2EE59D]/35 p-3">
+          <SpotlightCard variant="value" className="rounded-xl bg-[#0b1923] border border-[#2EE59D]/35 p-3">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[#94a3b8]">
               {isBg ? 'Последни 24ч (FT)' : 'Last 24h Verified (FT)'}
             </div>
@@ -223,9 +227,9 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
               {metrics.netUnits24h.toFixed(2)}u • {metrics.pendingCount}{' '}
               {isBg ? 'чакащи' : 'pending'}
             </div>
-          </div>
+          </SpotlightCard>
 
-          <div className="rounded-xl bg-[#0b1923] border border-[#2EE59D]/35 p-3">
+          <SpotlightCard variant="value" className="rounded-xl bg-[#0b1923] border border-[#2EE59D]/35 p-3">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[#94a3b8]">
               {isBg ? '24ч Успеваемост' : '24h Verified Win Rate'}
             </div>
@@ -236,9 +240,9 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
               {metrics.won24h}/{metrics.active24hSet.length}{' '}
               {isBg ? 'уредени мача' : 'settled fixtures'}
             </div>
-          </div>
+          </SpotlightCard>
 
-          <div className="rounded-xl bg-[#0b1923] border border-white/10 p-3">
+          <SpotlightCard variant="default" className="rounded-xl bg-[#0b1923] border border-white/10 p-3">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[#94a3b8]">
               {isBg ? 'Общо в архива' : 'All-Time Ledger Rate'}
             </div>
@@ -249,9 +253,9 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
               {metrics.wonAll}W – {metrics.lostAll}L ({metrics.netUnitsAll >= 0 ? '+' : ''}
               {metrics.netUnitsAll.toFixed(2)}u)
             </div>
-          </div>
+          </SpotlightCard>
 
-          <div className="rounded-xl bg-[#0b1923] border border-[#F5B942]/35 p-3">
+          <SpotlightCard variant="trap" className="rounded-xl bg-[#0b1923] border border-[#F5B942]/35 p-3">
             <div className="text-[10px] font-mono uppercase tracking-wider text-[#94a3b8]">
               {isBg ? 'Pinnacle CLV Одит' : 'Pinnacle CLV Beat Rate'}
             </div>
@@ -263,12 +267,15 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
                 ? `Avg CLV +${auditSummary.avgClvPercent}% • ${auditSummary.totalVerifiedPicks} picks`
                 : 'SHA-256 Pre-Match Verified'}
             </div>
-          </div>
+          </SpotlightCard>
         </div>
-      </div>
+      </SpotlightCard>
 
       {/* Live 24h & Ledger Table */}
-      <div className="rounded-2xl bg-[#08131A] border border-white/10 p-4 sm:p-5 space-y-3">
+      <SpotlightCard
+        variant="default"
+        className="rounded-2xl bg-[#08131A]/95 border border-white/10 p-4 sm:p-5 space-y-3"
+      >
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-[#2EE59D]" />
@@ -374,11 +381,14 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
             </table>
           </div>
         )}
-      </div>
+      </SpotlightCard>
 
       {/* SHA-256 Closing Line Value (CLV) Audit Archive */}
       {auditRecords.length > 0 && (
-        <div className="rounded-2xl bg-[#08131A] border border-white/10 p-4 sm:p-5 space-y-3">
+        <SpotlightCard
+          variant="default"
+          className="rounded-2xl bg-[#08131A]/95 border border-white/10 p-4 sm:p-5 space-y-3"
+        >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm font-black text-[#F8FAFC] uppercase tracking-wide">
@@ -444,7 +454,7 @@ export function DailyRecapPage({ language, setActiveTab }: DailyRecapPageProps) 
               </tbody>
             </table>
           </div>
-        </div>
+        </SpotlightCard>
       )}
     </section>
   );

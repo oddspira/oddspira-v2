@@ -7,6 +7,7 @@ import {
   formatRelativeCacheAge,
 } from '../utils/oddsFormat';
 import { useWatchlist } from '../utils/watchlist';
+import { SpotlightCard } from './SpotlightCard';
 
 export type RadarTabKey =
   | 'over25'
@@ -884,8 +885,9 @@ export function QuickRadar48h({
             const streakGapPp = Number((stat.hitRatePct - unified.modelProbPct).toFixed(1));
 
             return (
-              <div
+              <SpotlightCard
                 key={`${item.id}-${activeRadarTab}`}
+                variant={showDataTrapBadge ? 'trap' : isValidPositiveEv ? 'value' : 'default'}
                 onClick={() => onOpenMatch && onOpenMatch(item)}
                 className={`rounded-xl border transition-all duration-150 p-3 sm:p-3.5 cursor-pointer group ${rowEdgeClass}`}
               >
@@ -1204,7 +1206,7 @@ export function QuickRadar48h({
                     </div>
                   </div>
                 </div>
-              </div>
+              </SpotlightCard>
             );
           })}
         </div>

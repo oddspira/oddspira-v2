@@ -3,6 +3,7 @@ import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
 import { useOddsFormat, formatLocalKickoffTime } from '../utils/oddsFormat';
 import { useWatchlist } from '../utils/watchlist';
+import { SpotlightCard } from './SpotlightCard';
 
 interface LiveMatchesBoardProps {
   language: Language;
@@ -2202,7 +2203,10 @@ export function LiveMatchesBoard({
             const featPicked = selectedRowMarket[featuredMatch.id];
 
             return (
-              <div className="rounded-2xl border border-[#1d563a] bg-gradient-to-r from-[#091914] via-[#0b151e] to-[#0a121a] p-4 sm:p-5 shadow-[0_10px_35px_rgba(0,0,0,0.65)]">
+              <SpotlightCard
+                variant="value"
+                className="rounded-2xl border border-[#1d563a] bg-gradient-to-r from-[#091914] via-[#0b151e] to-[#0a121a] p-4 sm:p-5 shadow-[0_10px_35px_rgba(0,0,0,0.65)]"
+              >
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
                   {/* Col 1-5: Featured Match Scoreboard & Goal Scorers */}
                   <div className="lg:col-span-5 space-y-3">
@@ -2586,7 +2590,7 @@ export function LiveMatchesBoard({
                     </button>
                   </div>
                 </div>
-              </div>
+              </SpotlightCard>
             );
           })()}
 
@@ -2629,8 +2633,13 @@ export function LiveMatchesBoard({
               const homeStroke = (posHome / 100) * circumference;
 
               return (
-                <div
+                <SpotlightCard
                   key={match.id}
+                  variant={
+                    match.valueBetDetected && match.valueBetDetected.evPercent > 0
+                      ? 'value'
+                      : 'default'
+                  }
                   className={`rounded-2xl border border-[#172332] bg-[#0b111a]/95 hover:border-[#24384f] transition-all ${
                     isCompact ? 'p-3' : 'p-4'
                   } shadow-md`}
@@ -3024,7 +3033,7 @@ export function LiveMatchesBoard({
                       </div>
                     </div>
                   </div>
-                </div>
+                </SpotlightCard>
               );
             })}
           </div>
