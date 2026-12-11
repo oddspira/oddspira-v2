@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
-import { useOddsFormat } from '../utils/oddsFormat';
+import { useOddsFormat, formatLocalKickoffTime } from '../utils/oddsFormat';
 import { useWatchlist } from '../utils/watchlist';
 
 interface LiveMatchesBoardProps {
@@ -2238,7 +2238,11 @@ export function LiveMatchesBoard({
                         <span className="text-sm font-mono font-extrabold text-[#43f08a] tabular-nums">
                           {isFeatLive
                             ? `${featuredMatch.minute || 1}:${String(featuredSeconds).padStart(2, '0')}`
-                            : featuredMatch.startTime}
+                            : formatLocalKickoffTime(
+                                featuredMatch.kickoffIso,
+                                featuredMatch.startTime,
+                                language
+                              )}
                         </span>
                       </div>
                     </div>
@@ -2298,7 +2302,11 @@ export function LiveMatchesBoard({
                           {hasFeatStarted
                             ? featuredMatch.halftimeScore ||
                               `LIVE ${featuredMatch.minute || 1}'`
-                            : `PRE-MATCH · ${featuredMatch.startTime}`}
+                            : `PRE-MATCH · ${formatLocalKickoffTime(
+                                featuredMatch.kickoffIso,
+                                featuredMatch.startTime,
+                                language
+                              )}`}
                         </span>
                       </div>
 
@@ -2775,8 +2783,8 @@ export function LiveMatchesBoard({
                               </span>
                             </>
                           ) : (
-                            <span className="text-[11px] font-mono font-bold text-amber-400">
-                              {match.startTime}
+                            <span className="text-[11px] font-mono font-bold text-amber-400 tabular-nums">
+                              {formatLocalKickoffTime(match.kickoffIso, match.startTime, language)}
                             </span>
                           )}
                         </div>
@@ -3365,8 +3373,15 @@ export function LiveMatchesBoard({
           <div className="w-full max-w-2xl rounded-2xl border border-[#1e2d40] bg-[#091018] p-6 space-y-5 shadow-2xl">
             <div className="flex items-center justify-between border-b border-[#162232] pb-4">
               <div>
-                <span className="text-[11px] font-mono text-[#43f08a] uppercase font-bold">
-                  {detailMatch.league} · {detailMatch.status === 'LIVE' ? `LIVE ${detailMatch.minute}'` : detailMatch.startTime}
+                <span className="text-[11px] font-mono text-[#43f08a] uppercase font-bold tabular-nums">
+                  {detailMatch.league} ·{' '}
+                  {detailMatch.status === 'LIVE'
+                    ? `LIVE ${detailMatch.minute}'`
+                    : formatLocalKickoffTime(
+                        detailMatch.kickoffIso,
+                        detailMatch.startTime,
+                        language
+                      )}
                 </span>
                 <h3 className="text-xl font-extrabold text-white mt-0.5">
                   {detailMatch.homeTeam} {detailMatch.homeScore} - {detailMatch.awayScore} {detailMatch.awayTeam}

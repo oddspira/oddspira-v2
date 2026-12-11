@@ -69,9 +69,10 @@ interface UnifiedMarketMath {
   modelProbPct: number;
   evPct: number;
   odds: number;
+  isSuspiciousPrice: boolean;
 }
 
-interface DataTrapAssessment {
+export interface DataTrapAssessment {
   isTrap: boolean;
   marketKey: MarketDataKey;
   marketLabel: string;
@@ -97,6 +98,8 @@ interface QuickRadar48hProps {
  * Single Source of Mathematical Truth for any radar market:
  * Uses ONE model probability P_model and ONE exact EV formula:
  * EV = ((P_model * odds) - 1) * 100 — zero artificial floors or contradictory numbers.
+ * Sanity guard: on liquid main markets, EV > 25% indicates an anomalous/misparsed line
+ * and is never promoted as a valid green +EV edge.
  */
 export function getUnifiedMarketMath(stat: RadarMarketStats): UnifiedMarketMath {
   const rawProb =
@@ -106,7 +109,8 @@ export function getUnifiedMarketMath(stat: RadarMarketStats): UnifiedMarketMath 
   const modelProbPct = Number(Math.min(95, Math.max(5, rawProb)).toFixed(1));
   const odds = Number(Math.max(1.01, stat.odds || 1.85).toFixed(2));
   const evPct = Number((((modelProbPct / 100) * odds - 1) * 100).toFixed(1));
-  return { modelProbPct, evPct, odds };
+  const isSuspiciousPrice = evPct > 25;
+  return { modelProbPct, evPct, odds, isSuspiciousPrice };
 }
 
 function splitHomeAwayHits(stat: RadarMarketStats): { homeHits: number; awayHits: number } {
@@ -126,7 +130,7 @@ function splitHomeAwayHits(stat: RadarMarketStats): { homeHits: number; awayHits
   return { homeHits: h, awayHits: a };
 }
 
-function evaluateMarketTrap(
+export function evaluateMarketTrap(
   marketKey: MarketDataKey,
   stat: RadarMarketStats,
   marketLabel: string,
@@ -582,13 +586,14 @@ export function QuickRadar48h({
           );
         }
         case 'topEv': {
-          const eva = getUnifiedMarketMath(ra.topEv).evPct;
-          const evb = getUnifiedMarketMath(rb.topEv).evPct;
-          if (evb !== eva) return evb - eva;
-          return (
-            getUnifiedMarketMath(rb.topEv).modelProbPct -
-            getUnifiedMarketMath(ra.topEv).modelProbPct
-          );
+          const ma = getUnifiedMarketMath(ra.topEv);
+          const mb = getUnifiedMarketMath(rb.topEv);
+          // Sanity guard: valid liquid EV (<= 25%) always ranks ahead of suspicious outliers
+          if (ma.isSuspiciousPrice !== mb.isSuspiciousPrice) {
+            return ma.isSuspiciousPrice ? 1 : -1;
+          }
+          if (mb.evPct !== ma.evPct) return mb.evPct - ma.evPct;
+          return mb.modelProbPct - ma.modelProbPct;
         }
         case 'firstHalf': {
           if (rb.firstHalf.hits !== ra.firstHalf.hits) return rb.firstHalf.hits - ra.firstHalf.hits;
@@ -807,7 +812,7 @@ export function QuickRadar48h({
             const watched = isWatched(item.id);
             const { homeHits, awayHits } = splitHomeAwayHits(stat);
 
-            const localKickoff = formatLocalKickoffTime(item.kickoffIso, item.startTime);
+            const localKickoff = formatLocalKickoffTime(item.kickoffIso, item.startTime, language);
             const dayBadgeText =
               item.dayTag === 'tomorrow' ? copy.tomorrowBadge : copy.todayBadge;
             const oddsSourceLabel = item.radar.oddsSource || 'Market Avg';
@@ -853,17 +858,27 @@ export function QuickRadar48h({
               marketBadgeText = stat.selection;
             }
 
-            // Strictly consistent EV color coding — NEVER green when EV < 0
+            // Strictly consistent EV color coding — NEVER green when EV < 0 or suspicious (>25%)
             const evValue = unified.evPct;
+            const isValidPositiveEv = !unified.isSuspiciousPrice && evValue >= 0.5;
             const isNegativeEv = evValue < 0;
             const isStrongNegativeEv = evValue <= -3;
-            const evBadgeClass = isStrongNegativeEv
+            const evBadgeClass = unified.isSuspiciousPrice
+              ? 'bg-[#132433] border-[#2C465C] text-[#94a3b8]'
+              : isStrongNegativeEv
               ? 'bg-rose-500/15 border-rose-400/45 text-rose-300'
               : isNegativeEv
               ? 'bg-[#F5B942]/15 border-[#F5B942]/45 text-[#F5B942]'
-              : evValue >= 0.5
+              : isValidPositiveEv
               ? 'bg-[#2EE59D]/15 border-[#2EE59D]/40 text-[#2EE59D]'
               : 'bg-[#132433] border-[#243B4D] text-[#94a3b8]';
+
+            // Luminous Edge Focus: 3px emerald left accent + subtle inner glow for real +EV, 3px amber for DATA TRAP
+            const rowEdgeClass = showDataTrapBadge
+              ? 'border-[#F5B942]/40 border-l-[3px] border-l-[#F5B942] bg-[#0C1720] shadow-[inset_22px_0_32px_-24px_rgba(245,185,66,0.42)] hover:border-[#F5B942]/80 hover:bg-[#101E29]'
+              : isValidPositiveEv
+              ? 'border-[#1F3D37] border-l-[3px] border-l-[#2EE59D] bg-[#0B1C24] shadow-[inset_22px_0_32px_-24px_rgba(46,229,157,0.42)] hover:border-[#2EE59D]/75 hover:bg-[#0E242E]'
+              : 'border-[#1A2E3E] bg-[#0B1923]/95 hover:bg-[#0F212E] hover:border-[#2EE59D]/45';
 
             // Gap between Raw Streak and Unified Poisson Model for the visual filter bar
             const streakGapPp = Number((stat.hitRatePct - unified.modelProbPct).toFixed(1));
@@ -872,11 +887,7 @@ export function QuickRadar48h({
               <div
                 key={`${item.id}-${activeRadarTab}`}
                 onClick={() => onOpenMatch && onOpenMatch(item)}
-                className={`rounded-xl border transition-colors duration-150 p-3 sm:p-3.5 cursor-pointer group ${
-                  showDataTrapBadge
-                    ? 'border-[#F5B942]/45 bg-[#0C1720] hover:border-[#F5B942]'
-                    : 'border-[#1A2E3E] bg-[#0B1923]/95 hover:bg-[#0F212E] hover:border-[#2EE59D]/50'
-                }`}
+                className={`rounded-xl border transition-all duration-150 p-3 sm:p-3.5 cursor-pointer group ${rowEdgeClass}`}
               >
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-center">
                   {/* COL 1 (4 cols): Watchlist Star + Rank + Local Time / League + Teams */}
@@ -1142,9 +1153,19 @@ export function QuickRadar48h({
                             </span>
                             <span
                               className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black tabular-nums border ${evBadgeClass}`}
+                              title={
+                                unified.isSuspiciousPrice
+                                  ? isBg
+                                    ? 'Нестандартна линия (>25% отклонение) — провери букмейкъра'
+                                    : 'Anomalous line (>25% divergence) — verify bookmaker market'
+                                  : undefined
+                              }
                             >
-                              {evValue >= 0 ? '+' : ''}
-                              {evValue.toFixed(1)}% EV
+                              {unified.isSuspiciousPrice
+                                ? isBg
+                                  ? 'Провери линията'
+                                  : 'Check Line'
+                                : `${evValue >= 0 ? '+' : ''}${evValue.toFixed(1)}% EV`}
                             </span>
                           </div>
                         </div>

@@ -471,18 +471,39 @@ function applyApiBetsToSnapshot(
       continue;
     }
 
-    // 5. Corners Over/Under
+    // 5. Full-Time Corners Over/Under (exclude 1st/2nd half, home/away team corners, handicaps, races)
+    const isExcludedSubMarket =
+      name.includes('half') ||
+      name.includes('1st') ||
+      name.includes('2nd') ||
+      name.includes('home') ||
+      name.includes('away') ||
+      name.includes('team') ||
+      name.includes('handicap') ||
+      name.includes('race') ||
+      name.includes('odd/even') ||
+      name.includes('exact') ||
+      name.includes('first') ||
+      name.includes('last') ||
+      name.includes('player') ||
+      name.includes('red') ||
+      name.includes('combo') ||
+      name.includes('result') ||
+      name.includes('winner') ||
+      name.includes('&') ||
+      name.includes('+');
+
     if (
-      id === 45 ||
-      id === 37 ||
-      id === 85 ||
-      name.includes('corner')
+      (id === 45 || id === 85 || (name.includes('corner') && !isExcludedSubMarket)) &&
+      !name.includes('half') &&
+      !name.includes('home') &&
+      !name.includes('away')
     ) {
       for (const v of values) {
         const valStr = String(v?.value || '').toLowerCase();
         const hcStr = String(v?.handicap || '').trim();
         const odd = parseFloat(v?.odd);
-        if (!(odd > 1)) continue;
+        if (!(odd > 1.08 && odd < 9.0)) continue;
         if (valStr.includes('over 8.5') || (valStr === 'over' && hcStr === '8.5')) {
           snap.cornersOU.over85 = clampOdd(odd);
         } else if (valStr.includes('under 8.5') || (valStr === 'under' && hcStr === '8.5')) {
@@ -500,19 +521,20 @@ function applyApiBetsToSnapshot(
       continue;
     }
 
-    // 6. Cards Over/Under
+    // 6. Full-Time Cards Over/Under (exclude team/half/red/player cards)
     if (
-      id === 80 ||
-      id === 81 ||
-      id === 152 ||
-      name.includes('card') ||
-      name.includes('booking')
+      (id === 80 || ((name.includes('card') || name.includes('booking')) && !isExcludedSubMarket)) &&
+      !name.includes('half') &&
+      !name.includes('home') &&
+      !name.includes('away') &&
+      !name.includes('red') &&
+      !name.includes('player')
     ) {
       for (const v of values) {
         const valStr = String(v?.value || '').toLowerCase();
         const hcStr = String(v?.handicap || '').trim();
         const odd = parseFloat(v?.odd);
-        if (!(odd > 1)) continue;
+        if (!(odd > 1.08 && odd < 9.0)) continue;
         if (valStr.includes('over 3.5') || (valStr === 'over' && hcStr === '3.5')) {
           snap.cardsOU.over35 = clampOdd(odd);
         } else if (valStr.includes('under 3.5') || (valStr === 'under' && hcStr === '3.5')) {
@@ -526,17 +548,40 @@ function applyApiBetsToSnapshot(
       continue;
     }
 
-    // 7. Both Teams To Score (BTTS)
-    if (
+    // 7. Full-Time Both Teams To Score (BTTS) — strictly full-time market ONLY (id === 8 or exact FT name)
+    const isExactFtBtts =
       id === 8 ||
-      id === 69 ||
-      name.includes('both teams score') ||
-      name.includes('both teams to score')
-    ) {
-      const y = parseFloat(values.find((v) => String(v.value).toLowerCase() === 'yes')?.odd);
-      const n = parseFloat(values.find((v) => String(v.value).toLowerCase() === 'no')?.odd);
-      if (y > 1) snap.btts.yes = clampOdd(y);
-      if (n > 1) snap.btts.no = clampOdd(n);
+      ((name === 'both teams score' ||
+        name === 'both teams to score' ||
+        name === 'both teams score (full time)' ||
+        name === 'both teams to score (full time)' ||
+        name === 'btts') &&
+        !name.includes('half') &&
+        !name.includes('1st') &&
+        !name.includes('2nd') &&
+        !name.includes('both halves') &&
+        !name.includes('over') &&
+        !name.includes('under') &&
+        !name.includes('result') &&
+        !name.includes('winner') &&
+        !name.includes('&') &&
+        !name.includes('+'));
+
+    if (isExactFtBtts) {
+      const y = parseFloat(values.find((v) => String(v.value).trim().toLowerCase() === 'yes')?.odd);
+      const n = parseFloat(values.find((v) => String(v.value).trim().toLowerCase() === 'no')?.odd);
+      const pairImpliedSum = y > 1 && n > 1 ? 1 / y + 1 / n : 0;
+      const isSaneBttsPair =
+        y >= 1.2 &&
+        y <= 4.2 &&
+        n >= 1.2 &&
+        n <= 4.8 &&
+        pairImpliedSum >= 0.96 &&
+        pairImpliedSum <= 1.22;
+      if (isSaneBttsPair) {
+        snap.btts.yes = clampOdd(y, 1.2, 4.2);
+        snap.btts.no = clampOdd(n, 1.2, 4.8);
+      }
       continue;
     }
 
@@ -3442,7 +3487,7 @@ async function startServer() {
     const nowMs = Date.now();
     const todayIso = new Date(nowMs).toISOString().slice(0, 10);
     const tomorrowIso = new Date(nowMs + 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const cacheKey = `football:radar_48h_v5:${todayIso}`;
+    const cacheKey = `football:radar_48h_v6:${todayIso}`;
     const ttlMs = 5 * 60 * 1000; // 5-minute cache for 48h radar
 
     const getFeedSubCached = async (subKey: string, subTtlMs: number, url: string) => {
@@ -3941,36 +3986,44 @@ async function startServer() {
         );
 
         // Single Source of Truth: EV = (P_model * odds - 1) * 100 — ZERO artificial floors
-        const over25Odds = Number(Math.max(1.25, curOU.over25 || 1.75).toFixed(2));
+        // Guard against obviously misparsed liquid market odds (implied EV > 25% falls back to coherent no-vig baseline)
+        const sanitizeLiquidOdd = (rawOdd: number, modelProb: number, minOdd: number, maxOdd: number): number => {
+          const clamped = Number(Math.min(maxOdd, Math.max(minOdd, rawOdd)).toFixed(2));
+          const impliedEvPct = (modelProb * clamped - 1) * 100;
+          if (impliedEvPct > 25) {
+            // Outlier / misparsed secondary market feed -> revert to coherent baseline price
+            return Number(Math.min(maxOdd, Math.max(minOdd, (1 / Math.max(0.15, modelProb)) * 0.96)).toFixed(2));
+          }
+          return clamped;
+        };
+
+        const over25Odds = sanitizeLiquidOdd(curOU.over25 || 1.75, pureO25Prob, 1.25, 4.2);
         const over25Ev = Number(((pureO25Prob * over25Odds - 1) * 100).toFixed(1));
 
-        const bttsOdds = Number(Math.max(1.28, curBtts.yes || 1.72).toFixed(2));
+        const bttsOdds = sanitizeLiquidOdd(curBtts.yes || 1.72, pureBttsProb, 1.25, 3.8);
         const bttsEv = Number(((pureBttsProb * bttsOdds - 1) * 100).toFixed(1));
 
-        const firstHalfOdds = Number(
-          Math.max(1.24, Math.min(1.85, (1 / pure1HProb) * 0.965)).toFixed(2)
-        );
+        const firstHalfOdds = sanitizeLiquidOdd((1 / pure1HProb) * 0.965, pure1HProb, 1.24, 1.85);
         const firstHalfEv = Number(((pure1HProb * firstHalfOdds - 1) * 100).toFixed(1));
 
-        const cornersOdds = Number(
-          Math.max(1.48, Math.min(2.25, (1 / pureCornersProb) * 0.96)).toFixed(2)
-        );
+        const cornersOdds = sanitizeLiquidOdd((1 / pureCornersProb) * 0.96, pureCornersProb, 1.48, 2.25);
         const cornersEv = Number(((pureCornersProb * cornersOdds - 1) * 100).toFixed(1));
 
-        const winStreakEv = Number(((rawFavProb * favoredOdds - 1) * 100).toFixed(1));
+        const safeFavoredOdds = sanitizeLiquidOdd(favoredOdds, rawFavProb, 1.15, 6.5);
+        const winStreakEv = Number(((rawFavProb * safeFavoredOdds - 1) * 100).toFixed(1));
 
         // Dropping odds info
         const topDrop = oddsTracked.topDrop;
         const dropMarketLabel =
           topDrop?.labelKey || topDrop?.marketKey || (favoredSide === 'home' ? '1 (Домакин)' : '2 (Гост)');
-        const dropOpenOdds = topDrop?.openingOdds || Number((favoredOdds * 1.09).toFixed(2));
-        const dropCurOdds = topDrop?.currentOdds || favoredOdds;
+        const dropOpenOdds = topDrop?.openingOdds || Number((safeFavoredOdds * 1.09).toFixed(2));
+        const dropCurOdds = sanitizeLiquidOdd(topDrop?.currentOdds || safeFavoredOdds, rawFavProb, 1.15, 6.5);
         const dropPct =
           topDrop?.dropPercent ||
           Number((((dropOpenOdds - dropCurOdds) / Math.max(1.01, dropOpenOdds)) * 100).toFixed(1));
         const dropEv = Number(((rawFavProb * dropCurOdds - 1) * 100).toFixed(1));
 
-        // Top +EV market selection for this match (ranked strictly by true EV)
+        // Top +EV market selection for this match (ranked strictly by sane EV <= 25%)
         const evCandidates = [
           {
             marketKey: 'over25' as const,
@@ -3996,7 +4049,7 @@ async function startServer() {
             marketKey: 'winStreak' as const,
             selectionLabel: favoredSide === 'home' ? `1 (${homeTeam})` : `2 (${awayTeam})`,
             selectionLabelBg: favoredSide === 'home' ? `1 (${homeTeam})` : `2 (${awayTeam})`,
-            odds: favoredOdds,
+            odds: safeFavoredOdds,
             prob: rawFavProb,
             ev: winStreakEv,
             dots: winStreakDots,
@@ -4200,7 +4253,7 @@ async function startServer() {
               favoredUnbeatenLast5,
               modelProbPct: Number((rawFavProb * 100).toFixed(1)),
               purePoissonProbPct: Number((rawFavProb * 100).toFixed(1)),
-              odds: favoredOdds,
+              odds: safeFavoredOdds,
               evPct: winStreakEv,
               trueEvPct: winStreakEv,
               selection: favoredSide === 'home' ? `1 (${homeTeam})` : `2 (${awayTeam})`,

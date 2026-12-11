@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ActiveTab, Language, Match } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { UserProfile } from './JoinOddspiraModal';
-import { useOddsFormat, OddsFormat } from '../utils/oddsFormat';
+import { useOddsFormat, OddsFormat, formatLocalKickoffTime } from '../utils/oddsFormat';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -112,7 +112,11 @@ export function Header({
         pick: isBg
           ? `${pickName} · Коеф. ${formatOdds(pickOdd)} (Fair ${formatOdds(fairOdd)})`
           : `${pickName} · Odds ${formatOdds(pickOdd)} (Fair ${formatOdds(fairOdd)})`,
-        time: isLive ? (isBg ? 'Сега' : 'Now') : m.startTime,
+        time: isLive
+          ? isBg
+            ? 'Сега'
+            : 'Now'
+          : formatLocalKickoffTime(m.kickoffIso, m.startTime, language),
       };
     });
 
@@ -292,8 +296,17 @@ export function Header({
 
   return (
     <>
-      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#08131A]/95 backdrop-blur-md border-b border-[#182633] select-none shadow-lg">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[60px] md:h-[72px] flex items-center justify-between gap-3 lg:gap-5">
+      <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#08131A]/92 backdrop-blur-md border-b border-[#182633] select-none shadow-[0_8px_30px_rgba(0,0,0,0.45)]">
+        {/* Subtle luminous emerald hairline bridging Header into Neon Grid Hero */}
+        <div
+          className="pointer-events-none absolute inset-x-0 top-0 h-[1px] bg-gradient-to-r from-transparent via-[#2EE59D]/45 to-transparent"
+          aria-hidden="true"
+        />
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.22] oddspira-neon-grid"
+          aria-hidden="true"
+        />
+        <div className="relative max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[60px] md:h-[72px] flex items-center justify-between gap-3 lg:gap-5">
           {/* Oddspira Brand Logo (Full ODDSPIRA clearly visible on mobile & desktop) */}
           <button
             type="button"

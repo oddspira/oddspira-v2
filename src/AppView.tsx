@@ -34,7 +34,7 @@ import { QuickRadar48h } from './components/QuickRadar48h';
 import { QuantMarketRadars } from './components/QuantMarketRadars';
 import { DailyRecapPage } from './components/DailyRecapPage';
 import { Footer } from './components/Footer';
-import { OddsFormatProvider } from './utils/oddsFormat';
+import { OddsFormatProvider, formatLocalKickoffTime } from './utils/oddsFormat';
 import { WatchlistProvider } from './utils/watchlist';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { SectionPairSwitcher } from './components/SectionPairSwitcher';
@@ -491,22 +491,10 @@ export default function AppView() {
         .then((res) => (res.ok ? res.json() : null))
         .then((data) => {
           if (active && data?.configured && Array.isArray(data.matches) && data.matches.length > 0) {
-            const localizedMatches: Match[] = data.matches.map((m: Match) => {
-              if (m.kickoffIso) {
-                const d = new Date(m.kickoffIso);
-                if (!Number.isNaN(d.getTime())) {
-                  return {
-                    ...m,
-                    startTime: d.toLocaleTimeString([], {
-                      hour: '2-digit',
-                      minute: '2-digit',
-                      hour12: false,
-                    }),
-                  };
-                }
-              }
-              return m;
-            });
+            const localizedMatches: Match[] = data.matches.map((m: Match) => ({
+              ...m,
+              startTime: formatLocalKickoffTime(m.kickoffIso, m.startTime, language),
+            }));
             registerMatchLogos(localizedMatches);
             setMatches(localizedMatches);
             try {
@@ -525,7 +513,17 @@ export default function AppView() {
       active = false;
       clearInterval(timer);
     };
-  }, []);
+  }, [language]);
+
+  // Keep already-loaded match kickoff times synced with active site language (no Cyrillic "ч." in EN)
+  useEffect(() => {
+    setMatches((prev) =>
+      prev.map((m) => {
+        const nextTime = formatLocalKickoffTime(m.kickoffIso, m.startTime, language);
+        return nextTime === m.startTime ? m : { ...m, startTime: nextTime };
+      })
+    );
+  }, [language]);
 
   // Bankroll Bets State with LocalStorage + SQL Server Sync
   const [bets, setBets] = useState<BetRecord[]>(() => {
@@ -911,7 +909,7 @@ export default function AppView() {
   return (
     <OddsFormatProvider>
     <WatchlistProvider>
-    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[#08131A] text-[#F8FAFC] selection:bg-[#2EE59D] selection:text-[#08131A] font-sans antialiased">
+    <div className="md:min-h-screen w-full overflow-x-clip flex flex-col bg-[#08131A] text-[#F8FAFC] selection:bg-[#2EE59D] selection:text-[#08131A] font-sans antialiased">
       {/* Top Bar */}
       <Header
         activeTab={activeTab}
@@ -942,8 +940,8 @@ export default function AppView() {
         />
       )}
 
-      {/* Primary Workspace Viewport (extra bottom padding on mobile for fixed MobileBottomNav) */}
-      <main className="flex-1 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-5 pb-24 md:pb-8 w-full min-w-0">
+      {/* Primary Workspace Viewport (compact natural height on mobile so no dark void above Footer) */}
+      <main className="md:flex-1 max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-5 pb-8 w-full min-w-0">
         {!activeDetailMatch && !selectedTeam && !selectedPlayer && (
           <SectionPairSwitcher
             activeTab={activeTab}

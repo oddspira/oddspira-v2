@@ -248,7 +248,7 @@ export function Footer({
   const t = dict[language] || dict.en;
 
   return (
-    <footer className="border-t border-[#162030] bg-[#06090f] py-6 text-xs text-[#8f9cae]">
+    <footer className="border-t border-[#162030] bg-[#06090f] pt-6 pb-24 md:py-6 text-xs text-[#8f9cae]">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
           {/* Brand Column (3 cols) */}

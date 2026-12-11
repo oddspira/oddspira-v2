@@ -10,6 +10,7 @@ import {
 } from '../types';
 import { computePoissonMatrix } from '../utils/mathModels';
 import { TeamBadge, LeagueBadge, openTeamProfile, openPlayerProfile, registerMatchLogos } from './TeamBadge';
+import { formatLocalKickoffTime } from '../utils/oddsFormat';
 
 export interface FormMatchItem {
   fixtureId?: string | number;
@@ -4216,8 +4217,8 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
                     <span>LIVE {displayMinute}&apos;</span>
                   </div>
                 ) : (
-                  <div className="text-xs font-mono font-bold text-amber-400 mb-1">
-                    {match.startTime}
+                  <div className="text-xs font-mono font-bold text-amber-400 mb-1 tabular-nums">
+                    {formatLocalKickoffTime(match.kickoffIso, match.startTime, language)}
                   </div>
                 )}
                 <div className="text-3xl sm:text-4xl font-black text-white font-mono tracking-wider tabular-nums">
@@ -6788,7 +6789,9 @@ export const MatchDetailPage: React.FC<MatchDetailPageProps> = ({
                     {rm.status === 'LIVE' ? (
                       <span className="text-[#43f08a] font-bold">● LIVE {rm.minute}&apos;</span>
                     ) : (
-                      <span className="text-neutral-400">{rm.startTime}</span>
+                      <span className="text-neutral-400 tabular-nums">
+                        {formatLocalKickoffTime(rm.kickoffIso, rm.startTime, language)}
+                      </span>
                     )}
                   </span>
 

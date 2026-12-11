@@ -131,22 +131,46 @@ export function formatOddsWithAt(decimalOdds: number, format: OddsFormat = 'DEC'
   return format === 'DEC' ? `@${formatted}` : formatted;
 }
 
+const LANGUAGE_LOCALE_MAP: Record<Language, string> = {
+  bg: 'bg-BG',
+  en: 'en-GB',
+  es: 'es-ES',
+  de: 'de-DE',
+  it: 'it-IT',
+  pt: 'pt-PT',
+  fr: 'fr-FR',
+  tr: 'tr-TR',
+  pl: 'pl-PL',
+  el: 'el-GR',
+  ro: 'ro-RO',
+  ru: 'ru-RU',
+};
+
+export function languageToLocale(language: Language = 'en'): string {
+  return LANGUAGE_LOCALE_MAP[language] || 'en-GB';
+}
+
 export function formatLocalKickoffTime(
   kickoffIso?: string,
-  fallbackStartTime?: string
+  fallbackStartTime?: string,
+  language: Language = 'en'
 ): string {
   if (kickoffIso) {
     const dt = new Date(kickoffIso);
     if (!Number.isNaN(dt.getTime())) {
-      return dt.toLocaleTimeString([], {
+      const locale = languageToLocale(language);
+      const raw = dt.toLocaleTimeString(locale, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
       });
+      // Strip Cyrillic "ч." suffix if browser locale leaks it in non-BG modes
+      return language === 'bg' ? raw : raw.replace(/\s*ч\.?$/i, '').trim();
     }
   }
-  const fallback = String(fallbackStartTime || '');
-  return fallback.replace(/[^0-9:]/g, '') || fallback || '--:--';
+  const fallback = String(fallbackStartTime || '').trim();
+  const cleaned = fallback.replace(/\s*ч\.?$/i, '').trim();
+  return cleaned || '--:--';
 }
 
 export function formatRelativeCacheAge(
