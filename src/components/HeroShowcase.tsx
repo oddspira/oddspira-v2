@@ -25,8 +25,6 @@ interface LiveRecapSnapshot {
   is24hWindow: boolean;
 }
 
-type XRayMode = 'crowd' | 'xray';
-
 function CountryFlagChip({ flagUrl, country }: { flagUrl?: string; country?: string }) {
   const [failed, setFailed] = useState(false);
   const resolved = useMemo(() => proxyApiSportsUrl(flagUrl), [flagUrl]);
@@ -81,7 +79,6 @@ export function HeroShowcase({
   const { formatOdds } = useOddsFormat();
   const [radarItems, setRadarItems] = useState<RadarMatchItem[]>([]);
   const [recapSnap, setRecapSnap] = useState<LiveRecapSnapshot | null>(null);
-  const [xrayMode, setXrayMode] = useState<XRayMode>('xray');
   const [xrayIndex, setXrayIndex] = useState<number>(0);
 
   useEffect(() => {
@@ -274,20 +271,18 @@ export function HeroShowcase({
     ? 'Верифициран Архив'
     : 'Verified Ledger';
 
-  // X-Ray derived telemetry
+  // X-Ray derived telemetry (exact Fair No-Vig vs Market Odds)
   const xrayFairOdds = activeXray
     ? Number((100 / Math.max(5, activeXray.unified.modelProbPct)).toFixed(2))
     : 1.72;
-  const xrayImpliedBookiePct = activeXray
-    ? Number((100 / Math.max(1.01, activeXray.unified.odds)).toFixed(1))
-    : 55.6;
-  const xrayGapPp = activeXray
-    ? Number((activeXray.stat.hitRatePct - activeXray.unified.modelProbPct).toFixed(1))
-    : 18.0;
-  const xrayIsValidEv = Boolean(
-    activeXray && !activeXray.unified.isSuspiciousPrice && activeXray.unified.evPct >= 0.5
+  const xrayIsSuspicious = Boolean(activeXray && activeXray.unified.isSuspiciousPrice);
+  const xrayIsNegativeEv = Boolean(activeXray && activeXray.unified.evPct < 0);
+  const xrayIsPositiveEv = Boolean(
+    activeXray && !xrayIsSuspicious && activeXray.unified.evPct > 0
   );
-  const xrayIsTrap = Boolean(activeXray && activeXray.trap.isTrap);
+  const xrayIsTrapOrNeg = Boolean(
+    activeXray && (activeXray.trap.isTrap || xrayIsNegativeEv)
+  );
   const xrayMarketLabel = isBg ? 'Над 2.5 Гола' : 'Over 2.5 Goals';
 
   return (
@@ -335,7 +330,7 @@ export function HeroShowcase({
           <div className="hidden lg:flex lg:col-span-5 relative w-full h-full flex-col">
             <div
               className={`pointer-events-none absolute -inset-2 rounded-3xl blur-2xl transition-colors duration-300 ${
-                xrayMode === 'crowd' || xrayIsTrap ? 'bg-[#F5B942]/10' : 'bg-[#2EE59D]/12'
+                xrayIsTrapOrNeg ? 'bg-[#F5B942]/10' : 'bg-[#2EE59D]/12'
               }`}
               aria-hidden="true"
             />
@@ -344,57 +339,40 @@ export function HeroShowcase({
               {/* Top Luminous Accent Hairline */}
               <div
                 className={`h-[2px] w-full bg-gradient-to-r from-transparent ${
-                  xrayMode === 'crowd' || xrayIsTrap ? 'via-[#F5B942]/80' : 'via-[#2EE59D]/85'
+                  xrayIsTrapOrNeg ? 'via-[#F5B942]/80' : 'via-[#2EE59D]/85'
                 } to-transparent`}
                 aria-hidden="true"
               />
 
-              <div className="p-4 flex flex-col justify-between gap-3.5 flex-1">
-                {/* Control Bar: Module Title + Interactive 2-Mode Toggle + Cycle */}
+              <div className="p-4 flex flex-col justify-between gap-3 flex-1">
+                {/* Control Bar: Title + Fixture Switcher */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#94a3b8] whitespace-nowrap">
                     ODDSPIRA X-RAY · {isBg ? 'ЖИВ ФИЛТЪР' : 'LIVE FILTER'}
                   </span>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    <div
-                      className="inline-flex items-center p-0.5 rounded-lg bg-[#071118] border border-[#192F40]"
-                      role="tablist"
-                      aria-label="Oddspira X-Ray Mode Switcher"
-                    >
+                  <div className="flex items-center gap-2 shrink-0">
+                    {activeXray && (
                       <button
                         type="button"
-                        role="tab"
-                        aria-selected={xrayMode === 'crowd'}
-                        onClick={() => setXrayMode('crowd')}
-                        className={`px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                          xrayMode === 'crowd'
-                            ? 'bg-[#F5B942] text-[#08131A]'
-                            : 'text-[#8FA3B8] hover:text-[#F8FAFC]'
-                        }`}
+                        onClick={() => {
+                          if (onAnalyzeMatch) {
+                            onAnalyzeMatch(activeXray.item);
+                          } else {
+                            setActiveTab('radar-48h');
+                          }
+                        }}
+                        className="text-[10px] font-mono font-bold text-[#2EE59D] hover:text-[#26c988] transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        {isBg ? 'Тълпа' : 'Crowd'}
+                        {isBg ? 'Анализ →' : 'Inspect Match →'}
                       </button>
-                      <button
-                        type="button"
-                        role="tab"
-                        aria-selected={xrayMode === 'xray'}
-                        onClick={() => setXrayMode('xray')}
-                        className={`px-2 py-1 rounded-md text-[10px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                          xrayMode === 'xray'
-                            ? 'bg-[#2EE59D] text-[#08131A]'
-                            : 'text-[#8FA3B8] hover:text-[#F8FAFC]'
-                        }`}
-                      >
-                        X-Ray
-                      </button>
-                    </div>
+                    )}
 
                     {xrayCandidates.length > 1 && (
                       <button
                         type="button"
                         onClick={() => setXrayIndex((prev) => (prev + 1) % xrayCandidates.length)}
-                        className="px-2 py-1 rounded-lg bg-[#0E2130] hover:bg-[#153146] border border-[#1E3648] text-[10px] font-mono font-bold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer tabular-nums whitespace-nowrap"
+                        className="px-2 py-0.5 rounded-lg bg-[#0E2130] hover:bg-[#153146] border border-[#1E3648] text-[10px] font-mono font-bold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer tabular-nums whitespace-nowrap"
                         title={isBg ? 'Следващ мач от радара' : 'Next live radar match'}
                       >
                         {(xrayIndex % xrayCandidates.length) + 1}/{xrayCandidates.length} ›
@@ -437,9 +415,8 @@ export function HeroShowcase({
                       </span>
                     </div>
 
-                    {/* Sports Broadcast Matchup Centerpiece (Large 56px Glowing Circular Medallions) */}
-                    <div className="relative py-2">
-                      {/* Subtle stage spotlight behind crests */}
+                    {/* Sports Broadcast Matchup Centerpiece (Large Glowing Circular Medallions) */}
+                    <div className="relative py-1.5">
                       <div
                         className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-16 rounded-full bg-[#2EE59D]/[0.06] blur-2xl"
                         aria-hidden="true"
@@ -447,7 +424,7 @@ export function HeroShowcase({
 
                       <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3">
                         {/* Home Team Stage Column */}
-                        <div className="flex flex-col items-center gap-2 min-w-0">
+                        <div className="flex flex-col items-center gap-1.5 min-w-0">
                           <div className="w-[60px] h-[60px] rounded-full bg-[#0D1E28] border border-white/10 shadow-[0_10px_26px_rgba(0,0,0,0.65),0_0_24px_rgba(46,229,157,0.1)] flex items-center justify-center p-1.5">
                             <TeamBadge
                               name={activeXray.item.homeTeam}
@@ -481,7 +458,7 @@ export function HeroShowcase({
                         </div>
 
                         {/* Away Team Stage Column */}
-                        <div className="flex flex-col items-center gap-2 min-w-0">
+                        <div className="flex flex-col items-center gap-1.5 min-w-0">
                           <div className="w-[60px] h-[60px] rounded-full bg-[#0D1E28] border border-white/10 shadow-[0_10px_26px_rgba(0,0,0,0.65),0_0_24px_rgba(46,229,157,0.1)] flex items-center justify-center p-1.5">
                             <TeamBadge
                               name={activeXray.item.awayTeam}
@@ -504,20 +481,30 @@ export function HeroShowcase({
                       </div>
                     </div>
 
-                    {/* TWO-TIER VISUAL HUD (Zero 3-Column Dry Tables) */}
-                    <div className="space-y-3 pt-2.5 border-t border-white/8">
-                      {/* TIER 1: Large Comparative Visual Bar HUD */}
-                      {xrayMode === 'crowd' ? (
-                        <div className="space-y-2 font-mono tabular-nums">
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span className="text-[#F5B942] font-bold">
-                              {isBg ? 'Тълпа · Сурова L10 серия' : 'Crowd · Raw L10 Streak'}
-                            </span>
-                            <span className="text-[#F5B942] font-black text-xs">
+                    {/* 3-STEP CRYSTAL-CLEAR DECISION HUD */}
+                    <div className="space-y-2.5 pt-2.5 border-t border-white/8">
+                      {/* STEP 1 (Stats): Last-10 Streak vs Model Probability + Visual Comparative Bar */}
+                      <div className="space-y-1.5 font-mono tabular-nums">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="text-[#F5B942] font-bold">
+                            {isBg ? 'Серия L10:' : 'Last-10 Streak:'}{' '}
+                            <strong className="font-black">
                               {activeXray.stat.hits}/10 ({activeXray.stat.hitRatePct}%)
-                            </span>
-                          </div>
-                          <div className="h-2.5 w-full rounded-full bg-[#0F2130] overflow-hidden">
+                            </strong>
+                          </span>
+                          <span className="text-[#475569] text-[10px]" aria-hidden="true">
+                            vs
+                          </span>
+                          <span className="text-[#2EE59D] font-bold text-right">
+                            {isBg ? 'Модел:' : 'Model Probability:'}{' '}
+                            <strong className="font-black">
+                              {activeXray.unified.modelProbPct.toFixed(1)}%
+                            </strong>
+                          </span>
+                        </div>
+
+                        <div className="space-y-1" aria-hidden="true">
+                          <div className="h-2 w-full rounded-full bg-[#0F2130] overflow-hidden">
                             <div
                               className="h-full rounded-full bg-[#F5B942] transition-all duration-300"
                               style={{
@@ -525,130 +512,77 @@ export function HeroShowcase({
                               }}
                             />
                           </div>
-                          <div className="flex items-center justify-between text-[10px] text-[#94a3b8]">
-                            <div className="flex items-center gap-1">
-                              {activeXray.stat.dots.slice(0, 10).map((hit, dIdx) => (
-                                <span
-                                  key={dIdx}
-                                  className={`w-2 h-2 rounded-full ${
-                                    hit ? 'bg-[#F5B942]' : 'bg-rose-500/65'
-                                  }`}
-                                />
-                              ))}
-                            </div>
-                            <span>
-                              {isBg ? 'Имплицитен пазар' : 'Implied Bookie'} {xrayImpliedBookiePct}%
-                            </span>
+                          <div className="h-2 w-full rounded-full bg-[#0F2130] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-[#2EE59D] transition-all duration-300"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.max(8, activeXray.unified.modelProbPct)
+                                )}%`,
+                              }}
+                            />
                           </div>
-                        </div>
-                      ) : (
-                        <div className="space-y-2 font-mono tabular-nums">
-                          {/* Bar Row 1: Crowd Raw Streak (#F5B942) */}
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="text-[#F5B942] font-semibold">
-                                {isBg ? 'Crowd Raw Серия' : 'Crowd Raw Streak'}
-                              </span>
-                              <div className="flex items-center gap-2">
-                                <span className="text-[10px] text-[#94a3b8]">
-                                  {xrayGapPp > 0
-                                    ? `Δ −${xrayGapPp.toFixed(1)}pp`
-                                    : `Δ +${Math.abs(xrayGapPp).toFixed(1)}pp`}
-                                </span>
-                                <span className="text-[#F5B942] font-black">
-                                  {activeXray.stat.hitRatePct}%
-                                </span>
-                              </div>
-                            </div>
-                            <div className="h-2 w-full rounded-full bg-[#0F2130] overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-[#F5B942] transition-all duration-300"
-                                style={{
-                                  width: `${Math.min(100, Math.max(8, activeXray.stat.hitRatePct))}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-
-                          {/* Bar Row 2: Poisson Model (#2EE59D) */}
-                          <div className="space-y-1">
-                            <div className="flex items-center justify-between text-[11px]">
-                              <span className="text-[#2EE59D] font-semibold">
-                                {isBg ? 'Bivariate Poisson Модел' : 'Bivariate Poisson Model'}
-                              </span>
-                              <span className="text-[#2EE59D] font-black">
-                                {activeXray.unified.modelProbPct.toFixed(1)}%
-                              </span>
-                            </div>
-                            <div className="h-2 w-full rounded-full bg-[#0F2130] overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-[#2EE59D] transition-all duration-300"
-                                style={{
-                                  width: `${Math.min(
-                                    100,
-                                    Math.max(8, activeXray.unified.modelProbPct)
-                                  )}%`,
-                                }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* TIER 2: Horizontal Pricing Comparison + Luminous Verdict Shield + Inspect Match CTA */}
-                      <div className="pt-2.5 border-t border-white/8 flex items-center justify-between gap-2.5">
-                        {/* Left: Fair No-Vig vs Market Odds */}
-                        <div className="flex items-center gap-2 text-[11px] font-mono tabular-nums min-w-0">
-                          <span className="text-[#8FA3B8] whitespace-nowrap">
-                            {isBg ? 'No-Vig' : 'Fair'}{' '}
-                            <strong className="text-[#F8FAFC]">{formatOdds(xrayFairOdds)}</strong>
-                          </span>
-                          <span className="text-[#475569]" aria-hidden="true">
-                            vs
-                          </span>
-                          <span className="text-[#8FA3B8] whitespace-nowrap">
-                            {isBg ? 'Пазар' : 'Market'}{' '}
-                            <strong className="text-[#F8FAFC]">
-                              {formatOdds(activeXray.unified.odds)}
-                            </strong>
-                          </span>
-                        </div>
-
-                        {/* Right: Luminous Status Shield + Inspect CTA */}
-                        <div className="flex items-center gap-2 shrink-0">
-                          {xrayIsTrap ? (
-                            <span className="px-2 py-0.5 rounded-md bg-[#F5B942]/15 border border-[#F5B942]/55 text-[10px] font-mono font-black text-[#F5B942] shadow-[0_0_16px_rgba(245,185,66,0.22)] whitespace-nowrap">
-                              ⚠️ DATA TRAP
-                            </span>
-                          ) : xrayIsValidEv ? (
-                            <span className="px-2 py-0.5 rounded-md bg-[#2EE59D]/15 border border-[#2EE59D]/55 text-[10px] font-mono font-black text-[#2EE59D] shadow-[0_0_16px_rgba(46,229,157,0.24)] whitespace-nowrap tabular-nums">
-                              +{activeXray.unified.evPct.toFixed(1)}% EV EDGE
-                            </span>
-                          ) : (
-                            <span className="px-2 py-0.5 rounded-md bg-[#122433] border border-[#243B4D] text-[10px] font-mono font-bold text-[#94a3b8] whitespace-nowrap tabular-nums">
-                              {activeXray.unified.isSuspiciousPrice
-                                ? isBg
-                                  ? 'Провери'
-                                  : 'Check Line'
-                                : `${activeXray.unified.evPct >= 0 ? '+' : ''}${activeXray.unified.evPct.toFixed(1)}% EV`}
-                            </span>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (onAnalyzeMatch) {
-                                onAnalyzeMatch(activeXray.item);
-                              } else {
-                                setActiveTab('radar-48h');
-                              }
-                            }}
-                            className="text-[11px] font-mono font-bold text-[#2EE59D] hover:text-[#26c988] transition-colors cursor-pointer whitespace-nowrap"
-                          >
-                            {isBg ? 'Анализ →' : 'Inspect Match →'}
-                          </button>
                         </div>
                       </div>
+
+                      {/* STEP 2 (Price): Market Odds vs Fair No-Vig Odds */}
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/8 text-xs font-mono tabular-nums">
+                        <span className="text-[#94a3b8]">
+                          {isBg ? 'Пазарен коеф.:' : 'Market Odds:'}{' '}
+                          <strong className="text-[#F8FAFC] font-black text-[13px]">
+                            {formatOdds(activeXray.unified.odds)}
+                          </strong>
+                        </span>
+                        <span className="text-[#475569] text-[10px]" aria-hidden="true">
+                          vs
+                        </span>
+                        <span className="text-[#94a3b8] text-right">
+                          {isBg ? 'Реален No-Vig:' : 'Fair No-Vig Odds:'}{' '}
+                          <strong className="text-[#2EE59D] font-black text-[13px]">
+                            {formatOdds(xrayFairOdds)}
+                          </strong>
+                        </span>
+                      </div>
+
+                      {/* STEP 3 (Verdict): Plain Human-Language Action Banner */}
+                      {xrayIsSuspicious ? (
+                        <div className="rounded-xl px-3 py-2 bg-[#122433] border border-[#243B4D] text-[11px] font-mono font-bold text-[#cbd5e1] leading-snug tabular-nums">
+                          {isBg
+                            ? 'Провери линията · Нестандартно разминаване на пазара'
+                            : 'Check Line · Unusual market discrepancy'}
+                        </div>
+                      ) : xrayIsNegativeEv ? (
+                        <div className="rounded-xl px-3 py-2 bg-[#F5B942]/12 border border-[#F5B942]/50 text-[11px] font-mono font-bold text-[#F5B942] leading-snug tabular-nums shadow-[0_0_20px_rgba(245,185,66,0.14)]">
+                          {isBg
+                            ? `⚠️ КАПАН В ЦЕНАТА · Пропусни (${formatOdds(
+                                activeXray.unified.odds
+                              )} е под реалния ${formatOdds(xrayFairOdds)})`
+                            : `⚠️ DATA TRAP · Skip this price (Market ${formatOdds(
+                                activeXray.unified.odds
+                              )} is below fair ${formatOdds(xrayFairOdds)})`}
+                        </div>
+                      ) : xrayIsPositiveEv ? (
+                        <div className="rounded-xl px-3 py-2 bg-[#2EE59D]/12 border border-[#2EE59D]/50 text-[11px] font-mono font-bold text-[#2EE59D] leading-snug tabular-nums shadow-[0_0_20px_rgba(46,229,157,0.15)]">
+                          {isBg
+                            ? `✓ +EV ПРЕДИМСТВО (+${activeXray.unified.evPct.toFixed(
+                                1
+                              )}%) · Пазарът плаща над реалния коефициент`
+                            : `✓ +EV EDGE (+${activeXray.unified.evPct.toFixed(
+                                1
+                              )}%) · Market pays above fair odds`}
+                        </div>
+                      ) : (
+                        <div className="rounded-xl px-3 py-2 bg-[#122433] border border-[#243B4D] text-[11px] font-mono font-bold text-[#cbd5e1] leading-snug tabular-nums">
+                          {isBg
+                            ? `Справедлива цена (0.0% EV) · Пазарът съвпада с реалния ${formatOdds(
+                                xrayFairOdds
+                              )}`
+                            : `Fair Price (0.0% EV) · Market matches fair ${formatOdds(
+                                xrayFairOdds
+                              )}`}
+                        </div>
+                      )}
                     </div>
                   </>
                 ) : (
