@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { ActiveTab, Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile, openCompetitionLeague } from './TeamBadge';
 import {
@@ -8,6 +8,13 @@ import {
 } from '../utils/oddsFormat';
 import { useWatchlist } from '../utils/watchlist';
 import { SpotlightCard } from './SpotlightCard';
+import {
+  OddsHistoryPoint,
+  OddsPulseDirection,
+  OddsSparkline,
+  PriceGaugeBookieChecker,
+  ScorelineHeatmapXRay,
+} from './QuantTelemetryWidgets';
 
 export type RadarTabKey =
   | 'over25'
@@ -43,6 +50,7 @@ interface RadarMarketStats {
   modelProbPct: number;
   purePoissonProbPct?: number;
   odds: number;
+  oddsHistory?: OddsHistoryPoint[];
   evPct: number;
   trueEvPct?: number;
   selection: string;
@@ -53,6 +61,8 @@ export interface RadarMatchItem extends Match {
   radar: {
     sampleSize: number;
     recentMatchesPreview: string[];
+    homeFormL5?: Array<'W' | 'D' | 'L'>;
+    awayFormL5?: Array<'W' | 'D' | 'L'>;
     combinedXg: number;
     oddsSource?: string;
     updatedAt?: number;
@@ -402,17 +412,69 @@ export function QuickRadar48h({
   const [apiUpdatedAt, setApiUpdatedAt] = useState<number>(Date.now());
   const [isLoadingApi, setIsLoadingApi] = useState<boolean>(true);
   const [addedSlipKeys, setAddedSlipKeys] = useState<Record<string, boolean>>({});
+  const [expandedRowKey, setExpandedRowKey] = useState<string | null>(null);
+  const [customOddsMap, setCustomOddsMap] = useState<Record<string, number>>({});
+  const [oddsPulseMap, setOddsPulseMap] = useState<Record<string, OddsPulseDirection>>({});
+
+  const prevOddsRef = useRef<Record<string, number>>({});
+  const lastFetchAtRef = useRef<number>(0);
 
   useEffect(() => {
     let mounted = true;
+    let pulseClearTimer: number | null = null;
+
+    const marketKeys: MarketDataKey[] = [
+      'over25',
+      'btts',
+      'topEv',
+      'firstHalf',
+      'corners',
+      'dropping',
+      'winStreak',
+    ];
+
     const loadRadar = () => {
+      lastFetchAtRef.current = Date.now();
       fetch('/api/football/radar-48h')
         .then((r) => (r.ok ? r.json() : null))
         .then((json) => {
           if (!mounted) return;
           if (json?.configured && Array.isArray(json.items) && json.items.length > 0) {
-            setApiRadarItems(json.items);
+            const incoming: RadarMatchItem[] = json.items;
+            const changedPulses: Record<string, OddsPulseDirection> = {};
+
+            for (const item of incoming) {
+              for (const mKey of marketKeys) {
+                const stat = item.radar?.[mKey];
+                if (!stat) continue;
+                const nextOdd = Number(stat.odds);
+                if (!Number.isFinite(nextOdd)) continue;
+                const key = `${item.id}:${mKey}`;
+                const prevOdd = prevOddsRef.current[key];
+                if (prevOdd !== undefined && Math.abs(nextOdd - prevOdd) >= 0.005) {
+                  changedPulses[key] = nextOdd > prevOdd ? 'up' : 'down';
+                }
+                prevOddsRef.current[key] = nextOdd;
+              }
+            }
+
+            setApiRadarItems(incoming);
             setApiUpdatedAt(Date.now());
+
+            if (Object.keys(changedPulses).length > 0) {
+              setOddsPulseMap((prev) => ({ ...prev, ...changedPulses }));
+              if (pulseClearTimer !== null) window.clearTimeout(pulseClearTimer);
+              pulseClearTimer = window.setTimeout(() => {
+                if (!mounted) return;
+                setOddsPulseMap((prev) => {
+                  const next = { ...prev };
+                  for (const k of Object.keys(changedPulses)) {
+                    delete next[k];
+                  }
+                  return next;
+                });
+              }, 600);
+            }
           }
           setIsLoadingApi(false);
         })
@@ -420,11 +482,28 @@ export function QuickRadar48h({
           if (mounted) setIsLoadingApi(false);
         });
     };
+
     loadRadar();
-    const timer = window.setInterval(loadRadar, 90 * 1000);
+
+    // Lightweight 60s background refresh strictly when the tab is visible
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadRadar();
+      }
+    }, 60 * 1000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastFetchAtRef.current >= 60 * 1000) {
+        loadRadar();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
     return () => {
       mounted = false;
       window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (pulseClearTimer !== null) window.clearTimeout(pulseClearTimer);
     };
   }, []);
 
@@ -883,12 +962,17 @@ export function QuickRadar48h({
 
             // Gap between Raw Streak and Unified Poisson Model for the visual filter bar
             const streakGapPp = Number((stat.hitRatePct - unified.modelProbPct).toFixed(1));
+            const rowKey = `${item.id}-${activeRadarTab}`;
+            const pulseKey = `${item.id}:${resolvedTabKey}`;
+            const rowPulse: OddsPulseDirection = oddsPulseMap[pulseKey] ?? null;
+            const isExpanded = expandedRowKey === rowKey;
+            const activeCustomOdds = customOddsMap[rowKey] ?? unified.odds;
 
             return (
               <SpotlightCard
-                key={`${item.id}-${activeRadarTab}`}
+                key={rowKey}
                 variant={showDataTrapBadge ? 'trap' : isValidPositiveEv ? 'value' : 'default'}
-                onClick={() => onOpenMatch && onOpenMatch(item)}
+                onClick={() => setExpandedRowKey((prev) => (prev === rowKey ? null : rowKey))}
                 className={`rounded-xl border transition-all duration-150 p-3 sm:p-3.5 cursor-pointer group ${rowEdgeClass}`}
               >
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 lg:gap-4 items-center">
@@ -1130,11 +1214,11 @@ export function QuickRadar48h({
                     )}
                   </div>
 
-                  {/* COL 3 (4 cols): Unified Poisson Model % + Formatted Odds + Real EV + Actions */}
+                  {/* COL 3 (4 cols): Unified Poisson Model % + Formatted Odds + Real Sparkline + Real EV + Actions */}
                   <div className="lg:col-span-4 flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 lg:border-l lg:border-[#182B3A] lg:pl-4">
-                    <div className="flex flex-col gap-0.5">
-                      <div className="flex items-center gap-3">
-                        <div>
+                    <div className="flex flex-col gap-1 min-w-0">
+                      <div className="flex items-center gap-2.5 sm:gap-3">
+                        <div className="shrink-0">
                           <div className="text-[10px] font-mono uppercase text-[#8FA3B8]">
                             {copy.poissonLabel}
                           </div>
@@ -1143,18 +1227,26 @@ export function QuickRadar48h({
                           </div>
                         </div>
 
-                        <div className="h-6 w-px bg-[#1B3042]" />
+                        <div className="h-6 w-px bg-[#1B3042] shrink-0" />
 
-                        <div>
+                        <div className="min-w-0">
                           <div className="text-[10px] font-mono uppercase text-[#8FA3B8]">
                             {copy.oddsLabel}
                           </div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-sm font-mono font-black text-[#F8FAFC] tabular-nums">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`text-sm font-mono font-black text-[#F8FAFC] tabular-nums px-1 -mx-1 rounded transition-colors ${
+                                rowPulse === 'up'
+                                  ? 'oddspira-price-pulse-up'
+                                  : rowPulse === 'down'
+                                  ? 'oddspira-price-pulse-down'
+                                  : ''
+                              }`}
+                            >
                               {formatOdds(unified.odds)}
                             </span>
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black tabular-nums border ${evBadgeClass}`}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black tabular-nums border whitespace-nowrap ${evBadgeClass}`}
                               title={
                                 unified.isSuspiciousPrice
                                   ? isBg
@@ -1173,13 +1265,23 @@ export function QuickRadar48h({
                         </div>
                       </div>
 
-                      {/* Mini Source & Freshness Stamp */}
-                      <div className="text-[10px] font-mono text-[#64748B] tabular-nums">
-                        {oddsSourceLabel} · {cacheAgeLabel}
+                      {/* Isolated Real-Data Sparkline + Source & Freshness Stamp (Zero Overlap at 390px) */}
+                      <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono text-[#64748B] tabular-nums">
+                        <OddsSparkline
+                          history={stat.oddsHistory}
+                          currentOdds={unified.odds}
+                          width={58}
+                          height={18}
+                          pulse={rowPulse}
+                          isBg={isBg}
+                        />
+                        <span className="truncate">
+                          {oddsSourceLabel} · {cacheAgeLabel}
+                        </span>
                       </div>
                     </div>
 
-                    {/* 1-Click Action Buttons */}
+                    {/* 1-Click Action Buttons + Expandable X-Ray Toggle */}
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
@@ -1197,15 +1299,89 @@ export function QuickRadar48h({
                         type="button"
                         onClick={(e) => {
                           e.stopPropagation();
-                          if (onOpenMatch) onOpenMatch(item);
+                          setExpandedRowKey((prev) => (prev === rowKey ? null : rowKey));
                         }}
-                        className="px-2.5 py-2 rounded-xl bg-[#0F202D] hover:bg-[#162D3F] border border-[#1E3342] text-xs font-semibold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                        aria-expanded={isExpanded}
+                        className={`px-2.5 py-2 rounded-xl border text-xs font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
+                          isExpanded
+                            ? 'bg-[#0C2520] border-[#2EE59D]/60 text-[#2EE59D]'
+                            : 'bg-[#0F202D] hover:bg-[#162D3F] border-[#1E3342] text-[#cbd5e1] hover:text-white'
+                        }`}
+                        title={isBg ? 'Отвори 5×5 X-Ray & Ценомер' : 'Toggle 5×5 X-Ray & Price Gauge'}
                       >
-                        {copy.details} ›
+                        X-Ray {isExpanded ? '▴' : '▾'}
                       </button>
+
+                      {onOpenMatch && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onOpenMatch(item);
+                          }}
+                          className="hidden sm:inline-flex px-2.5 py-2 rounded-xl bg-[#0F202D] hover:bg-[#162D3F] border border-[#1E3342] text-xs font-semibold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                        >
+                          {copy.details} ›
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
+
+                {/* SMOOTH EXPANDABLE X-RAY PANEL: Price Gauge + Check Your Bookie + 5×5 Poisson Dixon-Coles Heatmap & L5 Form */}
+                {isExpanded && (
+                  <div
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-3.5 pt-3.5 border-t border-white/10 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start"
+                  >
+                    <div className="lg:col-span-6 space-y-3">
+                      <PriceGaugeBookieChecker
+                        modelProbPct={unified.modelProbPct}
+                        marketOdds={unified.odds}
+                        customOdds={activeCustomOdds}
+                        onChangeCustomOdds={(val) =>
+                          setCustomOddsMap((prev) => ({ ...prev, [rowKey]: val }))
+                        }
+                        onResetOdds={() =>
+                          setCustomOddsMap((prev) => {
+                            const next = { ...prev };
+                            delete next[rowKey];
+                            return next;
+                          })
+                        }
+                        language={language}
+                        pulse={rowPulse}
+                        oddsHistory={stat.oddsHistory}
+                        marketLabel={marketBadgeText}
+                      />
+
+                      {onOpenMatch && (
+                        <div className="pt-1 flex items-center justify-end">
+                          <button
+                            type="button"
+                            onClick={() => onOpenMatch(item)}
+                            className="text-[11px] font-mono font-bold text-[#2EE59D] hover:text-[#26c988] transition-colors cursor-pointer"
+                          >
+                            {isBg ? 'Пълен анализ на мача →' : 'Open Full Match Page →'}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="lg:col-span-6 lg:border-l lg:border-white/10 lg:pl-4">
+                      <ScorelineHeatmapXRay
+                        homeTeam={item.homeTeam}
+                        awayTeam={item.awayTeam}
+                        homeXg={item.fairOdds?.expectedGoalsHome ?? item.radar.combinedXg * 0.54}
+                        awayXg={item.fairOdds?.expectedGoalsAway ?? item.radar.combinedXg * 0.46}
+                        homeFormL5={item.radar.homeFormL5}
+                        awayFormL5={item.radar.awayFormL5}
+                        recentMatchesPreview={item.radar.recentMatchesPreview}
+                        language={language}
+                      />
+                    </div>
+                  </div>
+                )}
               </SpotlightCard>
             );
           })}

@@ -174,3 +174,44 @@
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
 }
+
+/* 600ms Live Odds Change Light Pulse (#2EE59D up, #F5B942 down) */
+@keyframes oddspiraPulseUp {
+  0% {
+    background-color: rgba(46, 229, 157, 0.34);
+    box-shadow: 0 0 18px rgba(46, 229, 157, 0.55);
+    color: #2EE59D;
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 rgba(46, 229, 157, 0);
+  }
+}
+
+@keyframes oddspiraPulseDown {
+  0% {
+    background-color: rgba(245, 185, 66, 0.34);
+    box-shadow: 0 0 18px rgba(245, 185, 66, 0.55);
+    color: #F5B942;
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 rgba(245, 185, 66, 0);
+  }
+}
+
+.oddspira-price-pulse-up {
+  animation: oddspiraPulseUp 600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.oddspira-price-pulse-down {
+  animation: oddspiraPulseDown 600ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .oddspira-price-pulse-up,
+  .oddspira-price-pulse-down {
+    animation: none;
+  }
+}
+

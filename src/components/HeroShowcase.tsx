@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActiveTab, Language, Match } from '../types';
 import { HeroLeftSection, heroTranslations } from './HeroLeftSection';
 import { LeagueBadge, TeamBadge, proxyApiSportsUrl } from './TeamBadge';
@@ -9,6 +9,10 @@ import {
   getUnifiedMarketMath,
 } from './QuickRadar48h';
 import { SpotlightCard } from './SpotlightCard';
+import {
+  OddsPulseDirection,
+  PriceGaugeBookieChecker,
+} from './QuantTelemetryWidgets';
 
 interface HeroShowcaseProps {
   language: Language;
@@ -81,19 +85,72 @@ export function HeroShowcase({
   const [radarItems, setRadarItems] = useState<RadarMatchItem[]>([]);
   const [recapSnap, setRecapSnap] = useState<LiveRecapSnapshot | null>(null);
   const [xrayIndex, setXrayIndex] = useState<number>(0);
+  const [customXrayOdds, setCustomXrayOdds] = useState<number | null>(null);
+  const [xrayPulseMap, setXrayPulseMap] = useState<Record<string, OddsPulseDirection>>({});
+
+  const prevXrayOddsRef = useRef<Record<string, number>>({});
+  const lastRadarFetchRef = useRef<number>(0);
 
   useEffect(() => {
     let active = true;
+    let pulseClearTimer: number | null = null;
 
-    fetch('/api/football/radar-48h')
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (!active) return;
-        if (json?.configured && Array.isArray(json.items) && json.items.length > 0) {
-          setRadarItems(json.items);
-        }
-      })
-      .catch(() => {});
+    const loadRadar = () => {
+      lastRadarFetchRef.current = Date.now();
+      fetch('/api/football/radar-48h')
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (!active) return;
+          if (json?.configured && Array.isArray(json.items) && json.items.length > 0) {
+            const incoming: RadarMatchItem[] = json.items;
+            const changed: Record<string, OddsPulseDirection> = {};
+
+            for (const item of incoming) {
+              const nextOdd = Number(item.radar?.over25?.odds);
+              if (!Number.isFinite(nextOdd)) continue;
+              const prevOdd = prevXrayOddsRef.current[item.id];
+              if (prevOdd !== undefined && Math.abs(nextOdd - prevOdd) >= 0.005) {
+                changed[item.id] = nextOdd > prevOdd ? 'up' : 'down';
+              }
+              prevXrayOddsRef.current[item.id] = nextOdd;
+            }
+
+            setRadarItems(incoming);
+
+            if (Object.keys(changed).length > 0) {
+              setXrayPulseMap((prev) => ({ ...prev, ...changed }));
+              if (pulseClearTimer !== null) window.clearTimeout(pulseClearTimer);
+              pulseClearTimer = window.setTimeout(() => {
+                if (!active) return;
+                setXrayPulseMap((prev) => {
+                  const next = { ...prev };
+                  for (const id of Object.keys(changed)) {
+                    delete next[id];
+                  }
+                  return next;
+                });
+              }, 600);
+            }
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadRadar();
+
+    // Lightweight 60s background refresh strictly when document is visible
+    const radarTimer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadRadar();
+      }
+    }, 60 * 1000);
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible' && Date.now() - lastRadarFetchRef.current >= 60 * 1000) {
+        loadRadar();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
 
     fetch('/api/telegram/signals-ledger')
       .then((r) => (r.ok ? r.json() : null))
@@ -132,6 +189,9 @@ export function HeroShowcase({
 
     return () => {
       active = false;
+      window.clearInterval(radarTimer);
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (pulseClearTimer !== null) window.clearTimeout(pulseClearTimer);
     };
   }, []);
 
@@ -230,6 +290,7 @@ export function HeroShowcase({
         modelProbPct: o25Prob,
         purePoissonProbPct: o25Prob,
         odds: o25Odds,
+        oddsHistory: [{ odds: o25Odds, ts: nowMs }],
         evPct,
         trueEvPct: evPct,
         selection: 'Over 2.5 Goals',
@@ -287,18 +348,35 @@ export function HeroShowcase({
     ? 'Верифициран Архив'
     : 'Verified Ledger';
 
-  // X-Ray derived telemetry (exact Fair No-Vig vs Market Odds)
+  // Reset custom bookie check whenever switching fixture
+  const activeXrayId = activeXray?.item.id || '';
+  useEffect(() => {
+    setCustomXrayOdds(null);
+  }, [activeXrayId]);
+
+  // X-Ray derived telemetry (live interactive recalculation with Check Your Bookie odds)
   const xrayFairOdds = activeXray
     ? Number((100 / Math.max(5, activeXray.unified.modelProbPct)).toFixed(2))
     : 1.72;
-  const xrayIsSuspicious = Boolean(activeXray && activeXray.unified.isSuspiciousPrice);
-  const xrayIsNegativeEv = Boolean(activeXray && activeXray.unified.evPct < 0);
+  const xrayEffectiveOdds = activeXray
+    ? customXrayOdds ?? activeXray.unified.odds
+    : 1.85;
+  const xrayEffectiveEvPct = activeXray
+    ? Number((((activeXray.unified.modelProbPct / 100) * xrayEffectiveOdds - 1) * 100).toFixed(1))
+    : 0;
+  const xrayIsSuspicious = Boolean(
+    activeXray && customXrayOdds === null && activeXray.unified.isSuspiciousPrice
+  );
+  const xrayIsNegativeEv = Boolean(activeXray && xrayEffectiveEvPct < 0);
   const xrayIsPositiveEv = Boolean(
-    activeXray && !xrayIsSuspicious && activeXray.unified.evPct > 0
+    activeXray && !xrayIsSuspicious && xrayEffectiveEvPct > 0
   );
   const xrayIsTrapOrNeg = Boolean(
-    activeXray && (activeXray.trap.isTrap || xrayIsNegativeEv)
+    activeXray && (xrayIsNegativeEv || (customXrayOdds === null && activeXray.trap.isTrap))
   );
+  const xrayActivePulse: OddsPulseDirection = activeXray
+    ? xrayPulseMap[activeXray.item.id] ?? null
+    : null;
   const xrayMarketLabel = isBg ? 'Над 2.5 Гола' : 'Over 2.5 Goals';
 
   return (
@@ -545,23 +623,19 @@ export function HeroShowcase({
                         </div>
                       </div>
 
-                      {/* STEP 2 (Price): Market Odds vs Fair No-Vig Odds */}
-                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-white/8 text-xs font-mono tabular-nums">
-                        <span className="text-[#94a3b8]">
-                          {isBg ? 'Пазарен коеф.:' : 'Market Odds:'}{' '}
-                          <strong className="text-[#F8FAFC] font-black text-[13px]">
-                            {formatOdds(activeXray.unified.odds)}
-                          </strong>
-                        </span>
-                        <span className="text-[#475569] text-[10px]" aria-hidden="true">
-                          vs
-                        </span>
-                        <span className="text-[#94a3b8] text-right">
-                          {isBg ? 'Реален No-Vig:' : 'Fair No-Vig Odds:'}{' '}
-                          <strong className="text-[#2EE59D] font-black text-[13px]">
-                            {formatOdds(xrayFairOdds)}
-                          </strong>
-                        </span>
+                      {/* STEP 2 (Interactive Price Gauge + Real Sparkline + Check Your Bookie) */}
+                      <div className="pt-2 border-t border-white/8">
+                        <PriceGaugeBookieChecker
+                          compact
+                          modelProbPct={activeXray.unified.modelProbPct}
+                          marketOdds={activeXray.unified.odds}
+                          customOdds={xrayEffectiveOdds}
+                          onChangeCustomOdds={(val) => setCustomXrayOdds(val)}
+                          onResetOdds={() => setCustomXrayOdds(null)}
+                          language={language}
+                          pulse={xrayActivePulse}
+                          oddsHistory={activeXray.stat.oddsHistory}
+                        />
                       </div>
 
                       {/* STEP 3 (Verdict): Plain Human-Language Action Banner */}
@@ -575,29 +649,29 @@ export function HeroShowcase({
                         <div className="rounded-xl px-3 py-2 bg-[#F5B942]/12 border border-[#F5B942]/50 text-[11px] font-mono font-bold text-[#F5B942] leading-snug tabular-nums shadow-[0_0_20px_rgba(245,185,66,0.14)]">
                           {isBg
                             ? `⚠️ КАПАН В ЦЕНАТА · Пропусни (${formatOdds(
-                                activeXray.unified.odds
+                                xrayEffectiveOdds
                               )} е под реалния ${formatOdds(xrayFairOdds)})`
-                            : `⚠️ DATA TRAP · Skip this price (Market ${formatOdds(
-                                activeXray.unified.odds
+                            : `⚠️ DATA TRAP · Skip this price (Price ${formatOdds(
+                                xrayEffectiveOdds
                               )} is below fair ${formatOdds(xrayFairOdds)})`}
                         </div>
                       ) : xrayIsPositiveEv ? (
                         <div className="rounded-xl px-3 py-2 bg-[#2EE59D]/12 border border-[#2EE59D]/50 text-[11px] font-mono font-bold text-[#2EE59D] leading-snug tabular-nums shadow-[0_0_20px_rgba(46,229,157,0.15)]">
                           {isBg
-                            ? `✓ +EV ПРЕДИМСТВО (+${activeXray.unified.evPct.toFixed(
+                            ? `✓ +EV ПРЕДИМСТВО (+${xrayEffectiveEvPct.toFixed(
                                 1
-                              )}%) · Пазарът плаща над реалния коефициент`
-                            : `✓ +EV EDGE (+${activeXray.unified.evPct.toFixed(
+                              )}%) · Цената плаща над реалния коефициент`
+                            : `✓ +EV EDGE (+${xrayEffectiveEvPct.toFixed(
                                 1
-                              )}%) · Market pays above fair odds`}
+                              )}%) · Price pays above fair odds`}
                         </div>
                       ) : (
                         <div className="rounded-xl px-3 py-2 bg-[#122433] border border-[#243B4D] text-[11px] font-mono font-bold text-[#cbd5e1] leading-snug tabular-nums">
                           {isBg
-                            ? `Справедлива цена (0.0% EV) · Пазарът съвпада с реалния ${formatOdds(
+                            ? `Справедлива цена (0.0% EV) · Съвпада с реалния ${formatOdds(
                                 xrayFairOdds
                               )}`
-                            : `Fair Price (0.0% EV) · Market matches fair ${formatOdds(
+                            : `Fair Price (0.0% EV) · Matches fair ${formatOdds(
                                 xrayFairOdds
                               )}`}
                         </div>

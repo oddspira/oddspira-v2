@@ -222,15 +222,10 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
 
       {/* Main Top Block: Title, Subtitle, Search Trigger & Action CTAs */}
       <div className="flex flex-col">
-        {/* 2. Main Title (H1) — Solid #2EE59D accent (no bg-clip-text mobile bugs) */}
-        <h1
-          className="text-2xl sm:text-4xl lg:text-[40px] xl:text-[44px] font-black tracking-tight text-[#F8FAFC] leading-[1.14] mb-2.5"
-          style={{ textWrap: 'balance' }}
-        >
-          {t.titlePrefix}{' '}
-          <span className="text-[#2EE59D]">
-            {t.titleHighlight}
-          </span>
+        {/* 2. Main Title (H1) — Strict 2-line rhythm with solid #2EE59D accent */}
+        <h1 className="text-[26px] sm:text-4xl lg:text-[38px] xl:text-[44px] font-black tracking-tight text-[#F8FAFC] leading-[1.14] mb-2.5">
+          <span className="block">{t.titlePrefix}</span>
+          <span className="block text-[#2EE59D]">{t.titleHighlight}</span>
         </h1>
 
         {/* 3. Subtitle Paragraph */}

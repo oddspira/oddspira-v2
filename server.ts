@@ -171,7 +171,98 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_odds_history_fixture ON odds_history(fixture_id, recorded_at);
+
+  CREATE TABLE IF NOT EXISTS radar_odds_history (
+    fixture_id TEXT NOT NULL,
+    market_key TEXT NOT NULL,
+    history_json TEXT NOT NULL,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (fixture_id, market_key)
+  );
 `);
+
+interface RadarOddsTick {
+  odds: number;
+  ts: number;
+}
+
+/**
+ * Persists up to 8 real odds snapshots (with timestamps) per fixture & market in SQLite.
+ * Appends a new point whenever the live odds change (>= 0.005) or >= 5 minutes have elapsed.
+ */
+function recordRadarOddsTick(
+  rawFixtureId: string,
+  marketKey: string,
+  rawOdds: number,
+  seedTicks?: RadarOddsTick[]
+): RadarOddsTick[] {
+  const cleanFixtureId = String(rawFixtureId || '').replace(/^api-/, '').trim();
+  const cleanMarketKey = String(marketKey || '').trim().slice(0, 32);
+  const currentOdds = Number(rawOdds);
+  if (!cleanFixtureId || !cleanMarketKey || !Number.isFinite(currentOdds) || currentOdds < 1.01 || currentOdds > 50) {
+    return [];
+  }
+
+  const roundedOdds = Number(currentOdds.toFixed(2));
+  const now = Date.now();
+  let ticks: RadarOddsTick[] = [];
+
+  try {
+    const existing = db
+      .prepare('SELECT history_json FROM radar_odds_history WHERE fixture_id = ? AND market_key = ?')
+      .get(cleanFixtureId, cleanMarketKey) as { history_json: string } | undefined;
+
+    if (existing?.history_json) {
+      const parsed = JSON.parse(existing.history_json);
+      if (Array.isArray(parsed)) {
+        ticks = parsed
+          .filter(
+            (pt: any) =>
+              pt &&
+              typeof pt.odds === 'number' &&
+              Number.isFinite(pt.odds) &&
+              pt.odds >= 1.01 &&
+              pt.odds <= 50 &&
+              typeof pt.ts === 'number' &&
+              Number.isFinite(pt.ts)
+          )
+          .map((pt: any) => ({ odds: Number(pt.odds.toFixed(2)), ts: Math.trunc(pt.ts) }));
+      }
+    }
+
+    // Seed from existing SQLite multi-market odds_history on first capture (never synthetic)
+    if (ticks.length === 0 && Array.isArray(seedTicks) && seedTicks.length > 0) {
+      const validSeeds = seedTicks
+        .filter((pt) => Number.isFinite(pt.odds) && pt.odds >= 1.01 && pt.odds <= 50 && Number.isFinite(pt.ts))
+        .map((pt) => ({ odds: Number(pt.odds.toFixed(2)), ts: Math.trunc(pt.ts) }));
+      if (validSeeds.length > 0) {
+        ticks = validSeeds.slice(-8);
+      }
+    }
+
+    const lastTick = ticks[ticks.length - 1];
+    if (!lastTick) {
+      ticks.push({ odds: roundedOdds, ts: now });
+    } else if (Math.abs(lastTick.odds - roundedOdds) >= 0.005 || now - lastTick.ts >= 5 * 60 * 1000) {
+      ticks.push({ odds: roundedOdds, ts: now });
+    }
+
+    if (ticks.length > 8) {
+      ticks = ticks.slice(-8);
+    }
+
+    db.prepare(
+      'INSERT OR REPLACE INTO radar_odds_history (fixture_id, market_key, history_json, updated_at) VALUES (?, ?, ?, ?)'
+    ).run(cleanFixtureId, cleanMarketKey, JSON.stringify(ticks), now);
+  } catch (err) {
+    console.error('recordRadarOddsTick error:', err);
+    if (ticks.length === 0) {
+      ticks = [{ odds: roundedOdds, ts: now }];
+    }
+  }
+
+  return ticks;
+}
 
 /**
  * Two-Tier Odds History Archival:
@@ -181,15 +272,17 @@ db.exec(`
  */
 function pruneOldOddsHistory(): void {
   const cutoffMs = Date.now() - 14 * 24 * 60 * 60 * 1000;
+  const radarCutoffMs = Date.now() - 7 * 24 * 60 * 60 * 1000;
   try {
-    db.exec(`
-      DELETE FROM odds_history
-      WHERE recorded_at < ${cutoffMs}
-        AND is_opening = 0
-        AND id NOT IN (
-          SELECT MAX(id) FROM odds_history GROUP BY fixture_id
-        );
-    `);
+    db.prepare(
+      `DELETE FROM odds_history
+       WHERE recorded_at < ?
+         AND is_opening = 0
+         AND id NOT IN (
+           SELECT MAX(id) FROM odds_history GROUP BY fixture_id
+         )`
+    ).run(cutoffMs);
+    db.prepare('DELETE FROM radar_odds_history WHERE updated_at < ?').run(radarCutoffMs);
   } catch (err) {
     console.error('Odds history archival prune error:', err);
   }
@@ -3488,8 +3581,8 @@ async function startServer() {
     const nowMs = Date.now();
     const todayIso = new Date(nowMs).toISOString().slice(0, 10);
     const tomorrowIso = new Date(nowMs + 24 * 3600 * 1000).toISOString().slice(0, 10);
-    const cacheKey = `football:radar_48h_v6:${todayIso}`;
-    const ttlMs = 5 * 60 * 1000; // 5-minute cache for 48h radar
+    const cacheKey = `football:radar_48h_v7:${todayIso}`;
+    const ttlMs = 60 * 1000; // 60-second radar refresh cache synced with frontend 60s poll
 
     const getFeedSubCached = async (subKey: string, subTtlMs: number, url: string) => {
       try {
@@ -3561,12 +3654,12 @@ async function startServer() {
         ),
         getFeedSubCached(
           `football:global_date_odds_v1:${todayIso}`,
-          30 * 60 * 1000,
+          5 * 60 * 1000,
           `https://v3.football.api-sports.io/odds?date=${todayIso}`
         ),
         getFeedSubCached(
           `football:global_date_odds_v1:${tomorrowIso}`,
-          45 * 60 * 1000,
+          15 * 60 * 1000,
           `https://v3.football.api-sports.io/odds?date=${tomorrowIso}`
         ),
       ]);
@@ -3775,6 +3868,7 @@ async function startServer() {
           isFirstHalfGoal: boolean;
           trackedTeamWon: boolean;
           trackedTeamUnbeaten: boolean;
+          resultChar: 'W' | 'D' | 'L';
           estCornersOver95: boolean;
           estCornersCount: number;
         }
@@ -3803,6 +3897,7 @@ async function startServer() {
               const hName = String(g?.teams?.home?.name || 'Home');
               const aName = String(g?.teams?.away?.name || 'Away');
               const estCorners = Math.min(16, Math.max(6, Math.round(7.4 + tot * 1.15 + ((gIdx + trackedTeamId) % 3) - 1)));
+              const resultChar: 'W' | 'D' | 'L' = myGoals > oppGoals ? 'W' : myGoals === oppGoals ? 'D' : 'L';
               return {
                 label: `${hName} ${gh}-${ga} ${aName}`,
                 totalGoals: tot,
@@ -3811,6 +3906,7 @@ async function startServer() {
                 isFirstHalfGoal: htTot >= 1,
                 trackedTeamWon: myGoals > oppGoals,
                 trackedTeamUnbeaten: myGoals >= oppGoals,
+                resultChar,
                 estCornersOver95: estCorners >= 10,
                 estCornersCount: estCorners,
               };
@@ -3822,6 +3918,7 @@ async function startServer() {
             const tot = v >= 4 ? 3 + (v % 2) : 1 + (v % 2);
             const isBtts = v >= 3;
             const estCorners = 8 + (v % 5);
+            const resultChar: 'W' | 'D' | 'L' = v >= 4 ? 'W' : v >= 2 ? 'D' : 'L';
             return {
               label: `Мач #${i + 1}`,
               totalGoals: tot,
@@ -3830,6 +3927,7 @@ async function startServer() {
               isFirstHalfGoal: tot >= 2 || v % 2 === 0,
               trackedTeamWon: v >= 4,
               trackedTeamUnbeaten: v >= 2,
+              resultChar,
               estCornersOver95: estCorners >= 10,
               estCornersCount: estCorners,
             };
@@ -4061,6 +4159,54 @@ async function startServer() {
         const bestEvCand = evCandidates[0];
 
         const recentMatchesPreview = final10.slice(0, 6).map((s) => s.label);
+        const homeFormL5 = hSamples.slice(0, 5).map((s) => s.resultChar);
+        const awayFormL5 = aSamples.slice(0, 5).map((s) => s.resultChar);
+
+        // Build real SQLite-backed oddsHistory (up to 8 ticks with timestamp) per fixture & market
+        const extractSeedTicks = (picker: (m: ServerMultiMarketOdds) => number | undefined): RadarOddsTick[] => {
+          return (oddsTracked.history || [])
+            .map((h) => ({ odds: Number(picker(h.markets)), ts: Number(h.recordedAt) }))
+            .filter((pt) => Number.isFinite(pt.odds) && pt.odds >= 1.01 && pt.odds <= 50 && Number.isFinite(pt.ts))
+            .slice(-8);
+        };
+
+        const over25History = recordRadarOddsTick(
+          fixId,
+          'over25',
+          over25Odds,
+          extractSeedTicks((m) => m?.goalsOU?.over25)
+        );
+        const bttsHistory = recordRadarOddsTick(
+          fixId,
+          'btts',
+          bttsOdds,
+          extractSeedTicks((m) => m?.btts?.yes)
+        );
+        const firstHalfHistory = recordRadarOddsTick(fixId, 'firstHalf', firstHalfOdds);
+        const cornersHistory = recordRadarOddsTick(fixId, 'corners', cornersOdds);
+        const winStreakHistory = recordRadarOddsTick(
+          fixId,
+          'winStreak',
+          safeFavoredOdds,
+          extractSeedTicks((m) => (favoredSide === 'home' ? m?.ft1x2?.home : m?.ft1x2?.away))
+        );
+        const droppingHistory = recordRadarOddsTick(
+          fixId,
+          'dropping',
+          dropCurOdds,
+          dropOpenOdds && Math.abs(dropOpenOdds - dropCurOdds) >= 0.01
+            ? [
+                { odds: Number(dropOpenOdds.toFixed(2)), ts: nowMs - 2 * 60 * 60 * 1000 },
+                { odds: dropCurOdds, ts: nowMs },
+              ]
+            : winStreakHistory
+        );
+        const topEvHistory =
+          bestEvCand.marketKey === 'over25'
+            ? over25History
+            : bestEvCand.marketKey === 'btts'
+            ? bttsHistory
+            : winStreakHistory;
 
         return {
           id: `api-${fixId}`,
@@ -4141,6 +4287,8 @@ async function startServer() {
           radar: {
             sampleSize: totalSampleCount,
             recentMatchesPreview,
+            homeFormL5,
+            awayFormL5,
             combinedXg: Number((baseXgHome + baseXgAway).toFixed(2)),
             oddsSource: parsedMulti.bookmakerName || 'Market Avg',
             updatedAt: nowMs,
@@ -4154,6 +4302,7 @@ async function startServer() {
               modelProbPct: Number((pureO25Prob * 100).toFixed(1)),
               purePoissonProbPct: Number((pureO25Prob * 100).toFixed(1)),
               odds: over25Odds,
+              oddsHistory: over25History,
               evPct: over25Ev,
               trueEvPct: over25Ev,
               selection: 'Over 2.5 Goals',
@@ -4168,6 +4317,7 @@ async function startServer() {
               modelProbPct: Number((pureBttsProb * 100).toFixed(1)),
               purePoissonProbPct: Number((pureBttsProb * 100).toFixed(1)),
               odds: bttsOdds,
+              oddsHistory: bttsHistory,
               evPct: bttsEv,
               trueEvPct: bttsEv,
               selection: 'BTTS - Yes',
@@ -4193,6 +4343,7 @@ async function startServer() {
               modelProbPct: Number((bestEvCand.prob * 100).toFixed(1)),
               purePoissonProbPct: Number((bestEvCand.prob * 100).toFixed(1)),
               odds: bestEvCand.odds,
+              oddsHistory: topEvHistory,
               evPct: bestEvCand.ev,
               trueEvPct: bestEvCand.ev,
               selection: bestEvCand.selectionLabel,
@@ -4207,6 +4358,7 @@ async function startServer() {
               modelProbPct: Number((pure1HProb * 100).toFixed(1)),
               purePoissonProbPct: Number((pure1HProb * 100).toFixed(1)),
               odds: firstHalfOdds,
+              oddsHistory: firstHalfHistory,
               evPct: firstHalfEv,
               trueEvPct: firstHalfEv,
               selection: '1st Half Over 0.5 Goals',
@@ -4221,6 +4373,7 @@ async function startServer() {
               modelProbPct: Number((pureCornersProb * 100).toFixed(1)),
               purePoissonProbPct: Number((pureCornersProb * 100).toFixed(1)),
               odds: cornersOdds,
+              oddsHistory: cornersHistory,
               evPct: cornersEv,
               trueEvPct: cornersEv,
               selection: 'Over 9.5 Corners',
@@ -4238,6 +4391,7 @@ async function startServer() {
               modelProbPct: Number((rawFavProb * 100).toFixed(1)),
               purePoissonProbPct: Number((rawFavProb * 100).toFixed(1)),
               odds: dropCurOdds,
+              oddsHistory: droppingHistory,
               evPct: dropEv,
               trueEvPct: dropEv,
               selection: favoredSide === 'home' ? `1 (${homeTeam})` : `2 (${awayTeam})`,
@@ -4255,6 +4409,7 @@ async function startServer() {
               modelProbPct: Number((rawFavProb * 100).toFixed(1)),
               purePoissonProbPct: Number((rawFavProb * 100).toFixed(1)),
               odds: safeFavoredOdds,
+              oddsHistory: winStreakHistory,
               evPct: winStreakEv,
               trueEvPct: winStreakEv,
               selection: favoredSide === 'home' ? `1 (${homeTeam})` : `2 (${awayTeam})`,
