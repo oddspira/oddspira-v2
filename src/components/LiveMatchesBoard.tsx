@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
 import { useOddsFormat } from '../utils/oddsFormat';
+import { useWatchlist } from '../utils/watchlist';
 
 interface LiveMatchesBoardProps {
   language: Language;
@@ -901,6 +902,7 @@ export function LiveMatchesBoard({
   onOpenMatch,
 }: LiveMatchesBoardProps) {
   const { formatOdds } = useOddsFormat();
+  const { isWatched, toggleWatch } = useWatchlist();
   const t = (DICT as Record<string, typeof DICT.en>)[language] || DICT.en;
 
   const droppingMarketLabels: Record<string, Record<string, string>> = {
@@ -1427,7 +1429,6 @@ export function LiveMatchesBoard({
   const [marketFilter, setMarketFilter] = useState<string>('all');
   const [isCompact, setIsCompact] = useState<boolean>(false);
   const [soundAlerts, setSoundAlerts] = useState<boolean>(true);
-  const [favorites, setFavorites] = useState<string[]>(['match-mancity-youngboys', 'match-liverpool-tottenham']);
 
   // Live clock & seconds counter
   const [clockStr, setClockStr] = useState<string>('10:32:18');
@@ -1574,7 +1575,7 @@ export function LiveMatchesBoard({
     (sum, m) => sum + (Number(m.homeScore) || 0) + (Number(m.awayScore) || 0),
     0
   );
-  const favMatchesCount = favorites.filter((id) => matches.some((m) => m.id === id)).length;
+  const favMatchesCount = matches.filter((m) => isWatched(m.id)).length;
 
   // Table matches matching active tab & filters 1:1 with the tab badge counter
   const countries = Array.from(new Set(matches.map((m) => m.leagueCountry)));
@@ -1584,7 +1585,7 @@ export function LiveMatchesBoard({
     if (statusTab === 'live' && m.status !== 'LIVE') return false;
     if (statusTab === 'upcoming' && m.status !== 'SCHEDULED') return false;
     if (statusTab === 'finished' && m.status !== 'FINISHED') return false;
-    if (statusTab === 'favorites' && !favorites.includes(m.id)) return false;
+    if (statusTab === 'favorites' && !isWatched(m.id)) return false;
     if (statusTab === 'dropping' && !isPrematchDroppingMatch(m)) return false;
 
     if (countryFilter !== 'all' && m.leagueCountry !== countryFilter) return false;
@@ -1604,9 +1605,7 @@ export function LiveMatchesBoard({
   });
 
   const toggleFavorite = (matchId: string) => {
-    setFavorites((prev) =>
-      prev.includes(matchId) ? prev.filter((id) => id !== matchId) : [...prev, matchId]
-    );
+    toggleWatch(matchId);
   };
 
   // Click on 1, X, 2 odds button in a match row: selects it & adds/updates in Quick Bet Slip
@@ -2221,11 +2220,27 @@ export function LiveMatchesBoard({
                           <span className="font-semibold">{featuredMatch.league}</span>
                         </div>
                       </div>
-                      <span className="text-sm font-mono font-extrabold text-[#43f08a] tabular-nums">
-                        {isFeatLive
-                          ? `${featuredMatch.minute || 1}:${String(featuredSeconds).padStart(2, '0')}`
-                          : featuredMatch.startTime}
-                      </span>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => toggleFavorite(featuredMatch.id)}
+                          className={`w-7 h-7 rounded-lg flex items-center justify-center text-base transition-colors cursor-pointer ${
+                            isWatched(featuredMatch.id)
+                              ? 'text-[#F5B942] bg-[#F5B942]/12 hover:bg-[#F5B942]/20'
+                              : 'text-[#64748B] hover:text-[#F5B942] hover:bg-[#112433]'
+                          }`}
+                          title={t.favorites}
+                          aria-label={t.favorites}
+                          aria-pressed={isWatched(featuredMatch.id)}
+                        >
+                          {isWatched(featuredMatch.id) ? '★' : '☆'}
+                        </button>
+                        <span className="text-sm font-mono font-extrabold text-[#43f08a] tabular-nums">
+                          {isFeatLive
+                            ? `${featuredMatch.minute || 1}:${String(featuredSeconds).padStart(2, '0')}`
+                            : featuredMatch.startTime}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Teams & Big Score (Clickable to open MatchDetailPage) */}
@@ -2591,7 +2606,7 @@ export function LiveMatchesBoard({
               const hasRowRealStats =
                 hasStarted &&
                 (!String(match.id).startsWith('api-') || Boolean(match.hasRealStats));
-              const isFav = favorites.includes(match.id);
+              const isFav = isWatched(match.id);
               const picked = selectedRowMarket[match.id];
               const extraMarkets = EXTRA_MARKETS_COUNT[match.id] || 112;
               const posHome = hasRowRealStats ? (match.stats.possessionHome || 50) : 0;

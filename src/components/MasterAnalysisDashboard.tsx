@@ -17,6 +17,7 @@ interface MasterAnalysisDashboardProps {
     stake?: number
   ) => void;
   onOpenMatch?: (match: Match) => void;
+  initialMatchId?: string | null;
 }
 
 export interface RefereeProfile {
@@ -375,6 +376,7 @@ export function MasterAnalysisDashboard({
   matches,
   onLogBet,
   onOpenMatch,
+  initialMatchId,
 }: MasterAnalysisDashboardProps) {
   const { formatOdds } = useOddsFormat();
   const ui = ANALYSIS_I18N[language] || ANALYSIS_I18N.en;
@@ -497,7 +499,15 @@ export function MasterAnalysisDashboard({
     setArenaPage(0);
   }, [statusFilter, selectedCountry, selectedLeague, searchQuery]);
 
-  const [selectedMatchId, setSelectedMatchId] = useState<string>(() => matches[0]?.id || '');
+  const [selectedMatchId, setSelectedMatchId] = useState<string>(
+    () => initialMatchId || matches[0]?.id || ''
+  );
+
+  useEffect(() => {
+    if (initialMatchId) {
+      setSelectedMatchId(initialMatchId);
+    }
+  }, [initialMatchId]);
   const activeMatch = useMemo(() => {
     return (
       visibleMatches.find((m) => m.id === selectedMatchId) ||

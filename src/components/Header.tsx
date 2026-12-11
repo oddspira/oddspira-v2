@@ -3,7 +3,6 @@ import { ActiveTab, Language, Match } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { UserProfile } from './JoinOddspiraModal';
 import { useOddsFormat, OddsFormat } from '../utils/oddsFormat';
-import { PWAInstallButton } from './PWAInstallButton';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -268,10 +267,17 @@ export function Header({
     },
     terminal: {
       label: t.terminal,
-      isActive: isTerminalActive,
+      isActive: isTerminalActive || isLearnActive,
       items: [
         { tab: 'analysis', title: t.masterAnalysis, sub: t.masterAnalysisSub, badge: 'QUANT' },
         { tab: 'tools', title: t.calculators, sub: t.calculatorsSub },
+        {
+          tab: 'learn',
+          title: t.guides,
+          sub: isBg
+            ? 'Методология: Bivariate Poisson, No-Vig & Kelly'
+            : 'Methodology: Bivariate Poisson, No-Vig & Kelly',
+        },
       ],
     },
     verified: {
@@ -287,7 +293,7 @@ export function Header({
   return (
     <>
       <header className="fixed top-0 left-0 right-0 z-50 w-full bg-[#08131A]/95 backdrop-blur-md border-b border-[#182633] select-none shadow-lg">
-        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[60px] md:h-[72px] flex items-center justify-between gap-2 xl:gap-4">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-6 h-[60px] md:h-[72px] flex items-center justify-between gap-3 lg:gap-5">
           {/* Oddspira Brand Logo (Full ODDSPIRA clearly visible on mobile & desktop) */}
           <button
             type="button"
@@ -302,7 +308,7 @@ export function Header({
           <nav
             ref={navRef}
             aria-label="Primary Navigation"
-            className="hidden md:flex items-center justify-center flex-1 min-w-0 px-2 h-full text-[13px] xl:text-sm font-medium gap-1 lg:gap-2 xl:gap-3"
+            className="hidden md:flex items-center justify-center flex-1 min-w-0 px-2 h-full text-[13px] xl:text-sm font-medium gap-1.5 lg:gap-2.5 xl:gap-4"
           >
             {(['radar', 'matches', 'terminal', 'verified'] as DropdownGroup[]).map((groupKey) => {
               const group = dropdownMenus[groupKey];
@@ -310,7 +316,7 @@ export function Header({
               return (
                 <div
                   key={groupKey}
-                  className="relative h-full flex items-center"
+                  className="relative h-full flex items-center shrink-0"
                   onMouseEnter={() => setOpenDropdown(groupKey)}
                   onMouseLeave={() => setOpenDropdown((cur) => (cur === groupKey ? null : cur))}
                 >
@@ -318,7 +324,7 @@ export function Header({
                     type="button"
                     onClick={() => setOpenDropdown((cur) => (cur === groupKey ? null : groupKey))}
                     aria-expanded={isOpen}
-                    className={`relative h-full flex items-center gap-1 px-2.5 lg:px-3 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                    className={`relative h-full flex items-center gap-1 px-2 lg:px-3 whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                       group.isActive
                         ? 'text-[#2EE59D] font-semibold'
                         : 'text-[#94a3b8] hover:text-[#F8FAFC]'
@@ -326,7 +332,7 @@ export function Header({
                   >
                     <span>{group.label}</span>
                     <svg
-                      className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                      className={`w-3.5 h-3.5 shrink-0 transition-transform duration-150 ${
                         isOpen ? 'rotate-180 text-[#2EE59D]' : 'opacity-70'
                       }`}
                       fill="none"
@@ -390,7 +396,7 @@ export function Header({
             <button
               type="button"
               onClick={() => navigateTo('bets')}
-              className={`relative h-full flex items-center px-2.5 lg:px-3 whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+              className={`relative h-full flex items-center px-2 lg:px-3 whitespace-nowrap shrink-0 transition-colors duration-150 cursor-pointer ${
                 isBetsActive
                   ? 'text-[#2EE59D] font-semibold'
                   : 'text-[#94a3b8] hover:text-[#F8FAFC]'
@@ -403,21 +409,22 @@ export function Header({
             </button>
           </nav>
 
-          {/* Right Controls: Guides (desktop) · Search · Odds Format · Alerts · Language · PWA · Admin · Profile/Login */}
-          <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-            {/* Compact Guides Link (Desktop top-right next to Search) */}
+          {/* Right Controls: Guides Icon · Search · Odds Format · Alerts · Admin · Compact Lang · Profile/Login */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {/* Guides Clean Icon with Tooltip */}
             <button
               type="button"
               onClick={() => navigateTo('learn')}
-              className={`hidden md:inline-flex items-center gap-1 px-2 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+              className={`hidden md:inline-flex items-center justify-center w-8 h-8 rounded-lg border transition-colors cursor-pointer shrink-0 ${
                 isLearnActive
                   ? 'bg-[#2EE59D]/12 border-[#2EE59D]/40 text-[#2EE59D]'
-                  : 'border-transparent text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#0F202D]'
+                  : 'border-transparent text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#0F202D] hover:border-[#1E3342]'
               }`}
               title={t.guides}
+              aria-label={t.guides}
             >
               <svg
-                className="w-3.5 h-3.5"
+                className="w-4 h-4"
                 fill="none"
                 viewBox="0 0 24 24"
                 stroke="currentColor"
@@ -429,14 +436,13 @@ export function Header({
                   d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"
                 />
               </svg>
-              <span className="hidden xl:inline">{t.guides}</span>
             </button>
 
             {/* Global Search Trigger */}
             <button
               type="button"
               onClick={onOpenSearch}
-              className="flex items-center justify-center gap-1.5 w-9 h-9 md:w-auto md:h-auto md:px-2.5 md:py-1.5 rounded-lg text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#0F202D] border border-transparent hover:border-[#1E3342] transition-colors cursor-pointer"
+              className="flex items-center justify-center w-8 h-8 rounded-lg text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#0F202D] border border-transparent hover:border-[#1E3342] transition-colors cursor-pointer shrink-0"
               title={t.searchTitle}
               aria-label={t.searchTitle}
             >
@@ -450,7 +456,6 @@ export function Header({
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
-              <span className="hidden 2xl:inline text-xs font-medium">{t.search}</span>
             </button>
 
             {/* Odds Format Switcher: Segmented on lg+, compact cycle button on mobile/tablet */}
@@ -605,33 +610,28 @@ export function Header({
               </button>
             )}
 
-            {/* Language Selector (12 Global Markets — compact on mobile) */}
-            <div className="relative inline-flex items-center">
+            {/* Compact Language Selector (EN / BG / etc. — 12 Global Markets) */}
+            <div className="relative inline-flex items-center shrink-0">
               <select
                 aria-label="Language selection"
                 title="Select Platform Language (12 Global Markets)"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value as Language)}
-                className="bg-[#0B1923] border border-[#1E3342] rounded-lg px-1.5 sm:px-2 h-8 md:h-auto md:py-1.5 text-[11px] font-mono font-bold text-[#F8FAFC] focus:outline-none focus:border-[#2EE59D] cursor-pointer hover:border-[#2D4A60] transition-colors max-w-[54px] sm:max-w-none"
+                className="bg-[#0B1923] border border-[#1E3342] rounded-lg px-2 h-8 text-[11px] font-mono font-bold text-[#F8FAFC] focus:outline-none focus:border-[#2EE59D] cursor-pointer hover:border-[#2D4A60] transition-colors w-[54px] text-center"
               >
-                <option value="bg">BG · Български</option>
-                <option value="en">EN · English</option>
-                <option value="es">ES · Español</option>
-                <option value="de">DE · Deutsch</option>
-                <option value="it">IT · Italiano</option>
-                <option value="pt">PT · Português</option>
-                <option value="fr">FR · Français</option>
-                <option value="tr">TR · Türkçe</option>
-                <option value="pl">PL · Polski</option>
-                <option value="el">EL · Ελληνικά</option>
-                <option value="ro">RO · Română</option>
-                <option value="ru">RU · Русский</option>
+                <option value="bg">BG</option>
+                <option value="en">EN</option>
+                <option value="es">ES</option>
+                <option value="de">DE</option>
+                <option value="it">IT</option>
+                <option value="pt">PT</option>
+                <option value="fr">FR</option>
+                <option value="tr">TR</option>
+                <option value="pl">PL</option>
+                <option value="el">EL</option>
+                <option value="ro">RO</option>
+                <option value="ru">RU</option>
               </select>
-            </div>
-
-            {/* Compact PWA Install Button (Desktop) */}
-            <div className="hidden xl:block">
-              <PWAInstallButton language={language} compact />
             </div>
 
             {/* Profile / Login Button */}

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { QuickRadar48h } from './QuickRadar48h';
+import { LiveMarketPulse } from './LiveMarketPulse';
 import { useOddsFormat } from '../utils/oddsFormat';
 
 interface TopMatchesSectionProps {
@@ -165,7 +166,15 @@ export function TopMatchesSection({
   const t = newsletterCopy[language] || newsletterCopy.en;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
+      {/* 0. SLEEK LIVE MARKET PULSE TICKER (36-40px) */}
+      <LiveMarketPulse
+        language={language}
+        matches={matches}
+        setActiveTab={setActiveTab}
+        onOpenMatch={(m) => (onOpenMatch ? onOpenMatch(m) : setSelectedStatsMatch(m))}
+      />
+
       {/* 1. 48-HOUR QUICK RADAR */}
       <QuickRadar48h
         language={language}

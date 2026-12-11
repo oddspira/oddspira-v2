@@ -35,6 +35,7 @@ import { QuantMarketRadars } from './components/QuantMarketRadars';
 import { DailyRecapPage } from './components/DailyRecapPage';
 import { Footer } from './components/Footer';
 import { OddsFormatProvider } from './utils/oddsFormat';
+import { WatchlistProvider } from './utils/watchlist';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { SectionPairSwitcher } from './components/SectionPairSwitcher';
 
@@ -176,6 +177,7 @@ export default function AppView() {
     return localStorage.getItem('oddspira_token');
   });
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [analysisTargetMatchId, setAnalysisTargetMatchId] = useState<string | null>(null);
   const [adminUnlockedViaUrl] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('admin') === '1';
@@ -908,6 +910,7 @@ export default function AppView() {
 
   return (
     <OddsFormatProvider>
+    <WatchlistProvider>
     <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-[#08131A] text-[#F8FAFC] selection:bg-[#2EE59D] selection:text-[#08131A] font-sans antialiased">
       {/* Top Bar */}
       <Header
@@ -929,8 +932,13 @@ export default function AppView() {
         <HeroShowcase
           language={language}
           setActiveTab={handleTabChange}
+          matches={matches}
           onOpenArchitecture={() => setIsArchitectureOpen(true)}
           onOpenSearch={() => setIsSearchOpen(true)}
+          onAnalyzeMatch={(m) => {
+            setAnalysisTargetMatchId(m.id);
+            handleTabChange('analysis');
+          }}
         />
       )}
 
@@ -1056,6 +1064,7 @@ export default function AppView() {
                   matches={matches}
                   onLogBet={handleLogBetFromMatch}
                   onOpenMatch={handleOpenMatchPage}
+                  initialMatchId={analysisTargetMatchId}
                 />
               )}
 
@@ -1194,6 +1203,7 @@ export default function AppView() {
         language={language}
       />
     </div>
+    </WatchlistProvider>
     </OddsFormatProvider>
   );
 }
