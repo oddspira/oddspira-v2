@@ -4458,7 +4458,7 @@ async function startServer() {
       return;
     }
 
-    const cacheKey = `football:match_intel_v13:${rawId}`;
+    const cacheKey = `football:match_intel_v14:${rawId}`;
     const ttlMs = 45 * 1000; // 45-second cache for live match telemetry
 
     const getCachedHelper = async (subKey: string, subTtlMs: number, url: string) => {
@@ -4829,16 +4829,42 @@ async function startServer() {
           getStat(0, 'Fouls') > 0 ||
           getStat(1, 'Fouls') > 0);
 
+      const rawXgEntry0 = (statsArr[0]?.statistics || []).find(
+        (s: { type?: string }) => String(s?.type || '').toLowerCase() === 'expected_goals'
+      );
+      const rawXgEntry1 = (statsArr[1]?.statistics || []).find(
+        (s: { type?: string }) => String(s?.type || '').toLowerCase() === 'expected_goals'
+      );
+      const hasApiXg = Boolean(
+        (rawXgEntry0 && rawXgEntry0.value !== null && rawXgEntry0.value !== undefined && rawXgEntry0.value !== '') ||
+          (rawXgEntry1 && rawXgEntry1.value !== null && rawXgEntry1.value !== undefined && rawXgEntry1.value !== '')
+      );
+
+      const shotsHomeVal = getStat(0, 'Total Shots');
+      const shotsAwayVal = getStat(1, 'Total Shots');
+      const cornersHomeVal = getStat(0, 'Corner Kicks');
+      const cornersAwayVal = getStat(1, 'Corner Kicks');
+      const dangerousHomeVal =
+        getStat(0, 'Dangerous Attacks') ||
+        getStat(0, 'Attacks') ||
+        shotsHomeVal * 3 + cornersHomeVal * 2;
+      const dangerousAwayVal =
+        getStat(1, 'Dangerous Attacks') ||
+        getStat(1, 'Attacks') ||
+        shotsAwayVal * 3 + cornersAwayVal * 2;
+
       const stats = hasRealStats
         ? {
             possessionHome: getStat(0, 'Ball Possession') || 50,
             possessionAway: getStat(1, 'Ball Possession') || 50,
-            shotsHome: getStat(0, 'Total Shots'),
-            shotsAway: getStat(1, 'Total Shots'),
+            shotsHome: shotsHomeVal,
+            shotsAway: shotsAwayVal,
             shotsOnTargetHome: getStat(0, 'Shots on Goal'),
             shotsOnTargetAway: getStat(1, 'Shots on Goal'),
-            cornersHome: getStat(0, 'Corner Kicks'),
-            cornersAway: getStat(1, 'Corner Kicks'),
+            cornersHome: cornersHomeVal,
+            cornersAway: cornersAwayVal,
+            dangerousAttacksHome: dangerousHomeVal,
+            dangerousAttacksAway: dangerousAwayVal,
             foulsHome: getStat(0, 'Fouls'),
             foulsAway: getStat(1, 'Fouls'),
             yellowCardsHome: Math.max(evYellowHome, getStat(0, 'Yellow Cards')),
@@ -4853,6 +4879,7 @@ async function startServer() {
             passesAway: getStat(1, 'Total passes'),
             xgHome: getStat(0, 'expected_goals'),
             xgAway: getStat(1, 'expected_goals'),
+            hasApiXg,
           }
         : null;
 
@@ -5057,8 +5084,15 @@ async function startServer() {
         const assist = ev?.assist?.name ? ` (${ev.assist.name})` : '';
         const evElapsed = Number(ev?.time?.elapsed || 1);
 
+        const evExtra = Number(ev?.time?.extra || 0);
+
         return {
-          min: `${evElapsed}'`,
+          min: evExtra > 0 ? `${evElapsed}+${evExtra}'` : `${evElapsed}'`,
+          elapsed: evElapsed,
+          extraTime: evExtra > 0 ? evExtra : undefined,
+          type: evType,
+          detail: String(ev?.detail || ''),
+          player: player || teamTitle,
           team: isHome ? 'home' : 'away',
           icon:
             evType === 'goal'
@@ -5159,6 +5193,8 @@ async function startServer() {
         homeScore,
         awayScore,
         minute: isLive ? Math.max(1, elapsed) : undefined,
+        elapsed,
+        statusShort: shortStatus,
         status: isLive ? 'LIVE' : isFinished ? 'FINISHED' : 'SCHEDULED',
         halftimeScore,
         hasRealStats,

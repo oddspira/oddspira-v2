@@ -5,6 +5,7 @@ import { computePoissonMatrix } from '../utils/mathModels';
 import { ANALYSIS_I18N } from '../utils/analysisI18n';
 import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
 import { SpotlightCard } from './SpotlightCard';
+import { RealTimePressureMeter, MatchIntelTelemetry } from './RealTimePressureMeter';
 
 interface MasterAnalysisDashboardProps {
   language: Language;
@@ -607,6 +608,59 @@ export function MasterAnalysisDashboard({
       .catch(() => {});
   }, []);
 
+  // Fetch Real API-Football v3 Match Intel (Live Stats, Live xG, Official Events, Exact Elapsed Minute)
+  const [liveIntel, setLiveIntel] = useState<MatchIntelTelemetry | null>(null);
+
+  useEffect(() => {
+    if (!activeMatch?.id) {
+      setLiveIntel(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    const matchId = activeMatch.id;
+
+    const loadIntel = () => {
+      fetch(`/api/football/match-intel/${encodeURIComponent(matchId)}`, {
+        signal: controller.signal,
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.found) {
+            setLiveIntel(data as MatchIntelTelemetry);
+          } else {
+            setLiveIntel(null);
+          }
+        })
+        .catch(() => {});
+    };
+
+    loadIntel();
+
+    if (activeMatch.status !== 'LIVE') {
+      return () => controller.abort();
+    }
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadIntel();
+      }
+    }, 45000);
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        loadIntel();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [activeMatch?.id, activeMatch?.status]);
+
   const activeReferee = useMemo(() => {
     return matchReferees.find((r) => r.name === selectedRefName) || matchReferees[0];
   }, [matchReferees, selectedRefName]);
@@ -977,11 +1031,6 @@ export function MasterAnalysisDashboard({
     { x: 78, y: 98, xg: 0.24, isGoal: false },
     { x: 96, y: 152, xg: 0.15, isGoal: false },
     { x: 118, y: 120, xg: 0.08, isGoal: false },
-  ];
-
-  // 90-Minute Momentum Bars (18 intervals of 5 mins)
-  const momentumWave = [
-    28, 45, 62, 75, 52, -24, -48, 35, 68, 40, -35, -62, -28, 48, 72, 58, -20, 64,
   ];
 
   // Current Market Outcomes for Tab 2 (Bookmaker Scanner)
@@ -2288,46 +2337,14 @@ export function MasterAnalysisDashboard({
             </div>
           </div>
 
-          {/* 90-Minute Attack Momentum Wave Bar Chart */}
-          <div className="rounded-2xl border border-neutral-800 bg-[#0b1119]/95 p-5 sm:p-6 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="text-base font-extrabold text-white">{ui.momentumTitle}</h3>
-                <p className="text-xs text-neutral-400 mt-0.5">{ui.momentumSubtitle}</p>
-              </div>
-              <div className="flex items-center gap-4 text-xs font-mono">
-                <span className="text-[#43f08a] font-bold">▲ {activeMatch.homeTeam}</span>
-                <span className="text-cyan-400 font-bold">▼ {activeMatch.awayTeam}</span>
-              </div>
-            </div>
-
-            <div className="w-full h-36 bg-[#070b11] rounded-xl border border-neutral-800 p-4 flex items-center gap-1.5">
-              {momentumWave.map((val, idx) => {
-                const isHome = val >= 0;
-                const heightPct = Math.min(48, Math.abs(val) * 0.6);
-                return (
-                  <div
-                    key={idx}
-                    className="flex-1 h-full flex flex-col justify-center items-center relative"
-                  >
-                    <div className="w-full h-px bg-neutral-800 absolute top-1/2" />
-                    <div
-                      className={`w-full rounded-sm transition-all ${
-                        isHome ? 'bg-[#43f08a]' : 'bg-cyan-400'
-                      }`}
-                      style={{
-                        height: `${heightPct}%`,
-                        transform: isHome ? 'translateY(-50%)' : 'translateY(50%)',
-                      }}
-                    />
-                    <span className="text-[9px] font-mono text-neutral-500 absolute bottom-0">
-                      {(idx + 1) * 5}'
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+          {/* Real-Time Pressure Meter & Honest Match Timeline (API-Football v3) */}
+          <RealTimePressureMeter
+            match={activeMatch}
+            liveIntel={liveIntel}
+            preXgHome={sim.adjHomeXg}
+            preXgAway={sim.adjAwayXg}
+            language={language}
+          />
         </div>
       )}
 
