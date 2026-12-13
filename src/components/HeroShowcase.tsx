@@ -5,8 +5,10 @@ import { LeagueBadge, TeamBadge, proxyApiSportsUrl } from './TeamBadge';
 import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
 import {
   RadarMatchItem,
+  RadarSyncSnapshot,
   evaluateMarketTrap,
   getUnifiedMarketMath,
+  isLiveMarketAlreadySettled,
 } from './QuickRadar48h';
 import { SpotlightCard } from './SpotlightCard';
 import {
@@ -21,6 +23,7 @@ interface HeroShowcaseProps {
   onOpenArchitecture?: () => void;
   onOpenSearch?: () => void;
   onAnalyzeMatch?: (match: Match) => void;
+  radarSync?: RadarSyncSnapshot | null;
 }
 
 interface LiveRecapSnapshot {
@@ -79,6 +82,7 @@ export function HeroShowcase({
   matches = [],
   onOpenSearch,
   onAnalyzeMatch,
+  radarSync = null,
 }: HeroShowcaseProps) {
   const isBg = language === 'bg';
   const { formatOdds } = useOddsFormat();
@@ -195,14 +199,26 @@ export function HeroShowcase({
     };
   }, []);
 
-  // Card 1 Live Metrics: Unique fixture count + Over 2.5 primary-market trap count + highest sane +EV (<= 25%)
+  // Card 1 Live Metrics: Strictly synchronized with QuickRadar48h filteredMatches.length
   const radarMetrics = useMemo(() => {
+    if (radarSync) {
+      return {
+        fixturesCount: radarSync.filteredCount,
+        trapsCount: radarSync.trapsCount,
+        topEvPct: radarSync.topEvPct,
+        activeTab: radarSync.activeTab,
+        dayFilter: radarSync.dayFilter,
+      };
+    }
+
     if (radarItems.length > 0) {
       const uniqueById = new Map<string, RadarMatchItem>();
       for (const item of radarItems) {
         if (!uniqueById.has(item.id)) uniqueById.set(item.id, item);
       }
-      const uniqueItems = Array.from(uniqueById.values());
+      const uniqueItems = Array.from(uniqueById.values()).filter(
+        (item) => !isLiveMarketAlreadySettled(item, 'over25')
+      );
 
       let over25Traps = 0;
       let maxValidEv = -99;
@@ -224,10 +240,16 @@ export function HeroShowcase({
         fixturesCount: uniqueItems.length,
         trapsCount: over25Traps,
         topEvPct: maxValidEv > 0 ? maxValidEv : null,
+        activeTab: 'over25' as const,
+        dayFilter: 'all' as const,
       };
     }
 
-    const activeMatches = matches.filter((m) => m.status === 'LIVE' || m.status === 'SCHEDULED');
+    const activeMatches = matches.filter((m) => {
+      if (m.status !== 'LIVE' && m.status !== 'SCHEDULED') return false;
+      if (m.status === 'LIVE' && (m.homeScore || 0) + (m.awayScore || 0) >= 3) return false;
+      return true;
+    });
     const maxEv = activeMatches.reduce((best, m) => {
       const ev = m.valueBetDetected?.evPercent ?? -99;
       return ev > best && ev <= 25 ? ev : best;
@@ -237,8 +259,35 @@ export function HeroShowcase({
       fixturesCount: activeMatches.length,
       trapsCount: Math.max(1, Math.floor(activeMatches.length * 0.22)),
       topEvPct: maxEv > 0 ? Number(maxEv.toFixed(1)) : null,
+      activeTab: 'over25' as const,
+      dayFilter: 'all' as const,
     };
-  }, [radarItems, matches]);
+  }, [radarSync, radarItems, matches]);
+
+  const heroRadarEyebrow = useMemo(() => {
+    const windowTag =
+      radarMetrics.dayFilter === 'today'
+        ? isBg
+          ? 'ДНЕС'
+          : 'TODAY'
+        : radarMetrics.dayFilter === 'tomorrow'
+        ? isBg
+          ? 'УТРЕ'
+          : 'TOMORROW'
+        : '48H RADAR';
+    const marketTagMap: Record<string, string> = {
+      over25: 'OVER 2.5',
+      btts: 'BTTS YES',
+      dataTraps: 'DATA TRAPS',
+      topEv: 'TOP +EV',
+      watchlist: 'WATCHLIST',
+      firstHalf: '1H GOAL',
+      corners: 'CORNERS 9.5+',
+      dropping: 'DROPPING ODDS',
+      winStreak: 'WIN STREAK',
+    };
+    return `${windowTag} · ${marketTagMap[radarMetrics.activeTab] || 'OVER 2.5'}`;
+  }, [radarMetrics.dayFilter, radarMetrics.activeTab, isBg]);
 
   // Ranked pool for interactive Oddspira X-Ray broadcast stage (strictly upcoming pre-match fixtures)
   const xrayCandidates = useMemo(() => {
@@ -695,7 +744,7 @@ export function HeroShowcase({
           >
             <div className="flex items-center justify-between gap-2">
               <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2EE59D] truncate">
-                48H RADAR · OVER 2.5
+                {heroRadarEyebrow}
               </span>
               <span className="text-xs font-mono font-bold text-[#2EE59D] transition-transform group-hover:translate-x-0.5 shrink-0">
                 →

@@ -30,7 +30,7 @@ import {
 import { MatchDetailPage } from './components/MatchDetailPage';
 import { TeamDetailPage } from './components/TeamDetailPage';
 import { PlayerDetailPage } from './components/PlayerDetailPage';
-import { QuickRadar48h } from './components/QuickRadar48h';
+import { QuickRadar48h, RadarSyncSnapshot } from './components/QuickRadar48h';
 import { QuantMarketRadars } from './components/QuantMarketRadars';
 import { DailyRecapPage } from './components/DailyRecapPage';
 import { Footer } from './components/Footer';
@@ -178,6 +178,7 @@ export default function AppView() {
   });
   const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
   const [analysisTargetMatchId, setAnalysisTargetMatchId] = useState<string | null>(null);
+  const [radarSync, setRadarSync] = useState<RadarSyncSnapshot | null>(null);
   const [adminUnlockedViaUrl] = useState<boolean>(() => {
     const params = new URLSearchParams(window.location.search);
     return params.get('admin') === '1';
@@ -936,6 +937,7 @@ export default function AppView() {
           language={language}
           setActiveTab={handleTabChange}
           matches={matches}
+          radarSync={radarSync}
           onOpenArchitecture={() => setIsArchitectureOpen(true)}
           onOpenSearch={() => setIsSearchOpen(true)}
           onAnalyzeMatch={(m) => {
@@ -1032,6 +1034,7 @@ export default function AppView() {
                   onViewAllMatches={() => handleTabChange('live')}
                   onOpenMatch={handleOpenMatchPage}
                   onSubscribe={handleNewsletterSubscribe}
+                  onRadarMetricsChange={setRadarSync}
                 />
               )}
 

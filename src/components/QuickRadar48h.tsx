@@ -97,12 +97,21 @@ export interface DataTrapAssessment {
   stat: RadarMarketStats;
 }
 
+export interface RadarSyncSnapshot {
+  activeTab: RadarTabKey;
+  dayFilter: 'all' | 'today' | 'tomorrow';
+  filteredCount: number;
+  trapsCount: number;
+  topEvPct: number | null;
+}
+
 interface QuickRadar48hProps {
   language: Language;
   matches: Match[];
   setActiveTab: (tab: ActiveTab) => void;
   onLogBet?: (match: Match, selection: string, odds: number, ev: number) => void;
   onOpenMatch?: (match: Match) => void;
+  onRadarMetricsChange?: (snapshot: RadarSyncSnapshot) => void;
 }
 
 /**
@@ -122,6 +131,48 @@ export function getUnifiedMarketMath(stat: RadarMarketStats): UnifiedMarketMath 
   const evPct = Number((((modelProbPct / 100) * odds - 1) * 100).toFixed(1));
   const isSuspiciousPrice = evPct > 25;
   return { modelProbPct, evPct, odds, isSuspiciousPrice };
+}
+
+/**
+ * Exclude already-settled LIVE markets so live 1:2 matches never show as active Over 2.5 picks
+ * and live 1:1 matches never show as active BTTS picks. Shared across QuickRadar48h & HeroShowcase.
+ */
+export function isLiveMarketAlreadySettled(item: RadarMatchItem, tab: RadarTabKey): boolean {
+  if (item.status !== 'LIVE') return false;
+  const hGoals = Number(item.homeScore || 0);
+  const aGoals = Number(item.awayScore || 0);
+  const totalGoals = hGoals + aGoals;
+  const bothScored = hGoals >= 1 && aGoals >= 1;
+  const minute = Number(item.minute || 0);
+
+  if (tab === 'over25') return totalGoals >= 3;
+  if (tab === 'btts') return bothScored;
+  if (tab === 'firstHalf') return totalGoals >= 1 || minute > 45;
+
+  if (tab === 'topEv' || tab === 'dataTraps') {
+    const targetStat =
+      tab === 'dataTraps' ? getBestDataTrapForItem(item).stat : item.radar.topEv;
+    const selLower = String(targetStat?.selection || targetStat?.marketLabel || '').toLowerCase();
+    if ((selLower.includes('over 2.5') || selLower.includes('над 2.5')) && totalGoals >= 3) {
+      return true;
+    }
+    if (
+      (selLower.includes('btts') || selLower.includes('гол/гол')) &&
+      !selLower.includes('no') &&
+      !selLower.includes('не') &&
+      bothScored
+    ) {
+      return true;
+    }
+    if (
+      (selLower.includes('1h') || selLower.includes('1-во пол')) &&
+      (totalGoals >= 1 || minute > 45)
+    ) {
+      return true;
+    }
+  }
+
+  return false;
 }
 
 function splitHomeAwayHits(stat: RadarMarketStats): { homeHits: number; awayHits: number } {
@@ -402,6 +453,7 @@ export function QuickRadar48h({
   setActiveTab,
   onLogBet,
   onOpenMatch,
+  onRadarMetricsChange,
 }: QuickRadar48hProps) {
   const { formatOdds } = useOddsFormat();
   const { isWatched, toggleWatch } = useWatchlist();
@@ -603,8 +655,12 @@ export function QuickRadar48h({
   }, [language]);
 
   const sourceItems: RadarMatchItem[] = useMemo(() => {
-    if (apiRadarItems.length > 0) return apiRadarItems;
-    return buildFallbackRadarFromMatches(matches);
+    const raw = apiRadarItems.length > 0 ? apiRadarItems : buildFallbackRadarFromMatches(matches);
+    const uniqueById = new Map<string, RadarMatchItem>();
+    for (const item of raw) {
+      if (!uniqueById.has(item.id)) uniqueById.set(item.id, item);
+    }
+    return Array.from(uniqueById.values());
   }, [apiRadarItems, matches]);
 
   const trapCount = useMemo(() => {
@@ -614,37 +670,6 @@ export function QuickRadar48h({
   const watchedInRadarCount = useMemo(() => {
     return sourceItems.filter((it) => isWatched(it.id)).length;
   }, [sourceItems, isWatched]);
-
-  // Exclude already-settled LIVE markets (e.g., 1:2 LIVE must NOT appear under Over 2.5, 1:1 LIVE must NOT appear under BTTS)
-  const isLiveMarketAlreadySettled = (item: RadarMatchItem, tab: RadarTabKey): boolean => {
-    if (item.status !== 'LIVE') return false;
-    const hGoals = Number(item.homeScore || 0);
-    const aGoals = Number(item.awayScore || 0);
-    const totalGoals = hGoals + aGoals;
-    const bothScored = hGoals >= 1 && aGoals >= 1;
-    const minute = Number(item.minute || 0);
-
-    if (tab === 'over25') return totalGoals >= 3;
-    if (tab === 'btts') return bothScored;
-    if (tab === 'firstHalf') return totalGoals >= 1 || minute > 45;
-
-    if (tab === 'topEv' || tab === 'dataTraps') {
-      const targetStat =
-        tab === 'dataTraps' ? getBestDataTrapForItem(item).stat : item.radar.topEv;
-      const selLower = String(targetStat?.selection || targetStat?.marketLabel || '').toLowerCase();
-      if ((selLower.includes('over 2.5') || selLower.includes('над 2.5')) && totalGoals >= 3) {
-        return true;
-      }
-      if ((selLower.includes('btts') || selLower.includes('гол/гол')) && !selLower.includes('no') && !selLower.includes('не') && bothScored) {
-        return true;
-      }
-      if ((selLower.includes('1h') || selLower.includes('1-во пол')) && (totalGoals >= 1 || minute > 45)) {
-        return true;
-      }
-    }
-
-    return false;
-  };
 
   const filteredAndSortedItems = useMemo(() => {
     if (activeRadarTab === 'watchlist') {
@@ -747,9 +772,57 @@ export function QuickRadar48h({
     return list;
   }, [sourceItems, dayFilter, activeRadarTab, isWatched]);
 
+  // Sync exact filtered array metrics up to HeroShowcase Card 1 (Single Source of Truth)
+  useEffect(() => {
+    if (!onRadarMetricsChange) return;
+    let trapsInFiltered = 0;
+    let maxValidEv = -99;
+    const marketForTrap: MarketDataKey =
+      activeRadarTab === 'dataTraps' || activeRadarTab === 'watchlist'
+        ? 'over25'
+        : activeRadarTab;
+
+    for (const item of filteredAndSortedItems) {
+      const trap =
+        activeRadarTab === 'dataTraps'
+          ? getBestDataTrapForItem(item)
+          : evaluateMarketTrap(
+              marketForTrap,
+              item.radar[marketForTrap],
+              item.radar[marketForTrap].selection,
+              item.radar[marketForTrap].selection
+            );
+      if (trap.isTrap) trapsInFiltered++;
+
+      const evStat =
+        activeRadarTab === 'dataTraps'
+          ? getBestDataTrapForItem(item).stat
+          : activeRadarTab === 'watchlist'
+          ? item.radar.topEv
+          : item.radar[activeRadarTab];
+      const math = getUnifiedMarketMath(evStat);
+      if (!math.isSuspiciousPrice && math.evPct > maxValidEv) {
+        maxValidEv = math.evPct;
+      }
+      const topMath = getUnifiedMarketMath(item.radar.topEv);
+      if (!topMath.isSuspiciousPrice && topMath.evPct > maxValidEv) {
+        maxValidEv = topMath.evPct;
+      }
+    }
+
+    onRadarMetricsChange({
+      activeTab: activeRadarTab,
+      dayFilter,
+      filteredCount: filteredAndSortedItems.length,
+      trapsCount: trapsInFiltered,
+      topEvPct: maxValidEv > 0 ? Number(maxValidEv.toFixed(1)) : null,
+    });
+  }, [filteredAndSortedItems, activeRadarTab, dayFilter, onRadarMetricsChange]);
+
   const displayedRows = showAllRows
-    ? filteredAndSortedItems.slice(0, 12)
+    ? filteredAndSortedItems
     : filteredAndSortedItems.slice(0, 5);
+  const remainingRowsCount = Math.max(0, filteredAndSortedItems.length - 5);
 
   const tabOrder: RadarTabKey[] = [
     'over25',
@@ -1168,8 +1241,8 @@ export function QuickRadar48h({
                     </div>
                   </div>
 
-                  {/* COL 2 (4 cols): Clean Hairline-Separated Streak + Non-Truncated xG + Comparative Filter Bar (Zero Nested Boxes) */}
-                  <div className="lg:col-span-4 flex flex-col justify-center lg:border-l lg:border-[#182B3A] lg:pl-4 gap-1.5">
+                  {/* COL 2 (3 cols): Clean Hairline-Separated Streak + Non-Truncated xG + Comparative Filter Bar (Zero Nested Boxes) */}
+                  <div className="lg:col-span-3 flex flex-col justify-center lg:border-l lg:border-[#182B3A] lg:pl-3.5 gap-1.5">
                     <div className="flex items-center justify-between gap-2">
                       <div
                         className="flex items-center gap-1"
@@ -1269,12 +1342,12 @@ export function QuickRadar48h({
                     )}
                   </div>
 
-                  {/* COL 3 (4 cols): Unified Poisson Model % + Formatted Odds + Real Sparkline + Real EV + Actions */}
-                  <div className="lg:col-span-4 flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 lg:border-l lg:border-[#182B3A] lg:pl-4">
-                    <div className="flex flex-col gap-1 min-w-0">
+                  {/* COL 3 (5 cols): Unified Poisson Model % + Formatted Odds + EV% Badge + Sparkline + Actions (Zero Overlap) */}
+                  <div className="lg:col-span-5 flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 lg:border-l lg:border-[#182B3A] lg:pl-4">
+                    <div className="flex flex-col gap-1 shrink-0">
                       <div className="flex items-center gap-2.5 sm:gap-3">
                         <div className="shrink-0">
-                          <div className="text-[10px] font-mono uppercase text-[#8FA3B8]">
+                          <div className="text-[10px] font-mono uppercase text-[#8FA3B8] whitespace-nowrap">
                             {copy.poissonLabel}
                           </div>
                           <div className="text-sm font-mono font-black text-[#2EE59D] tabular-nums">
@@ -1284,13 +1357,13 @@ export function QuickRadar48h({
 
                         <div className="h-6 w-px bg-[#1B3042] shrink-0" />
 
-                        <div className="shrink-0">
-                          <div className="text-[10px] font-mono uppercase text-[#8FA3B8]">
+                        <div className="min-w-[84px] shrink-0">
+                          <div className="text-[10px] font-mono uppercase text-[#8FA3B8] whitespace-nowrap">
                             {copy.oddsLabel}
                           </div>
                           <div className="flex items-center gap-1.5 flex-nowrap">
                             <span
-                              className={`text-sm font-mono font-black text-[#F8FAFC] tabular-nums px-1 -mx-1 rounded transition-colors shrink-0 ${
+                              className={`text-sm font-mono font-black text-[#F8FAFC] tabular-nums rounded transition-colors shrink-0 ${
                                 rowPulse === 'up'
                                   ? 'oddspira-price-pulse-up'
                                   : rowPulse === 'down'
@@ -1325,7 +1398,7 @@ export function QuickRadar48h({
                         <OddsSparkline
                           history={stat.oddsHistory}
                           currentOdds={unified.odds}
-                          width={52}
+                          width={48}
                           height={16}
                           pulse={rowPulse}
                           isBg={isBg}
@@ -1378,7 +1451,7 @@ export function QuickRadar48h({
                             e.stopPropagation();
                             onOpenMatch(item);
                           }}
-                          className="hidden sm:inline-flex px-2.5 py-2 rounded-xl bg-[#0F202D] hover:bg-[#162D3F] border border-[#1E3342] text-xs font-semibold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+                          className="hidden xl:inline-flex px-2.5 py-2 rounded-xl bg-[#0F202D] hover:bg-[#162D3F] border border-[#1E3342] text-xs font-semibold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
                         >
                           {copy.details} ›
                         </button>
@@ -1449,28 +1522,32 @@ export function QuickRadar48h({
 
       {/* Bottom Footer Bar */}
       <div className="mt-4 pt-3 border-t border-[#162837] flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs font-mono text-[#94a3b8]">
+        <div className="flex items-center gap-2 text-xs font-mono text-[#94a3b8] tabular-nums">
           <span>
             {isLoadingApi
               ? isBg
                 ? 'Синхронизиране на 48-часовия поток от API-Football...'
                 : 'Syncing 48-hour API-Football feed...'
               : isBg
-              ? `Активни ${filteredAndSortedItems.length} топ мача (48ч · API-Football v3)`
-              : `Tracking ${filteredAndSortedItems.length} fixtures (48h · API-Football v3)`}
+              ? `Активни ${filteredAndSortedItems.length} топ мача (${
+                  dayFilter === 'today' ? 'Днес' : dayFilter === 'tomorrow' ? 'Утре' : '48ч'
+                } · API-Football v3)`
+              : `Tracking ${filteredAndSortedItems.length} fixtures (${
+                  dayFilter === 'today' ? 'Today' : dayFilter === 'tomorrow' ? 'Tomorrow' : '48h'
+                } · API-Football v3)`}
           </span>
         </div>
 
         <div className="flex items-center gap-3">
-          {filteredAndSortedItems.length > 5 && (
+          {remainingRowsCount > 0 && (
             <button
               type="button"
               onClick={() => setShowAllRows((prev) => !prev)}
-              className="px-3 py-1.5 rounded-lg bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] text-xs font-mono font-bold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] text-xs font-mono font-bold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer tabular-nums"
             >
               {showAllRows
                 ? copy.showTop5
-                : `${copy.showMore} (${Math.min(12, filteredAndSortedItems.length)})`}
+                : `${copy.showMore} (${remainingRowsCount})`}
             </button>
           )}
 

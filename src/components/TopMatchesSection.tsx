@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
-import { QuickRadar48h } from './QuickRadar48h';
+import { QuickRadar48h, RadarSyncSnapshot } from './QuickRadar48h';
 import { LiveMarketPulse } from './LiveMarketPulse';
 import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
 import { SpotlightCard } from './SpotlightCard';
@@ -14,6 +14,7 @@ interface TopMatchesSectionProps {
   onViewAllMatches?: () => void;
   onOpenMatch?: (match: Match) => void;
   onSubscribe?: (email: string) => void;
+  onRadarMetricsChange?: (snapshot: RadarSyncSnapshot) => void;
 }
 
 export function TopMatchesSection({
@@ -23,6 +24,7 @@ export function TopMatchesSection({
   onLogBet,
   onOpenMatch,
   onSubscribe,
+  onRadarMetricsChange,
 }: TopMatchesSectionProps) {
   const { formatOddsWithAt } = useOddsFormat();
   const [selectedStatsMatch, setSelectedStatsMatch] = useState<Match | null>(null);
@@ -183,6 +185,7 @@ export function TopMatchesSection({
         setActiveTab={setActiveTab}
         onLogBet={onLogBet}
         onOpenMatch={(m) => (onOpenMatch ? onOpenMatch(m) : setSelectedStatsMatch(m))}
+        onRadarMetricsChange={onRadarMetricsChange}
       />
 
       {/* 2. PUBLIC VERIFIED MODEL AUDIT (PINNACLE CLV & TELEGRAM FEED) */}
