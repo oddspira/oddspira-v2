@@ -108,6 +108,7 @@ export function LiveMarketPulse({
   const [apiRising, setApiRising] = useState<LineMovementApiItem[]>([]);
   const [loading, setLoading] = useState(true);
   const lastFetchRef = useRef<number>(0);
+  const userSelectedTabRef = useRef<boolean>(false);
 
   const loadLineMovement = useCallback(async () => {
     lastFetchRef.current = Date.now();
@@ -220,8 +221,25 @@ export function LiveMarketPulse({
   const droppingList = apiDropping.length > 0 ? apiDropping : fallbackUpcomingDropping;
   const risingList = apiRising;
 
-  // If user is on Rising tab and it's empty while Dropping has data, stay on user's chosen tab (honest empty state)
+  // Smart Default Tab: on initial hydration (before manual user click), pick the more active tab
+  // if Dropping has 0 matches or fewer than 2 while Rising has strictly more matches.
+  useEffect(() => {
+    if (userSelectedTabRef.current) return;
+    const dropCount = droppingList.length;
+    const riseCount = risingList.length;
+    if ((dropCount === 0 && riseCount > 0) || (dropCount < 2 && riseCount > dropCount)) {
+      setDirectionTab('rising');
+      setPageIdx(0);
+    } else if (dropCount >= 2 && directionTab !== 'dropping') {
+      setDirectionTab('dropping');
+      setPageIdx(0);
+    }
+  }, [droppingList.length, risingList.length, directionTab]);
+
   const activeList = directionTab === 'dropping' ? droppingList : risingList;
+  const otherTab: 'dropping' | 'rising' = directionTab === 'dropping' ? 'rising' : 'dropping';
+  const otherList = otherTab === 'dropping' ? droppingList : risingList;
+
   const totalPages = Math.max(1, Math.ceil(activeList.length / ITEMS_PER_PAGE));
   const safePageIdx = Math.min(pageIdx, totalPages - 1);
 
@@ -231,6 +249,7 @@ export function LiveMarketPulse({
   }, [activeList, safePageIdx]);
 
   const handleTabSwitch = (nextTab: 'dropping' | 'rising') => {
+    userSelectedTabRef.current = true;
     setDirectionTab(nextTab);
     setPageIdx(0);
   };
@@ -243,12 +262,16 @@ export function LiveMarketPulse({
     setPageIdx((prev) => (prev + 1 >= totalPages ? 0 : prev + 1));
   };
 
+  // Adaptive grid columns: 3+ visible -> md:grid-cols-3, 1 or 2 visible -> md:grid-cols-2 (zero empty space)
+  const gridColsClass =
+    visibleItems.length >= 3 ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2';
+
   return (
     <section
       aria-label="Market Pulse Line Movement"
       className="rounded-xl border border-[#1B2F40] bg-[#08131A]/95 px-3 sm:px-4 py-2.5 shadow-[0_12px_30px_rgba(0,0,0,0.45)]"
     >
-      {/* TOP BAR: Title + Dropping/Rising Tab Switcher | Manual Pagination (1/3 < >) + All link */}
+      {/* TOP BAR: Title + Dropping/Rising Tab Switcher | Manual Pagination (1/N < >) + All link */}
       <div className="flex flex-wrap items-center justify-between gap-2 pb-2 mb-2.5 border-b border-[#162837]">
         {/* Left: Live Indicator + Title + 2-Tab Switcher */}
         <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
@@ -297,7 +320,7 @@ export function LiveMarketPulse({
           </div>
         </div>
 
-        {/* Right: Compact Manual Pagination (1/3  <  >) + All Link */}
+        {/* Right: Compact Manual Pagination (1/N  <  >) + All Link */}
         <div className="flex items-center gap-2 shrink-0 ml-auto font-mono text-[10px] sm:text-[11px] tabular-nums">
           {activeList.length > ITEMS_PER_PAGE && (
             <div className="inline-flex items-center gap-1 rounded-lg bg-[#0C1B26] border border-[#1B3042] px-1.5 py-0.5">
@@ -333,9 +356,9 @@ export function LiveMarketPulse({
         </div>
       </div>
 
-      {/* BODY: Clean 3-Column Grid (grid-cols-1 md:grid-cols-3) — ZERO right-edge clipping */}
+      {/* BODY: Adaptive Grid (3+ -> 3 cols, 2 -> 2 cols, 1 -> match + Market Overview card, 0 -> single compact bar) */}
       {visibleItems.length > 0 ? (
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+        <div className={`grid ${gridColsClass} gap-2.5`}>
           {visibleItems.map((item) => {
             const matchObj = matchLookup.get(item.matchId);
             const isDrop = item.direction === 'dropping';
@@ -353,7 +376,7 @@ export function LiveMarketPulse({
                     setActiveTab('dropping-odds');
                   }
                 }}
-                className="group text-left rounded-lg border border-[#182C3C] bg-[#0B1924] hover:border-[#2EE59D]/45 hover:bg-[#0E202E] px-2.5 py-2 transition-colors cursor-pointer min-w-0 flex flex-col gap-1"
+                className="group text-left rounded-lg border border-[#182C3C] bg-[#0B1924] hover:border-[#2EE59D]/45 hover:bg-[#0E202E] px-2.5 py-2 transition-colors cursor-pointer min-w-0 flex flex-col justify-center gap-1"
                 title={`${item.homeTeam} – ${item.awayTeam} (${item.league})`}
               >
                 {/* Line 1: [Emblem] Team 1 – Team 2  +  Oddspira EV Filter Badge */}
@@ -411,20 +434,70 @@ export function LiveMarketPulse({
               </button>
             );
           })}
+
+          {/* Companion Market Overview card when exactly 1 match is visible so row fills 100% cleanly */}
+          {visibleItems.length === 1 && (
+            <div className="rounded-lg border border-[#182C3C] bg-[#0A1721] px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 min-w-0">
+              <div className="min-w-0">
+                <div className="text-[11px] font-mono font-bold text-[#2EE59D] truncate">
+                  {isBg ? 'Пазарен обзор' : 'Market Overview'}
+                </div>
+                <p className="text-[11px] text-[#94a3b8] leading-snug truncate">
+                  {isBg
+                    ? 'Следи ранните движения на коефициентите и реалния +EV превес'
+                    : 'Track early odds movements and real +EV edge'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('dropping-odds')}
+                className="px-2.5 py-1.5 rounded-lg bg-[#0E2522] hover:bg-[#143630] border border-[#2EE59D]/40 text-[11px] font-mono font-bold text-[#2EE59D] transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                {isBg ? 'Отвори Dropping Odds скенера →' : 'Open Dropping Odds Scanner →'}
+              </button>
+            </div>
+          )}
         </div>
       ) : (
-        <div className="py-2 text-center text-[11px] font-mono text-[#8FA3B8]">
-          {loading
-            ? isBg
-              ? 'Сканиране на предстоящите пазарни линии (API-Football)...'
-              : 'Scanning upcoming pre-match line movements (API-Football)...'
-            : directionTab === 'rising'
-            ? isBg
-              ? 'Няма активни качващи се линии (≥ +1.0%) в следващите 48ч — обновява се автоматично на 60 сек.'
-              : 'No rising pre-match lines (≥ +1.0%) detected in the next 48h — refreshing every 60s.'
-            : isBg
-            ? 'Няма активни падащи линии (≤ -1.0%) в следващите 48ч — обновява се автоматично на 60 сек.'
-            : 'No dropping pre-match lines (≤ -1.0%) detected in the next 48h — refreshing every 60s.'}
+        /* 0 Matches: Single Compact Horizontal Row (py-3 px-4) — Zero Empty Placeholder Cards */
+        <div className="rounded-lg border border-[#162837] bg-[#0A1721] py-3 px-4 flex flex-wrap items-center justify-between gap-2.5">
+          <span className="text-xs font-mono text-[#94a3b8]">
+            {loading
+              ? isBg
+                ? 'Сканиране на предстоящите пазарни линии (API-Football)...'
+                : 'Scanning upcoming pre-match line movements (API-Football)...'
+              : isBg
+              ? 'Няма резки движения в тази посока в текущия прозорец'
+              : 'No sharp line movements in this direction in the current window'}
+          </span>
+
+          {!loading && (
+            <div className="flex items-center gap-2 shrink-0">
+              {otherList.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => handleTabSwitch(otherTab)}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-mono font-bold tabular-nums transition-colors cursor-pointer whitespace-nowrap ${
+                    otherTab === 'dropping'
+                      ? 'bg-[#0F2A24] hover:bg-[#143830] border-[#2EE59D]/45 text-[#2EE59D]'
+                      : 'bg-[#29200C] hover:bg-[#35290F] border-[#F5B942]/45 text-[#F5B942]'
+                  }`}
+                >
+                  {otherTab === 'dropping'
+                    ? `↓ ${isBg ? 'Виж Падащи' : 'View Dropping'} (${otherList.length})`
+                    : `↑ ${isBg ? 'Виж Качващи се' : 'View Rising'} (${otherList.length})`}
+                </button>
+              ) : null}
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('dropping-odds')}
+                className="px-2.5 py-1 rounded-lg bg-[#0E2130] hover:bg-[#153146] border border-[#1E3648] text-[11px] font-mono font-bold text-[#F8FAFC] hover:text-[#2EE59D] transition-colors cursor-pointer whitespace-nowrap"
+              >
+                Dropping Odds →
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>
