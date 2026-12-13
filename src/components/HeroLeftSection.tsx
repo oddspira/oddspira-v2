@@ -223,23 +223,23 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
       {/* Main Top Block: Title, Subtitle, Search Trigger & Action CTAs */}
       <div className="flex flex-col">
         {/* 2. Main Title (H1) — Strict 2-line rhythm with solid #2EE59D accent */}
-        <h1 className="text-[26px] sm:text-4xl lg:text-[38px] xl:text-[44px] font-black tracking-tight text-[#F8FAFC] leading-[1.14] mb-2.5">
+        <h1 className="text-[26px] sm:text-4xl lg:text-[36px] xl:text-[42px] font-black tracking-tight text-[#F8FAFC] leading-[1.12] mb-2">
           <span className="block">{t.titlePrefix}</span>
           <span className="block text-[#2EE59D]">{t.titleHighlight}</span>
         </h1>
 
         {/* 3. Subtitle Paragraph */}
-        <p className="text-sm sm:text-[15px] lg:text-base text-[#8f9cae] leading-relaxed max-w-2xl font-normal mb-4">
+        <p className="text-sm sm:text-[15px] text-[#8f9cae] leading-relaxed max-w-2xl font-normal mb-3.5">
           {t.subtitle}
         </p>
 
         {/* 4. Action Row: Solid High-Contrast Primary CTA + Quick Global Search Trigger */}
-        <div className="flex items-center gap-2 sm:gap-2.5 lg:gap-3 mb-3 flex-wrap">
-          {/* Primary CTA: Solid #2EE59D for 100% contrast on mobile & desktop */}
+        <div className="flex items-center gap-2 sm:gap-2.5 mb-2.5 flex-wrap">
+          {/* Primary CTA: Solid #2EE59D for high contrast on mobile & desktop */}
           <button
             type="button"
             onClick={onFindMatches}
-            className="px-4 sm:px-5 py-3 text-xs sm:text-[13px] font-semibold text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] shrink-0"
+            className="px-4 sm:px-5 py-2.5 text-xs sm:text-[13px] font-semibold text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer flex items-center justify-center gap-1.5 active:scale-[0.98] shrink-0"
           >
             <span>{t.cta1}</span>
           </button>
@@ -249,7 +249,7 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
             <button
               type="button"
               onClick={onOpenSearch}
-              className="px-3.5 sm:px-4 py-3 text-xs sm:text-[13px] font-medium text-[#cbd5e1] bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] hover:border-[#2EE59D]/55 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer flex items-center gap-2 active:scale-[0.98]"
+              className="px-3.5 sm:px-4 py-2.5 text-xs sm:text-[13px] font-medium text-[#cbd5e1] bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] hover:border-[#2EE59D]/55 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer flex items-center gap-2 active:scale-[0.98]"
             >
               <svg
                 className="w-4 h-4 text-[#2EE59D] shrink-0"
@@ -271,7 +271,7 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
           <button
             type="button"
             onClick={onLaunchSimulator}
-            className="hidden sm:flex px-3.5 py-3 text-xs sm:text-[13px] font-semibold text-[#F8FAFC] bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] hover:border-[#2EE59D]/50 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer items-center justify-center gap-1.5 active:scale-[0.98] shrink-0"
+            className="hidden sm:flex px-3.5 py-2.5 text-xs sm:text-[13px] font-semibold text-[#F8FAFC] bg-[#0B1923] hover:bg-[#112433] border border-[#1E3342] hover:border-[#2EE59D]/50 rounded-xl transition-colors duration-150 whitespace-nowrap cursor-pointer items-center justify-center gap-1.5 active:scale-[0.98] shrink-0"
           >
             <span>{t.cta2}</span>
           </button>
@@ -280,7 +280,7 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
           <button
             type="button"
             onClick={onHowItWorks}
-            className="hidden xl:flex px-2.5 py-3 text-xs sm:text-[13px] font-semibold text-[#8f9cae] hover:text-[#2EE59D] transition-colors duration-150 whitespace-nowrap cursor-pointer items-center justify-center gap-1.5 shrink-0"
+            className="hidden xl:flex px-2 py-2.5 text-xs sm:text-[13px] font-semibold text-[#8f9cae] hover:text-[#2EE59D] transition-colors duration-150 whitespace-nowrap cursor-pointer items-center justify-center gap-1.5 shrink-0"
           >
             <span>{t.cta3}</span>
           </button>
@@ -288,7 +288,7 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
       </div>
 
       {/* 5. Indicators */}
-      <div className="mt-auto pt-1.5 flex items-center gap-y-1.5 gap-x-4 text-[11px] sm:text-xs font-mono text-[#8f9cae] flex-wrap">
+      <div className="mt-auto pt-2 flex items-center gap-y-1 gap-x-4 text-[11px] sm:text-xs font-mono text-[#8f9cae] flex-wrap">
         <div className="flex items-center gap-1.5 whitespace-nowrap shrink-0">
           <span className="text-[#2EE59D] font-bold" aria-hidden="true">
             ✔

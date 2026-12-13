@@ -199,17 +199,44 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
   const isPositive = liveEvPct > 0;
   const isNegative = liveEvPct < 0;
 
-  // Dynamic slider bounds comfortably straddling both fairOdds and live marketOdds
-  const sliderMin = Number(Math.max(1.05, Math.min(fairOdds, marketOdds) * 0.74).toFixed(2));
-  const sliderMax = Number(
-    Math.min(12, Math.max(sliderMin + 0.4, Math.max(fairOdds, marketOdds) * 1.36)).toFixed(2)
+  // Dynamic slider bounds: in compact unified mode, center FAIR PRICE at exactly 50% so slider thumb & gauge needle align 1:1
+  const halfSpan = Math.max(
+    0.3,
+    Number((Math.abs(marketOdds - fairOdds) * 1.45).toFixed(2)),
+    Number((fairOdds * 0.24).toFixed(2))
   );
+  const compactMin = Number(Math.max(1.05, fairOdds - halfSpan).toFixed(2));
+  const compactHalf = Number(Math.max(0.25, fairOdds - compactMin).toFixed(2));
+  const compactMax = Number(Math.min(12, fairOdds + compactHalf).toFixed(2));
 
-  // Balance gauge needle position: 50% = exact FAIR PRICE, -22% EV -> 4%, +22% EV -> 96%
+  const sliderMin = compact
+    ? compactMin
+    : Number(Math.max(1.05, Math.min(fairOdds, marketOdds) * 0.74).toFixed(2));
+  const sliderMax = compact
+    ? compactMax
+    : Number(
+        Math.min(12, Math.max(sliderMin + 0.4, Math.max(fairOdds, marketOdds) * 1.36)).toFixed(2)
+      );
+
+  const clampedSliderVal = Math.min(sliderMax, Math.max(sliderMin, safeCustomOdds));
+
+  // Position calculation:
+  // - compact unified mode: linear exact slider ratio where fairOdds sits at fairAnchorPct (~50%)
+  // - full expanded mode: EV-scaled balance needle around 50%
+  const sliderRange = Math.max(0.01, sliderMax - sliderMin);
+  const fairAnchorPct = compact
+    ? Math.min(75, Math.max(25, ((fairOdds - sliderMin) / sliderRange) * 100))
+    : 50;
   const clampedDelta = Math.max(-46, Math.min(46, liveEvPct * 2.1));
-  const markerPct = 50 + clampedDelta;
-  const fillLeftPct = clampedDelta >= 0 ? 50 : markerPct;
-  const fillWidthPct = Math.abs(clampedDelta);
+  const markerPct = compact
+    ? Math.min(97, Math.max(3, ((clampedSliderVal - sliderMin) / sliderRange) * 100))
+    : 50 + clampedDelta;
+  const fillLeftPct = compact
+    ? Math.min(fairAnchorPct, markerPct)
+    : clampedDelta >= 0
+    ? 50
+    : markerPct;
+  const fillWidthPct = compact ? Math.abs(markerPct - fairAnchorPct) : Math.abs(clampedDelta);
 
   const stepOdds = (delta: number, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -217,9 +244,197 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
     onChangeCustomOdds(next);
   };
 
+  /* ------------------------------------------------------------------------
+     COMPACT UNIFIED HERO MODE (Single merged Price Gauge + Bookie Slider)
+     ------------------------------------------------------------------------ */
+  if (compact) {
+    return (
+      <div className="space-y-2" onClick={(e) => e.stopPropagation()}>
+        {/* Header: Title + Sparkline + Current Bookie Price + Reset */}
+        <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="uppercase tracking-wider text-[#94a3b8] font-bold truncate">
+              {isBg ? 'ЦЕНОМЕР · ТВОЯТ БУКМЕЙКЪР' : 'PRICE GAUGE · YOUR BOOKIE'}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0">
+            {oddsHistory && (
+              <OddsSparkline
+                history={oddsHistory}
+                currentOdds={marketOdds}
+                width={48}
+                height={16}
+                pulse={!isModified ? pulse : null}
+                isBg={isBg}
+              />
+            )}
+            <span
+              className={`px-1.5 py-0.5 rounded font-black text-xs transition-colors ${
+                !isModified && pulse === 'up'
+                  ? 'oddspira-price-pulse-up text-[#2EE59D]'
+                  : !isModified && pulse === 'down'
+                  ? 'oddspira-price-pulse-down text-[#F5B942]'
+                  : isPositive
+                  ? 'text-[#2EE59D]'
+                  : isNegative
+                  ? 'text-[#F5B942]'
+                  : 'text-[#F8FAFC]'
+              }`}
+            >
+              {formatOdds(safeCustomOdds)}
+            </span>
+            {isModified && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onResetOdds();
+                }}
+                className="text-[10px] font-mono font-bold text-[#94a3b8] hover:text-[#2EE59D] underline decoration-dotted cursor-pointer transition-colors"
+                title={isBg ? 'Върни пазарния коефициент' : 'Reset to live market odds'}
+              >
+                ↺
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Single Unified Interactive Price Gauge + Slider Track (No duplicate bar) */}
+        <div className="space-y-1">
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={(e) => stepOdds(-0.05, e)}
+              aria-label={isBg ? 'Намали коефициента с 0.05' : 'Decrease bookmaker odds by 0.05'}
+              className="w-7 h-7 rounded-lg bg-[#0D1E2B] hover:bg-[#142D40] border border-[#1E3648] text-xs font-mono font-black text-[#F8FAFC] hover:text-[#F5B942] transition-colors cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+            >
+              −
+            </button>
+
+            <div className="relative flex-1 h-7 flex items-center min-w-0">
+              {/* Visual Gauge Bar */}
+              <div className="relative w-full h-3 rounded-full bg-[#0C1C28] border border-[#1A3143] overflow-hidden pointer-events-none">
+                <div
+                  className="absolute inset-y-0 left-0 bg-[#F5B942]/[0.07]"
+                  style={{ width: `${fairAnchorPct}%` }}
+                  aria-hidden="true"
+                />
+                <div
+                  className="absolute inset-y-0 right-0 bg-[#2EE59D]/[0.07]"
+                  style={{ left: `${fairAnchorPct}%` }}
+                  aria-hidden="true"
+                />
+                <div
+                  className={`absolute inset-y-0 transition-all duration-100 ${
+                    isPositive
+                      ? 'bg-[#2EE59D]/75'
+                      : isNegative
+                      ? 'bg-[#F5B942]/75'
+                      : 'bg-[#64748B]/50'
+                  }`}
+                  style={{
+                    left: `${fillLeftPct}%`,
+                    width: `${Math.max(1.5, fillWidthPct)}%`,
+                  }}
+                  aria-hidden="true"
+                />
+                {/* FAIR PRICE Reference Hairline */}
+                <div
+                  className="absolute inset-y-0 -translate-x-1/2 w-[2px] bg-[#F8FAFC]/90 z-10"
+                  style={{ left: `${fairAnchorPct}%` }}
+                  aria-hidden="true"
+                />
+              </div>
+
+              {/* Interactive Handle Dot synchronized 1:1 with range input */}
+              <div
+                className={`pointer-events-none absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-2 border-[#08131A] z-20 transition-all duration-75 ${
+                  isPositive
+                    ? 'bg-[#2EE59D] shadow-[0_0_10px_rgba(46,229,157,0.85)]'
+                    : isNegative
+                    ? 'bg-[#F5B942] shadow-[0_0_10px_rgba(245,185,66,0.85)]'
+                    : 'bg-[#F8FAFC]'
+                }`}
+                style={{ left: `${markerPct}%` }}
+                aria-hidden="true"
+              />
+
+              {/* Full-track interactive range slider overlaid seamlessly */}
+              <input
+                type="range"
+                min={sliderMin}
+                max={sliderMax}
+                step={0.01}
+                value={clampedSliderVal}
+                onChange={(e) => onChangeCustomOdds(Number(parseFloat(e.target.value).toFixed(2)))}
+                aria-label={isBg ? 'Провери твоя букмейкър' : 'Check your bookmaker odds'}
+                className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-30"
+              />
+            </div>
+
+            <button
+              type="button"
+              onClick={(e) => stepOdds(0.05, e)}
+              aria-label={isBg ? 'Увеличи коефициента с 0.05' : 'Increase bookmaker odds by 0.05'}
+              className="w-7 h-7 rounded-lg bg-[#0D1E2B] hover:bg-[#142D40] border border-[#1E3648] text-xs font-mono font-black text-[#F8FAFC] hover:text-[#2EE59D] transition-colors cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
+            >
+              +
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between text-[9px] font-mono tabular-nums text-[#8FA3B8] px-8">
+            <span className="text-[#F5B942]/90">{isBg ? '−EV Капан' : '−EV Trap'}</span>
+            <span className="text-[#F8FAFC] font-bold">FAIR {formatOdds(fairOdds)}</span>
+            <span className="text-[#2EE59D]/90">{isBg ? '+EV Стойност' : '+EV Value'}</span>
+          </div>
+        </div>
+
+        {/* Compact 3-Metric Strip (py-1.5) */}
+        <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#08131A]/80 border border-white/8 px-2.5 py-1.5 text-[10px] font-mono tabular-nums">
+          <div>
+            <span className="text-[#8FA3B8] block leading-tight text-[9px]">
+              {isBg ? 'Реален Fair' : 'Fair No-Vig'}
+            </span>
+            <span className="text-xs font-black text-[#F8FAFC] leading-tight">
+              {formatOdds(fairOdds)}
+            </span>
+          </div>
+          <div className="text-center border-x border-white/8 px-1">
+            <span className="text-[#8FA3B8] block leading-tight text-[9px]">
+              {isBg ? 'Очакван EV' : 'Expected EV'}
+            </span>
+            <span
+              className={`text-xs font-black leading-tight ${
+                isPositive ? 'text-[#2EE59D]' : isNegative ? 'text-[#F5B942]' : 'text-[#cbd5e1]'
+              }`}
+            >
+              {liveEvPct >= 0 ? '+' : ''}
+              {liveEvPct.toFixed(1)}%
+            </span>
+          </div>
+          <div className="text-right">
+            <span className="text-[#8FA3B8] block leading-tight text-[9px]">0.25x Kelly</span>
+            <span
+              className={`text-xs font-black leading-tight ${
+                quarterKellyPct > 0 ? 'text-[#2EE59D]' : 'text-[#94a3b8]'
+              }`}
+            >
+              {quarterKellyPct > 0
+                ? `${quarterKellyPct.toFixed(2)}%`
+                : isBg
+                ? '0.00% (Пас)'
+                : '0.00% (Skip)'}
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div
-      className={`space-y-2.5 ${compact ? 'pt-2' : 'pt-0'}`}
+      className="space-y-2.5 pt-0"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Top Price Gauge Header: Market Label + Live Sparkline */}
@@ -364,7 +579,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
             min={sliderMin}
             max={sliderMax}
             step={0.01}
-            value={Math.min(sliderMax, Math.max(sliderMin, safeCustomOdds))}
+            value={clampedSliderVal}
             onChange={(e) => onChangeCustomOdds(Number(parseFloat(e.target.value).toFixed(2)))}
             aria-label={isBg ? 'Коефициент при твоя букмейкър' : 'Your bookmaker decimal odds'}
             className="flex-1 h-1.5 rounded-full appearance-none bg-[#122636] accent-[#2EE59D] cursor-pointer min-w-0"

@@ -313,12 +313,12 @@ export function HeroShowcase({
     const sorted = [...source].sort((a, b) => {
       const aLive = a.status === 'LIVE' ? 1 : 0;
       const bLive = b.status === 'LIVE' ? 1 : 0;
+      if (bLive !== aLive) return bLive - aLive;
       const aEvRaw = a.valueBetDetected?.evPercent ?? 0;
       const bEvRaw = b.valueBetDetected?.evPercent ?? 0;
       const aEv = aEvRaw <= 25 ? aEvRaw : 0;
       const bEv = bEvRaw <= 25 ? bEvRaw : 0;
-      if (bEv !== aEv) return bEv - aEv;
-      return bLive - aLive;
+      return bEv - aEv;
     });
     return sorted[0] || null;
   }, [matches, radarItems]);
@@ -380,7 +380,7 @@ export function HeroShowcase({
   const xrayMarketLabel = isBg ? 'Над 2.5 Гола' : 'Over 2.5 Goals';
 
   return (
-    <section className="relative z-10 overflow-hidden border-b border-[#182633] bg-[#08131A]/95 py-5 sm:py-7 lg:py-8">
+    <section className="relative z-10 overflow-hidden border-b border-[#182633] bg-[#08131A]/95 py-3.5 sm:py-4 lg:py-4">
       {/* 1. True Engineering Neon Grid (1px lines with radial edge fade) */}
       <div
         className="pointer-events-none absolute inset-0 oddspira-neon-grid opacity-80"
@@ -389,15 +389,15 @@ export function HeroShowcase({
 
       {/* 2. Soft Luminous Emerald Depth Glow behind the Hero Headline */}
       <div
-        className="pointer-events-none absolute -top-24 left-[8%] w-[520px] h-[340px] rounded-full bg-[#2EE59D]/[0.09] blur-[95px]"
+        className="pointer-events-none absolute -top-24 left-[8%] w-[520px] h-[300px] rounded-full bg-[#2EE59D]/[0.09] blur-[95px]"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute top-10 right-[6%] w-[360px] h-[280px] rounded-full bg-[#F5B942]/[0.05] blur-[90px]"
+        className="pointer-events-none absolute top-8 right-[6%] w-[340px] h-[250px] rounded-full bg-[#F5B942]/[0.05] blur-[90px]"
         aria-hidden="true"
       />
 
-      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-5">
+      <div className="relative max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 space-y-3">
         {/* Top Institutional Lead-in */}
         <div className="select-none">
           <div className="text-[11px] font-mono font-bold tracking-wider text-[#2EE59D] uppercase">
@@ -406,8 +406,8 @@ export function HeroShowcase({
           </div>
         </div>
 
-        {/* 2-Column Hero Grid: Editorial Left + Sports Broadcast Oddspira X-Ray Stage Right (lg+) */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-stretch">
+        {/* 2-Column Hero Grid: Editorial Left + Compact ODDSPIRA X-RAY Card Right (lg+, max ~390–410px) */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-stretch">
           <div className="lg:col-span-7 flex flex-col justify-between h-full">
             <HeroLeftSection
               language={language}
@@ -420,10 +420,10 @@ export function HeroShowcase({
             />
           </div>
 
-          {/* Right Column: Sports Broadcast Matchup Stage — ODDSPIRA X-RAY · LIVE FILTER (lg+) */}
+          {/* Right Column: Compact ODDSPIRA X-RAY · ЖИВ ФИЛТЪР (lg+, ~370–400px height, user-controlled) */}
           <div className="hidden lg:flex lg:col-span-5 relative w-full h-full flex-col">
             <div
-              className={`pointer-events-none absolute -inset-2 rounded-3xl blur-2xl transition-colors duration-300 ${
+              className={`pointer-events-none absolute -inset-1.5 rounded-3xl blur-2xl transition-colors duration-300 ${
                 xrayIsTrapOrNeg ? 'bg-[#F5B942]/10' : 'bg-[#2EE59D]/12'
               }`}
               aria-hidden="true"
@@ -431,18 +431,18 @@ export function HeroShowcase({
 
             <SpotlightCard
               variant={xrayIsTrapOrNeg ? 'trap' : 'value'}
-              className="relative w-full h-full rounded-2xl border border-[#1E3446] bg-[#0A1721]/95 backdrop-blur-sm shadow-[0_22px_54px_rgba(0,0,0,0.78)] overflow-hidden flex flex-col justify-between"
+              className="relative w-full h-full lg:max-h-[410px] rounded-2xl border border-[#1E3446] bg-[#0A1721]/95 backdrop-blur-sm shadow-[0_18px_44px_rgba(0,0,0,0.72)] overflow-hidden flex flex-col justify-between"
             >
               {/* Top Luminous Accent Hairline */}
               <div
-                className={`h-[2px] w-full bg-gradient-to-r from-transparent ${
+                className={`h-[2px] w-full shrink-0 bg-gradient-to-r from-transparent ${
                   xrayIsTrapOrNeg ? 'via-[#F5B942]/80' : 'via-[#2EE59D]/85'
                 } to-transparent`}
                 aria-hidden="true"
               />
 
-              <div className="p-4 flex flex-col justify-between gap-3 flex-1">
-                {/* Control Bar: Title + Fixture Switcher */}
+              <div className="px-3.5 py-2.5 flex flex-col justify-between gap-2 flex-1">
+                {/* 1. Control Bar: Title + Manual Fixture Switcher (100% User-Controlled) */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#94a3b8] whitespace-nowrap">
                     ODDSPIRA X-RAY · {isBg ? 'ЖИВ ФИЛТЪР' : 'LIVE FILTER'}
@@ -469,7 +469,7 @@ export function HeroShowcase({
                       <button
                         type="button"
                         onClick={() => setXrayIndex((prev) => (prev + 1) % xrayCandidates.length)}
-                        className="px-2 py-0.5 rounded-lg bg-[#0E2130] hover:bg-[#153146] border border-[#1E3648] text-[10px] font-mono font-bold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer tabular-nums whitespace-nowrap"
+                        className="px-2 py-0.5 rounded-md bg-[#0E2130] hover:bg-[#153146] border border-[#1E3648] text-[10px] font-mono font-bold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer tabular-nums whitespace-nowrap"
                         title={isBg ? 'Следващ мач от радара' : 'Next live radar match'}
                       >
                         {(xrayIndex % xrayCandidates.length) + 1}/{xrayCandidates.length} ›
@@ -480,20 +480,20 @@ export function HeroShowcase({
 
                 {activeXray ? (
                   <>
-                    {/* League & Country Broadcast Strip */}
-                    <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-white/8 text-[11px] font-mono tabular-nums">
-                      <div className="flex items-center gap-2 min-w-0">
+                    {/* 2. Compact League & Country Strip */}
+                    <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-white/8 text-[11px] font-mono tabular-nums">
+                      <div className="flex items-center gap-1.5 min-w-0">
                         <LeagueBadge
                           name={activeXray.item.league}
                           logoUrl={activeXray.item.leagueLogo}
                           size="xs"
-                          className="w-4 h-4 shrink-0"
+                          className="w-3.5 h-3.5 shrink-0"
                         />
                         <CountryFlagChip
                           flagUrl={activeXray.item.leagueFlag}
                           country={activeXray.item.leagueCountry}
                         />
-                        <span className="text-[#cbd5e1] font-sans text-xs font-medium truncate">
+                        <span className="text-[#cbd5e1] font-sans text-[11px] font-medium truncate">
                           {formatCountryLeagueLabel(
                             activeXray.item.leagueCountry,
                             activeXray.item.league
@@ -501,7 +501,7 @@ export function HeroShowcase({
                         </span>
                       </div>
 
-                      <span className="text-[11px] font-mono font-bold text-sky-300 shrink-0 whitespace-nowrap">
+                      <span className="text-[10px] font-mono font-bold text-sky-300 shrink-0 whitespace-nowrap">
                         {activeXray.item.status === 'LIVE'
                           ? `LIVE ${activeXray.item.minute || 1}'`
                           : formatLocalKickoffTime(
@@ -512,174 +512,166 @@ export function HeroShowcase({
                       </span>
                     </div>
 
-                    {/* Sports Broadcast Matchup Centerpiece (Large Glowing Circular Medallions) */}
-                    <div className="relative py-1.5">
-                      <div
-                        className="pointer-events-none absolute inset-x-8 top-1/2 -translate-y-1/2 h-16 rounded-full bg-[#2EE59D]/[0.06] blur-2xl"
-                        aria-hidden="true"
-                      />
-
-                      <div className="relative grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-                        {/* Home Team Stage Column */}
-                        <div className="flex flex-col items-center gap-1.5 min-w-0">
-                          <div className="w-[60px] h-[60px] rounded-full bg-[#0D1E28] border border-white/10 shadow-[0_10px_26px_rgba(0,0,0,0.65),0_0_24px_rgba(46,229,157,0.1)] flex items-center justify-center p-1.5">
-                            <TeamBadge
-                              name={activeXray.item.homeTeam}
-                              logoUrl={activeXray.item.homeLogo}
-                              teamId={activeXray.item.homeTeamId}
-                              leagueId={activeXray.item.leagueId}
-                              leagueName={activeXray.item.league}
-                              size="lg"
-                              variant="plain"
-                              className="w-12 h-12"
-                            />
-                          </div>
-                          <span
-                            className="font-bold text-base text-[#F8FAFC] leading-tight text-center truncate w-full px-1"
-                            title={activeXray.item.homeTeam}
-                          >
-                            {activeXray.item.homeTeam}
-                          </span>
+                    {/* 3. Compact Horizontal Matchup Strip: [36px Emblem] Team 1   VS · MARKET   Team 2 [36px Emblem] */}
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-0.5">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <div className="w-9 h-9 rounded-full bg-[#0D1E28] border border-white/10 shadow-sm flex items-center justify-center p-1 shrink-0">
+                          <TeamBadge
+                            name={activeXray.item.homeTeam}
+                            logoUrl={activeXray.item.homeLogo}
+                            teamId={activeXray.item.homeTeamId}
+                            leagueId={activeXray.item.leagueId}
+                            leagueName={activeXray.item.league}
+                            size="sm"
+                            variant="plain"
+                            className="w-7 h-7"
+                          />
                         </div>
+                        <span
+                          className="font-bold text-[13px] text-[#F8FAFC] leading-tight truncate"
+                          title={activeXray.item.homeTeam}
+                        >
+                          {activeXray.item.homeTeam}
+                        </span>
+                      </div>
 
-                        {/* Center VS Badge + Analyzed Market Label */}
-                        <div className="flex flex-col items-center justify-center gap-1.5 px-1">
-                          <div className="px-2.5 py-1 rounded-full bg-[#0D1E28] border border-white/12 text-[11px] font-mono font-black tracking-widest text-[#F8FAFC] tabular-nums shadow-sm">
-                            {activeXray.item.status === 'LIVE'
-                              ? `${activeXray.item.homeScore} : ${activeXray.item.awayScore}`
-                              : 'VS'}
-                          </div>
-                          <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2EE59D] whitespace-nowrap">
-                            {xrayMarketLabel}
-                          </span>
-                        </div>
+                      <div className="flex flex-col items-center justify-center px-1.5 shrink-0">
+                        <span className="text-[10px] font-mono font-black tracking-wider text-[#94a3b8] tabular-nums leading-none">
+                          {activeXray.item.status === 'LIVE'
+                            ? `${activeXray.item.homeScore}:${activeXray.item.awayScore}`
+                            : 'VS'}
+                        </span>
+                        <span className="mt-0.5 text-[9px] font-mono font-bold uppercase tracking-wider text-[#2EE59D] whitespace-nowrap leading-none">
+                          {xrayMarketLabel}
+                        </span>
+                      </div>
 
-                        {/* Away Team Stage Column */}
-                        <div className="flex flex-col items-center gap-1.5 min-w-0">
-                          <div className="w-[60px] h-[60px] rounded-full bg-[#0D1E28] border border-white/10 shadow-[0_10px_26px_rgba(0,0,0,0.65),0_0_24px_rgba(46,229,157,0.1)] flex items-center justify-center p-1.5">
-                            <TeamBadge
-                              name={activeXray.item.awayTeam}
-                              logoUrl={activeXray.item.awayLogo}
-                              teamId={activeXray.item.awayTeamId}
-                              leagueId={activeXray.item.leagueId}
-                              leagueName={activeXray.item.league}
-                              size="lg"
-                              variant="plain"
-                              className="w-12 h-12"
-                            />
-                          </div>
-                          <span
-                            className="font-bold text-base text-[#F8FAFC] leading-tight text-center truncate w-full px-1"
-                            title={activeXray.item.awayTeam}
-                          >
-                            {activeXray.item.awayTeam}
-                          </span>
+                      <div className="flex items-center gap-2 min-w-0 justify-end">
+                        <span
+                          className="font-bold text-[13px] text-[#F8FAFC] leading-tight truncate text-right"
+                          title={activeXray.item.awayTeam}
+                        >
+                          {activeXray.item.awayTeam}
+                        </span>
+                        <div className="w-9 h-9 rounded-full bg-[#0D1E28] border border-white/10 shadow-sm flex items-center justify-center p-1 shrink-0">
+                          <TeamBadge
+                            name={activeXray.item.awayTeam}
+                            logoUrl={activeXray.item.awayLogo}
+                            teamId={activeXray.item.awayTeamId}
+                            leagueId={activeXray.item.leagueId}
+                            leagueName={activeXray.item.league}
+                            size="sm"
+                            variant="plain"
+                            className="w-7 h-7"
+                          />
                         </div>
                       </div>
                     </div>
 
-                    {/* 3-STEP CRYSTAL-CLEAR DECISION HUD */}
-                    <div className="space-y-2.5 pt-2.5 border-t border-white/8">
-                      {/* STEP 1 (Stats): Last-10 Streak vs Model Probability + Visual Comparative Bar */}
-                      <div className="space-y-1.5 font-mono tabular-nums">
-                        <div className="flex items-center justify-between gap-2 text-[11px]">
-                          <span className="text-[#F5B942] font-bold">
-                            {isBg ? 'Серия L10:' : 'Last-10 Streak:'}{' '}
-                            <strong className="font-black">
-                              {activeXray.stat.hits}/10 ({activeXray.stat.hitRatePct}%)
-                            </strong>
-                          </span>
-                          <span className="text-[#475569] text-[10px]" aria-hidden="true">
-                            vs
-                          </span>
-                          <span className="text-[#2EE59D] font-bold text-right">
-                            {isBg ? 'Poisson Модел:' : 'Poisson Model:'}{' '}
-                            <strong className="font-black">
-                              {activeXray.unified.modelProbPct.toFixed(1)}%
-                            </strong>
-                          </span>
-                        </div>
-
-                        <div className="space-y-1" aria-hidden="true">
-                          <div className="h-2 w-full rounded-full bg-[#0F2130] overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-[#F5B942] transition-all duration-300"
-                              style={{
-                                width: `${Math.min(100, Math.max(8, activeXray.stat.hitRatePct))}%`,
-                              }}
-                            />
-                          </div>
-                          <div className="h-2 w-full rounded-full bg-[#0F2130] overflow-hidden">
-                            <div
-                              className="h-full rounded-full bg-[#2EE59D] transition-all duration-300"
-                              style={{
-                                width: `${Math.min(
-                                  100,
-                                  Math.max(8, activeXray.unified.modelProbPct)
-                                )}%`,
-                              }}
-                            />
-                          </div>
-                        </div>
+                    {/* 4. Tight 2-Row L10 Streak vs Poisson Model Block with Single Thin h-1.5 Progress Bar */}
+                    <div className="space-y-1.5 pt-2 border-t border-white/8 font-mono tabular-nums">
+                      <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
+                        <span className="text-[#F5B942] font-bold truncate">
+                          {isBg ? 'Серия L10:' : 'L10 Streak:'}{' '}
+                          <strong className="font-black">
+                            {activeXray.stat.hits}/10 ({activeXray.stat.hitRatePct}%)
+                          </strong>
+                        </span>
+                        <span className="text-[#475569] text-[10px] shrink-0" aria-hidden="true">
+                          vs
+                        </span>
+                        <span className="text-[#2EE59D] font-bold text-right truncate">
+                          {isBg ? 'Poisson:' : 'Poisson:'}{' '}
+                          <strong className="font-black">
+                            {activeXray.unified.modelProbPct.toFixed(1)}%
+                          </strong>
+                        </span>
                       </div>
 
-                      {/* STEP 2 (Interactive Price Gauge + Real Sparkline + Check Your Bookie) */}
-                      <div className="pt-2 border-t border-white/8">
-                        <PriceGaugeBookieChecker
-                          compact
-                          modelProbPct={activeXray.unified.modelProbPct}
-                          marketOdds={activeXray.unified.odds}
-                          customOdds={xrayEffectiveOdds}
-                          onChangeCustomOdds={(val) => setCustomXrayOdds(val)}
-                          onResetOdds={() => setCustomXrayOdds(null)}
-                          language={language}
-                          pulse={xrayActivePulse}
-                          oddsHistory={activeXray.stat.oddsHistory}
+                      {/* Single thin h-1.5 comparative bar (amber L10 vs emerald Poisson overlay) */}
+                      <div
+                        className="relative h-1.5 w-full rounded-full bg-[#0F2130] overflow-hidden"
+                        aria-hidden="true"
+                      >
+                        <div
+                          className="absolute inset-y-0 left-0 rounded-full bg-[#F5B942]/65 transition-all duration-300"
+                          style={{
+                            width: `${Math.min(100, Math.max(6, activeXray.stat.hitRatePct))}%`,
+                          }}
+                        />
+                        <div
+                          className="absolute inset-y-0 left-0 rounded-full bg-[#2EE59D] transition-all duration-300"
+                          style={{
+                            width: `${Math.min(
+                              100,
+                              Math.max(6, activeXray.unified.modelProbPct)
+                            )}%`,
+                          }}
+                        />
+                        <div
+                          className="absolute inset-y-0 w-[2px] bg-[#08131A]/90 z-10"
+                          style={{
+                            left: `${Math.min(
+                              99,
+                              Math.max(2, activeXray.unified.modelProbPct)
+                            )}%`,
+                          }}
                         />
                       </div>
-
-                      {/* STEP 3 (Verdict): Plain Human-Language Action Banner */}
-                      {xrayIsSuspicious ? (
-                        <div className="rounded-xl px-3 py-2 bg-[#122433] border border-[#243B4D] text-[11px] font-mono font-bold text-[#cbd5e1] leading-snug tabular-nums">
-                          {isBg
-                            ? 'Провери линията · Нестандартно разминаване на пазара'
-                            : 'Check Line · Unusual market discrepancy'}
-                        </div>
-                      ) : xrayIsNegativeEv ? (
-                        <div className="rounded-xl px-3 py-2 bg-[#F5B942]/12 border border-[#F5B942]/50 text-[11px] font-mono font-bold text-[#F5B942] leading-snug tabular-nums shadow-[0_0_20px_rgba(245,185,66,0.14)]">
-                          {isBg
-                            ? `⚠️ КАПАН В ЦЕНАТА · Пропусни (${formatOdds(
-                                xrayEffectiveOdds
-                              )} е под реалния ${formatOdds(xrayFairOdds)})`
-                            : `⚠️ DATA TRAP · Skip this price (Price ${formatOdds(
-                                xrayEffectiveOdds
-                              )} is below fair ${formatOdds(xrayFairOdds)})`}
-                        </div>
-                      ) : xrayIsPositiveEv ? (
-                        <div className="rounded-xl px-3 py-2 bg-[#2EE59D]/12 border border-[#2EE59D]/50 text-[11px] font-mono font-bold text-[#2EE59D] leading-snug tabular-nums shadow-[0_0_20px_rgba(46,229,157,0.15)]">
-                          {isBg
-                            ? `✓ +EV ПРЕДИМСТВО (+${xrayEffectiveEvPct.toFixed(
-                                1
-                              )}%) · Цената плаща над реалния коефициент`
-                            : `✓ +EV EDGE (+${xrayEffectiveEvPct.toFixed(
-                                1
-                              )}%) · Price pays above fair odds`}
-                        </div>
-                      ) : (
-                        <div className="rounded-xl px-3 py-2 bg-[#122433] border border-[#243B4D] text-[11px] font-mono font-bold text-[#cbd5e1] leading-snug tabular-nums">
-                          {isBg
-                            ? `Справедлива цена (0.0% EV) · Съвпада с реалния ${formatOdds(
-                                xrayFairOdds
-                              )}`
-                            : `Fair Price (0.0% EV) · Matches fair ${formatOdds(
-                                xrayFairOdds
-                              )}`}
-                        </div>
-                      )}
                     </div>
+
+                    {/* 5. Unified Interactive Price Gauge + Bookie Slider + Compact 3-Metric Strip */}
+                    <div className="pt-2 border-t border-white/8">
+                      <PriceGaugeBookieChecker
+                        compact
+                        modelProbPct={activeXray.unified.modelProbPct}
+                        marketOdds={activeXray.unified.odds}
+                        customOdds={xrayEffectiveOdds}
+                        onChangeCustomOdds={(val) => setCustomXrayOdds(val)}
+                        onResetOdds={() => setCustomXrayOdds(null)}
+                        language={language}
+                        pulse={xrayActivePulse}
+                        oddsHistory={activeXray.stat.oddsHistory}
+                      />
+                    </div>
+
+                    {/* 6. Slim 1-Line Final Verdict Indicator (py-1.5 text-xs) */}
+                    {xrayIsSuspicious ? (
+                      <div className="rounded-lg px-2.5 py-1.5 bg-[#122433] border border-[#243B4D] text-xs font-mono font-bold text-[#cbd5e1] truncate tabular-nums">
+                        {isBg
+                          ? 'Провери линията · Нестандартно разминаване'
+                          : 'Check Line · Unusual market discrepancy'}
+                      </div>
+                    ) : xrayIsNegativeEv ? (
+                      <div className="rounded-lg px-2.5 py-1.5 bg-[#F5B942]/12 border border-[#F5B942]/45 text-xs font-mono font-bold text-[#F5B942] truncate tabular-nums">
+                        {isBg
+                          ? `⚠ КАПАН В ЦЕНАТА · Пропусни (${formatOdds(
+                              xrayEffectiveOdds
+                            )} < Fair ${formatOdds(xrayFairOdds)})`
+                          : `⚠ DATA TRAP · Skip (${formatOdds(
+                              xrayEffectiveOdds
+                            )} < Fair ${formatOdds(xrayFairOdds)})`}
+                      </div>
+                    ) : xrayIsPositiveEv ? (
+                      <div className="rounded-lg px-2.5 py-1.5 bg-[#2EE59D]/12 border border-[#2EE59D]/45 text-xs font-mono font-bold text-[#2EE59D] truncate tabular-nums">
+                        {isBg
+                          ? `✓ +EV СТОЙНОСТ (+${xrayEffectiveEvPct.toFixed(
+                              1
+                            )}%) · Над реалния ${formatOdds(xrayFairOdds)}`
+                          : `✓ +EV VALUE (+${xrayEffectiveEvPct.toFixed(
+                              1
+                            )}%) · Above fair ${formatOdds(xrayFairOdds)}`}
+                      </div>
+                    ) : (
+                      <div className="rounded-lg px-2.5 py-1.5 bg-[#122433] border border-[#243B4D] text-xs font-mono font-bold text-[#cbd5e1] truncate tabular-nums">
+                        {isBg
+                          ? `Справедлива цена (0.0% EV) · Fair ${formatOdds(xrayFairOdds)}`
+                          : `Fair Price (0.0% EV) · Fair ${formatOdds(xrayFairOdds)}`}
+                      </div>
+                    )}
                   </>
                 ) : (
-                  <div className="py-12 text-center text-xs font-mono text-[#8FA3B8]">
+                  <div className="py-10 text-center text-xs font-mono text-[#8FA3B8]">
                     {isBg ? 'Зареждане на живи X-Ray данни...' : 'Syncing live X-Ray telemetry...'}
                   </div>
                 )}
@@ -688,51 +680,43 @@ export function HeroShowcase({
           </div>
         </div>
 
-        {/* 3 Visually Differentiated Data-Anchored Entry Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 pt-1">
-          {/* CARD 1: 48-Hour Quick Radar (Emerald Top Accent + Live Pulsing Telemetry Dot) */}
+        {/* 3-Column Above-the-Fold Informative Strip (Uniform ~104px height on Desktop 1440x900 & 1920x1080) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 pt-0.5">
+          {/* CARD 1: 48H RADAR */}
           <SpotlightCard
             as="button"
             type="button"
             variant="value"
             onClick={() => setActiveTab('radar-48h')}
-            className="group relative overflow-hidden text-left rounded-xl p-4 border border-[#1E3C37] border-t-2 border-t-[#2EE59D] bg-gradient-to-b from-[#0E252D] to-[#0B1B24] hover:border-[#2EE59D] transition-all cursor-pointer flex flex-col justify-between gap-3"
+            className="group relative overflow-hidden text-left rounded-xl px-3.5 py-2.5 md:h-[104px] border border-[#1E3C37] border-t-2 border-t-[#2EE59D] bg-gradient-to-b from-[#0E252D] to-[#0B1B24] hover:border-[#2EE59D] transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2EE59D]">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2EE59D] truncate">
                 48H RADAR · OVER 2.5
               </span>
-              <span className="text-sm font-mono font-bold text-[#2EE59D] transition-transform group-hover:translate-x-0.5">
+              <span className="text-xs font-mono font-bold text-[#2EE59D] transition-transform group-hover:translate-x-0.5 shrink-0">
                 →
               </span>
             </div>
 
-            <div>
-              <h2 className="text-sm sm:text-[15px] font-bold text-[#F8FAFC] leading-snug">
-                48-Hour Quick Radar
-              </h2>
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono tabular-nums">
-                <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2EE59D] opacity-75" />
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-[#2EE59D]" />
-                </span>
-                <span className="text-[#F8FAFC] font-bold">
-                  {radarMetrics.fixturesCount} {isBg ? 'Мача' : 'Fixtures'}
-                </span>
-                <span className="text-[#475569]" aria-hidden="true">
-                  ·
-                </span>
-                <span className="text-[#F5B942] font-bold">
-                  {radarMetrics.trapsCount} Data Traps
-                </span>
-              </div>
+            <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono tabular-nums min-w-0">
+              <span className="inline-flex rounded-full h-2 w-2 bg-[#2EE59D] shrink-0" aria-hidden="true" />
+              <span className="text-[#F8FAFC] font-bold truncate">
+                {radarMetrics.fixturesCount} {isBg ? 'Мача' : 'Fixtures'}
+              </span>
+              <span className="text-[#475569] shrink-0" aria-hidden="true">
+                ·
+              </span>
+              <span className="text-[#F5B942] font-bold truncate">
+                {radarMetrics.trapsCount} Data Traps
+              </span>
             </div>
 
-            <div className="pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] font-mono tabular-nums">
-              <span className="text-[#8FA3B8]">
+            <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-[11px] font-mono tabular-nums">
+              <span className="text-[#8FA3B8] truncate">
                 {isBg ? 'Топ валиден Edge' : 'Highest Valid Edge'}
               </span>
-              <span className="font-black text-[#2EE59D]">
+              <span className="font-black text-[#2EE59D] shrink-0">
                 {radarMetrics.topEvPct !== null
                   ? `+${radarMetrics.topEvPct.toFixed(1)}% EV`
                   : isBg
@@ -742,50 +726,47 @@ export function HeroShowcase({
             </div>
           </SpotlightCard>
 
-          {/* CARD 2: Verified Ledger (Expressive Segmented HIT/MISS Audit Bar) */}
+          {/* CARD 2: ВЕРИФИЦИРАН АРХИВ · SHA-256 */}
           <SpotlightCard
             as="button"
             type="button"
             variant="default"
             onClick={() => setActiveTab('recap')}
-            className="group text-left rounded-xl p-4 border border-[#1B2F40] bg-[#0A1721] hover:border-[#2EE59D]/55 hover:bg-[#0D1E2B] transition-all cursor-pointer flex flex-col justify-between gap-3"
+            className="group text-left rounded-xl px-3.5 py-2.5 md:h-[104px] border border-[#1B2F40] bg-[#0A1721] hover:border-[#2EE59D]/55 hover:bg-[#0D1E2B] transition-all cursor-pointer flex flex-col justify-between"
           >
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8FA3B8] group-hover:text-[#2EE59D]">
+              <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8FA3B8] group-hover:text-[#2EE59D] truncate">
                 {recapEyebrow}
               </span>
-              <span className="text-sm font-mono font-bold text-[#64748B] group-hover:text-[#2EE59D] transition-transform group-hover:translate-x-0.5">
+              <span className="text-xs font-mono font-bold text-[#64748B] group-hover:text-[#2EE59D] transition-transform group-hover:translate-x-0.5 shrink-0">
                 →
               </span>
             </div>
 
-            <div>
-              <h2 className="text-sm sm:text-[15px] font-bold text-[#F8FAFC] leading-snug">
-                {recapHeading}
-              </h2>
-              <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-mono tabular-nums">
-                {recapTotal > 0 ? (
-                  <>
-                    <span className="text-[#2EE59D] font-black">{recapWon} HIT</span>
-                    <span className="text-[#475569]" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-[#F5B942] font-black">{recapLost} MISS</span>
-                    <span className="text-[#475569]" aria-hidden="true">
-                      ·
-                    </span>
-                    <span className="text-[#F8FAFC] font-bold">{recapRate.toFixed(1)}%</span>
-                  </>
-                ) : (
-                  <span className="text-[#94a3b8]">
-                    {isBg ? 'Пълна FT прозрачност · SHA-256' : 'Full FT transparency · SHA-256'}
+            <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-mono tabular-nums">
+              {recapTotal > 0 ? (
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[#2EE59D] font-black">{recapWon} HIT</span>
+                  <span className="text-[#475569]" aria-hidden="true">
+                    ·
                   </span>
-                )}
-              </div>
+                  <span className="text-[#F5B942] font-black">{recapLost} MISS</span>
+                  <span className="text-[#475569]" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="text-[#F8FAFC] font-bold">{recapRate.toFixed(1)}%</span>
+                </div>
+              ) : (
+                <span className="text-xs text-[#cbd5e1] font-semibold truncate">
+                  {recapHeading} · SHA-256
+                </span>
+              )}
+              <span className="text-[10px] text-[#94a3b8] font-bold shrink-0">
+                {recapTotal > 0 ? `${recapTotal} ${isBg ? 'прикл.' : 'FT'}` : 'SHA-256'}
+              </span>
             </div>
 
-            <div className="pt-2.5 border-t border-white/8 space-y-2">
-              {/* Expressive Segmented Audit Telemetry Progress Bar */}
+            <div className="pt-1.5 border-t border-white/8">
               <div
                 className="grid grid-cols-[repeat(16,minmax(0,1fr))] gap-1 w-full"
                 aria-label={`Hit ratio ${recapRate.toFixed(1)}%`}
@@ -795,65 +776,61 @@ export function HeroShowcase({
                   return (
                     <span
                       key={segIdx}
-                      className={`h-2 rounded-[2px] transition-colors ${
+                      className={`h-1.5 rounded-[2px] transition-colors ${
                         isHitSeg
-                          ? 'bg-[#2EE59D] shadow-[0_0_8px_rgba(46,229,157,0.35)]'
+                          ? 'bg-[#2EE59D] shadow-[0_0_6px_rgba(46,229,157,0.3)]'
                           : 'bg-[#F5B942]/80'
                       }`}
                     />
                   );
                 })}
               </div>
-              <div className="flex items-center justify-between text-[10px] font-mono text-[#8FA3B8] tabular-nums">
-                <span>
-                  {is24hRecap
-                    ? isBg
-                      ? 'Последните 24ч FT резултати'
-                      : 'Last 24h settled FT results'
-                    : isBg
-                    ? 'Всички реални FT резултати'
-                    : 'All verified FT results'}
-                </span>
-                <span className="text-[#cbd5e1] font-bold">
-                  {recapTotal > 0 ? `${recapTotal} ${isBg ? 'прикл.' : 'settled'}` : 'SHA-256'}
-                </span>
-              </div>
             </div>
           </SpotlightCard>
 
-          {/* CARD 3: Top Match · Quant Terminal (Mini Match Broadcast Card with 36px Team Emblems + League & Country) */}
+          {/* CARD 3: LIVE МАЧ / ТОП МАЧ */}
           <SpotlightCard
+            as="button"
+            type="button"
             variant="default"
-            className="rounded-xl p-4 border border-[#1E3345] bg-[#0B1A26] hover:border-[#2EE59D]/55 hover:bg-[#0E202F] transition-all flex flex-col justify-between gap-3"
+            onClick={() => {
+              if (topMatchOfDay && onAnalyzeMatch) {
+                onAnalyzeMatch(topMatchOfDay);
+              } else {
+                setActiveTab('live');
+              }
+            }}
+            className="group text-left rounded-xl px-3.5 py-2.5 md:h-[104px] border border-[#1E3345] bg-[#0B1A26] hover:border-[#2EE59D]/55 hover:bg-[#0E202F] transition-all cursor-pointer flex flex-col justify-between"
           >
-            {/* Mini Match Header: League Logo + Country & League + Kickoff */}
-            <div className="flex items-center justify-between gap-2">
-              {topMatchOfDay ? (
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <LeagueBadge
-                    name={topMatchOfDay.league}
-                    logoUrl={topMatchOfDay.leagueLogo}
-                    size="xs"
-                    className="w-4 h-4 shrink-0"
-                  />
-                  <CountryFlagChip
-                    flagUrl={topMatchOfDay.leagueFlag}
-                    country={topMatchOfDay.leagueCountry}
-                  />
-                  <span className="text-[11px] font-medium text-[#cbd5e1] truncate">
-                    {formatCountryLeagueLabel(topMatchOfDay.leagueCountry, topMatchOfDay.league)}
+            {/* Row 1: LIVE МАЧ / League + Kickoff or Live Minute */}
+            <div className="flex items-center justify-between gap-2 w-full">
+              <div className="flex items-center gap-1.5 min-w-0">
+                {topMatchOfDay?.status === 'LIVE' && (
+                  <span className="relative inline-flex h-2 w-2 shrink-0" aria-hidden="true">
+                    <span className="motion-safe:animate-ping absolute inline-flex h-full w-full rounded-full bg-[#2EE59D] opacity-75" />
+                    <span className="relative inline-flex rounded-full h-2 w-2 bg-[#2EE59D]" />
                   </span>
-                </div>
-              ) : (
-                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8FA3B8]">
-                  {isBg ? 'ТОП МАЧ · ТЕРМИНАЛ' : 'TOP MATCH · QUANT TERMINAL'}
+                )}
+                <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2EE59D] shrink-0">
+                  {topMatchOfDay?.status === 'LIVE'
+                    ? isBg
+                      ? 'LIVE МАЧ'
+                      : 'LIVE MATCH'
+                    : isBg
+                    ? 'LIVE МАЧ · ТОП'
+                    : 'LIVE MATCH · TOP'}
                 </span>
-              )}
+                {topMatchOfDay && (
+                  <span className="text-[10px] text-[#8FA3B8] truncate">
+                    · {topMatchOfDay.league}
+                  </span>
+                )}
+              </div>
 
               {topMatchOfDay && (
                 <span className="text-[10px] font-mono font-bold text-sky-300 tabular-nums shrink-0 whitespace-nowrap">
                   {topMatchOfDay.status === 'LIVE'
-                    ? `LIVE ${topMatchOfDay.minute || 1}'`
+                    ? `${topMatchOfDay.minute || 1}'`
                     : formatLocalKickoffTime(
                         topMatchOfDay.kickoffIso,
                         topMatchOfDay.startTime,
@@ -863,72 +840,66 @@ export function HeroShowcase({
               )}
             </div>
 
+            {/* Row 2: Compact Matchup Line with 28px Emblems */}
             {topMatchOfDay ? (
-              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-0.5">
-                {/* Home Team with 32px-36px circular emblem */}
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="w-10 h-10 rounded-full bg-[#0D1E28] border border-white/10 shadow-md flex items-center justify-center p-1 shrink-0">
+              <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-1.5 w-full">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <div className="w-7 h-7 rounded-full bg-[#0D1E28] border border-white/10 flex items-center justify-center p-0.5 shrink-0">
                     <TeamBadge
                       name={topMatchOfDay.homeTeam}
                       logoUrl={topMatchOfDay.homeLogo}
                       teamId={topMatchOfDay.homeTeamId}
                       leagueId={topMatchOfDay.leagueId}
                       leagueName={topMatchOfDay.league}
-                      size="md"
+                      size="sm"
                       variant="plain"
-                      className="w-8 h-8"
+                      className="w-5 h-5"
                     />
                   </div>
                   <span
-                    className="text-xs sm:text-[13px] font-bold text-[#F8FAFC] leading-tight truncate"
+                    className="text-xs font-bold text-[#F8FAFC] leading-tight truncate"
                     title={topMatchOfDay.homeTeam}
                   >
                     {topMatchOfDay.homeTeam}
                   </span>
                 </div>
 
-                {/* Center Score / VS */}
-                <span className="px-2 py-0.5 rounded-full bg-[#08131A] border border-white/10 text-[10px] font-mono font-black text-[#94a3b8] shrink-0 tabular-nums">
+                <span className="px-1.5 py-0.5 rounded bg-[#08131A] border border-white/10 text-[10px] font-mono font-black text-[#cbd5e1] shrink-0 tabular-nums">
                   {topMatchOfDay.status === 'LIVE'
                     ? `${topMatchOfDay.homeScore}:${topMatchOfDay.awayScore}`
                     : 'VS'}
                 </span>
 
-                {/* Away Team with 32px-36px circular emblem */}
-                <div className="flex items-center gap-2 min-w-0 justify-end">
+                <div className="flex items-center gap-1.5 min-w-0 justify-end">
                   <span
-                    className="text-xs sm:text-[13px] font-bold text-[#F8FAFC] leading-tight truncate text-right"
+                    className="text-xs font-bold text-[#F8FAFC] leading-tight truncate text-right"
                     title={topMatchOfDay.awayTeam}
                   >
                     {topMatchOfDay.awayTeam}
                   </span>
-                  <div className="w-10 h-10 rounded-full bg-[#0D1E28] border border-white/10 shadow-md flex items-center justify-center p-1 shrink-0">
+                  <div className="w-7 h-7 rounded-full bg-[#0D1E28] border border-white/10 flex items-center justify-center p-0.5 shrink-0">
                     <TeamBadge
                       name={topMatchOfDay.awayTeam}
                       logoUrl={topMatchOfDay.awayLogo}
                       teamId={topMatchOfDay.awayTeamId}
                       leagueId={topMatchOfDay.leagueId}
                       leagueName={topMatchOfDay.league}
-                      size="md"
+                      size="sm"
                       variant="plain"
-                      className="w-8 h-8"
+                      className="w-5 h-5"
                     />
                   </div>
                 </div>
               </div>
             ) : (
-              <div>
-                <h2 className="text-sm sm:text-[15px] font-bold text-[#F8FAFC] leading-snug">
-                  Quant Match Terminal
-                </h2>
-                <p className="text-xs text-[#8FA3B8] mt-1">
-                  Bivariate Poisson, Dixon-Coles & Shin No-Vig
-                </p>
+              <div className="text-xs font-bold text-[#F8FAFC] truncate">
+                Quant Match Terminal · Poisson & Dixon-Coles
               </div>
             )}
 
-            <div className="pt-2.5 border-t border-white/8 flex items-center justify-between gap-2">
-              <span className="text-[10px] font-mono text-[#8FA3B8] truncate tabular-nums">
+            {/* Row 3: xG Telemetry + Direct Action Link */}
+            <div className="pt-1.5 border-t border-white/8 flex items-center justify-between gap-2 w-full text-[11px] font-mono tabular-nums">
+              <span className="text-[#8FA3B8] truncate">
                 {topMatchOfDay
                   ? `Poisson xG ${(
                       (topMatchOfDay.fairOdds?.expectedGoalsHome || 1.4) +
@@ -936,19 +907,9 @@ export function HeroShowcase({
                     ).toFixed(2)}`
                   : 'Poisson · Dixon-Coles'}
               </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (topMatchOfDay && onAnalyzeMatch) {
-                    onAnalyzeMatch(topMatchOfDay);
-                  } else {
-                    setActiveTab('analysis');
-                  }
-                }}
-                className="px-2.5 py-1 rounded-lg bg-[#2EE59D] hover:bg-[#26c988] text-[#08131A] text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              >
+              <span className="font-bold text-[#2EE59D] group-hover:text-[#26c988] whitespace-nowrap shrink-0 transition-transform group-hover:translate-x-0.5">
                 {isBg ? 'Анализирай →' : 'Analyze →'}
-              </button>
+              </span>
             </div>
           </SpotlightCard>
         </div>
