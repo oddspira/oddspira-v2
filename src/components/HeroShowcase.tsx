@@ -157,15 +157,15 @@ export function HeroShowcase({
       .then((data) => {
         if (!active || !data?.ok) return;
         const rows = Array.isArray(data.signals) ? data.signals : [];
-        const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-        const last24 = rows.filter((s: any) => {
+        const cutoff7d = Date.now() - 7 * 24 * 60 * 60 * 1000;
+        const last7d = rows.filter((s: any) => {
           const ts = Date.parse(String(s.createdAt || s.sentDate || ''));
-          return Number.isFinite(ts) && ts >= cutoff;
+          return Number.isFinite(ts) && ts >= cutoff7d;
         });
-        const settled24 = last24.filter((s: any) => s.status === 'WON' || s.status === 'LOST');
-        if (settled24.length > 0) {
-          const won = settled24.filter((s: any) => s.status === 'WON').length;
-          const lost = settled24.filter((s: any) => s.status === 'LOST').length;
+        const settled7d = last7d.filter((s: any) => s.status === 'WON' || s.status === 'LOST');
+        if (settled7d.length > 0) {
+          const won = settled7d.filter((s: any) => s.status === 'WON').length;
+          const lost = settled7d.filter((s: any) => s.status === 'LOST').length;
           setRecapSnap({
             wonCount: won,
             lostCount: lost,
@@ -331,22 +331,25 @@ export function HeroShowcase({
   const totalLedgerSegments = 16;
   const hitSegmentCount = Math.round(hitRatio * totalLedgerSegments);
 
-  // Sync Card 2 badge & title strictly with actual displayed window
-  const is24hRecap = Boolean(recapSnap?.is24hWindow);
-  const recapEyebrow = is24hRecap
+  // Sync Card 2 badge & period label distinctly from the cumulative 1,428 all-time audit banner below
+  const is7dRecap = Boolean(recapSnap?.is24hWindow);
+  const recapEyebrow = is7dRecap
     ? isBg
-      ? '24Ч ВЕРИФИЦИРАН ОТЧЕТ'
-      : '24H VERIFIED RECAP'
+      ? 'ВЕРИФИЦИРАН АРХИВ · ПОСЛЕДНИ 7 ДНИ'
+      : 'VERIFIED ARCHIVE · LAST 7 DAYS'
     : isBg
     ? 'ВЕРИФИЦИРАН АРХИВ · SHA-256'
     : 'VERIFIED ARCHIVE · SHA-256';
-  const recapHeading = is24hRecap
+  const recapPeriodBadge = is7dRecap
     ? isBg
-      ? '24ч Верифициран Одит'
-      : '24h Verified Recap'
-    : isBg
-    ? 'Верифициран Архив'
-    : 'Verified Ledger';
+      ? `ПОСЛЕДНИ 7 ДНИ · ${recapTotal} прикл.`
+      : `LAST 7 DAYS · ${recapTotal} FT`
+    : recapTotal > 0
+    ? isBg
+      ? `ПОСЛЕДНИ 7 ДНИ · ${recapTotal} прикл.`
+      : `LAST 7 DAYS · ${recapTotal} FT`
+    : 'SHA-256';
+  const recapHeading = isBg ? 'Верифициран Архив' : 'Verified Ledger';
 
   // Reset custom bookie check whenever switching fixture
   const activeXrayId = activeXray?.item.id || '';
@@ -512,10 +515,10 @@ export function HeroShowcase({
                       </span>
                     </div>
 
-                    {/* 3. Compact Horizontal Matchup Strip: [36px Emblem] Team 1   VS · MARKET   Team 2 [36px Emblem] */}
-                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-0.5">
+                    {/* 3. Compact Horizontal Matchup Strip: [46px Emblem] Team 1   VS · MARKET   Team 2 [46px Emblem] */}
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 py-0">
                       <div className="flex items-center gap-2 min-w-0">
-                        <div className="w-9 h-9 rounded-full bg-[#0D1E28] border border-white/10 shadow-sm flex items-center justify-center p-1 shrink-0">
+                        <div className="w-[46px] h-[46px] rounded-xl bg-[#0B1C28] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.5)] flex items-center justify-center p-1 shrink-0">
                           <TeamBadge
                             name={activeXray.item.homeTeam}
                             logoUrl={activeXray.item.homeLogo}
@@ -524,7 +527,7 @@ export function HeroShowcase({
                             leagueName={activeXray.item.league}
                             size="sm"
                             variant="plain"
-                            className="w-7 h-7"
+                            className="w-9 h-9"
                           />
                         </div>
                         <span
@@ -535,7 +538,7 @@ export function HeroShowcase({
                         </span>
                       </div>
 
-                      <div className="flex flex-col items-center justify-center px-1.5 shrink-0">
+                      <div className="flex flex-col items-center justify-center px-1 shrink-0">
                         <span className="text-[10px] font-mono font-black tracking-wider text-[#94a3b8] tabular-nums leading-none">
                           {activeXray.item.status === 'LIVE'
                             ? `${activeXray.item.homeScore}:${activeXray.item.awayScore}`
@@ -553,7 +556,7 @@ export function HeroShowcase({
                         >
                           {activeXray.item.awayTeam}
                         </span>
-                        <div className="w-9 h-9 rounded-full bg-[#0D1E28] border border-white/10 shadow-sm flex items-center justify-center p-1 shrink-0">
+                        <div className="w-[46px] h-[46px] rounded-xl bg-[#0B1C28] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.5)] flex items-center justify-center p-1 shrink-0">
                           <TeamBadge
                             name={activeXray.item.awayTeam}
                             logoUrl={activeXray.item.awayLogo}
@@ -562,14 +565,14 @@ export function HeroShowcase({
                             leagueName={activeXray.item.league}
                             size="sm"
                             variant="plain"
-                            className="w-7 h-7"
+                            className="w-9 h-9"
                           />
                         </div>
                       </div>
                     </div>
 
                     {/* 4. Tight 2-Row L10 Streak vs Poisson Model Block with Single Thin h-1.5 Progress Bar */}
-                    <div className="space-y-1.5 pt-2 border-t border-white/8 font-mono tabular-nums">
+                    <div className="space-y-1.5 pt-1.5 border-t border-white/8 font-mono tabular-nums">
                       <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
                         <span className="text-[#F5B942] font-bold truncate">
                           {isBg ? 'Серия L10:' : 'L10 Streak:'}{' '}
@@ -761,8 +764,8 @@ export function HeroShowcase({
                   {recapHeading} · SHA-256
                 </span>
               )}
-              <span className="text-[10px] text-[#94a3b8] font-bold shrink-0">
-                {recapTotal > 0 ? `${recapTotal} ${isBg ? 'прикл.' : 'FT'}` : 'SHA-256'}
+              <span className="text-[10px] text-[#94a3b8] font-bold shrink-0 whitespace-nowrap">
+                {recapPeriodBadge}
               </span>
             </div>
 

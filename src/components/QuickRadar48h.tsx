@@ -615,6 +615,37 @@ export function QuickRadar48h({
     return sourceItems.filter((it) => isWatched(it.id)).length;
   }, [sourceItems, isWatched]);
 
+  // Exclude already-settled LIVE markets (e.g., 1:2 LIVE must NOT appear under Over 2.5, 1:1 LIVE must NOT appear under BTTS)
+  const isLiveMarketAlreadySettled = (item: RadarMatchItem, tab: RadarTabKey): boolean => {
+    if (item.status !== 'LIVE') return false;
+    const hGoals = Number(item.homeScore || 0);
+    const aGoals = Number(item.awayScore || 0);
+    const totalGoals = hGoals + aGoals;
+    const bothScored = hGoals >= 1 && aGoals >= 1;
+    const minute = Number(item.minute || 0);
+
+    if (tab === 'over25') return totalGoals >= 3;
+    if (tab === 'btts') return bothScored;
+    if (tab === 'firstHalf') return totalGoals >= 1 || minute > 45;
+
+    if (tab === 'topEv' || tab === 'dataTraps') {
+      const targetStat =
+        tab === 'dataTraps' ? getBestDataTrapForItem(item).stat : item.radar.topEv;
+      const selLower = String(targetStat?.selection || targetStat?.marketLabel || '').toLowerCase();
+      if ((selLower.includes('over 2.5') || selLower.includes('над 2.5')) && totalGoals >= 3) {
+        return true;
+      }
+      if ((selLower.includes('btts') || selLower.includes('гол/гол')) && !selLower.includes('no') && !selLower.includes('не') && bothScored) {
+        return true;
+      }
+      if ((selLower.includes('1h') || selLower.includes('1-во пол')) && (totalGoals >= 1 || minute > 45)) {
+        return true;
+      }
+    }
+
+    return false;
+  };
+
   const filteredAndSortedItems = useMemo(() => {
     if (activeRadarTab === 'watchlist') {
       const watchedOnly = sourceItems.filter((item) => {
@@ -629,12 +660,16 @@ export function QuickRadar48h({
       });
     }
 
-    const byDay = sourceItems.filter((item) => {
+    const activePool = sourceItems.filter(
+      (item) => !isLiveMarketAlreadySettled(item, activeRadarTab)
+    );
+
+    const byDay = activePool.filter((item) => {
       if (dayFilter === 'all') return true;
       return (item.dayTag || 'today') === dayFilter;
     });
 
-    const list = byDay.length > 0 ? [...byDay] : [...sourceItems];
+    const list = byDay.length > 0 ? [...byDay] : [...activePool];
 
     list.sort((a, b) => {
       const ra = a.radar;
@@ -895,7 +930,27 @@ export function QuickRadar48h({
             const localKickoff = formatLocalKickoffTime(item.kickoffIso, item.startTime, language);
             const dayBadgeText =
               item.dayTag === 'tomorrow' ? copy.tomorrowBadge : copy.todayBadge;
-            const oddsSourceLabel = item.radar.oddsSource || 'Market Avg';
+            const rawOddsSource = String(item.radar.oddsSource || 'Market Avg').trim();
+            const oddsSourceLabel = /pinnacle/i.test(rawOddsSource)
+              ? 'Pinnacle Sharp'
+              : /model|baseline|estimate/i.test(rawOddsSource)
+              ? 'Model Baseline'
+              : /bet365/i.test(rawOddsSource)
+              ? 'Bet365'
+              : /unibet/i.test(rawOddsSource)
+              ? 'Unibet'
+              : /1xbet/i.test(rawOddsSource)
+              ? '1xBet'
+              : /bwin/i.test(rawOddsSource)
+              ? 'Bwin'
+              : /william/i.test(rawOddsSource)
+              ? 'William Hill'
+              : /marathon/i.test(rawOddsSource)
+              ? 'Marathonbet'
+              : /consensus|market/i.test(rawOddsSource)
+              ? 'Market Avg'
+              : rawOddsSource.replace(/\s*\([^)]*\)/g, '').replace(/\s+Estimate$/i, '').trim() ||
+                'Market Avg';
             const cacheAgeLabel = formatRelativeCacheAge(
               item.radar.updatedAt || apiUpdatedAt,
               language
@@ -1229,13 +1284,13 @@ export function QuickRadar48h({
 
                         <div className="h-6 w-px bg-[#1B3042] shrink-0" />
 
-                        <div className="min-w-0">
+                        <div className="shrink-0">
                           <div className="text-[10px] font-mono uppercase text-[#8FA3B8]">
                             {copy.oddsLabel}
                           </div>
-                          <div className="flex items-center gap-1.5 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-nowrap">
                             <span
-                              className={`text-sm font-mono font-black text-[#F8FAFC] tabular-nums px-1 -mx-1 rounded transition-colors ${
+                              className={`text-sm font-mono font-black text-[#F8FAFC] tabular-nums px-1 -mx-1 rounded transition-colors shrink-0 ${
                                 rowPulse === 'up'
                                   ? 'oddspira-price-pulse-up'
                                   : rowPulse === 'down'
@@ -1246,38 +1301,42 @@ export function QuickRadar48h({
                               {formatOdds(unified.odds)}
                             </span>
                             <span
-                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black tabular-nums border whitespace-nowrap ${evBadgeClass}`}
+                              className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black tabular-nums border whitespace-nowrap shrink-0 ${evBadgeClass}`}
                               title={
                                 unified.isSuspiciousPrice
                                   ? isBg
                                     ? 'Нестандартна линия (>25% отклонение) — провери букмейкъра'
                                     : 'Anomalous line (>25% divergence) — verify bookmaker market'
-                                  : undefined
+                                  : `${evValue >= 0 ? '+' : ''}${evValue.toFixed(1)}% EV`
                               }
                             >
                               {unified.isSuspiciousPrice
                                 ? isBg
-                                  ? 'Провери линията'
-                                  : 'Check Line'
-                                : `${evValue >= 0 ? '+' : ''}${evValue.toFixed(1)}% EV`}
+                                  ? 'Провери'
+                                  : 'Check'
+                                : `${evValue >= 0 ? '+' : ''}${evValue.toFixed(1)}%`}
                             </span>
                           </div>
                         </div>
                       </div>
 
-                      {/* Isolated Real-Data Sparkline + Source & Freshness Stamp (Zero Overlap at 390px) */}
-                      <div className="flex items-center gap-2 flex-wrap text-[10px] font-mono text-[#64748B] tabular-nums">
+                      {/* Isolated Real-Data Sparkline + Crisp Compact Source Label (Zero Truncation) */}
+                      <div className="flex items-center gap-1.5 flex-nowrap text-[10px] font-mono text-[#64748B] tabular-nums">
                         <OddsSparkline
                           history={stat.oddsHistory}
                           currentOdds={unified.odds}
-                          width={58}
-                          height={18}
+                          width={52}
+                          height={16}
                           pulse={rowPulse}
                           isBg={isBg}
                         />
-                        <span className="truncate">
-                          {oddsSourceLabel} · {cacheAgeLabel}
+                        <span className="whitespace-nowrap text-[#94a3b8]">
+                          {oddsSourceLabel}
                         </span>
+                        <span className="text-[#475569]" aria-hidden="true">
+                          ·
+                        </span>
+                        <span className="whitespace-nowrap">{cacheAgeLabel}</span>
                       </div>
                     </div>
 

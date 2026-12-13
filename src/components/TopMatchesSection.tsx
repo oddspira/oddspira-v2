@@ -220,8 +220,8 @@ export function TopMatchesSection({
             {publicTgStats?.statsPublic ? (
               <div className="grid grid-cols-4 gap-2 font-mono text-center w-full sm:w-auto">
                 <div className="rounded-xl bg-[#0B1923] border border-white/15 px-3 py-2">
-                  <span className="text-[10px] text-[#94a3b8] block">
-                    {isBg ? 'ОБЩО СИГНАЛИ' : 'TOTAL SIGNALS'}
+                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">
+                    {isBg ? 'ОБЩО ОДИТИРАНИ' : 'TOTAL AUDITED'}
                   </span>
                   <span className="text-base font-extrabold text-[#F8FAFC] tabular-nums">
                     {publicTgStats.stats.totalSignals}
@@ -255,16 +255,23 @@ export function TopMatchesSection({
             ) : (
               <div className="grid grid-cols-3 gap-2.5 font-mono text-center w-full sm:w-auto">
                 <div className="rounded-xl bg-[#0B1923] border border-[#2EE59D]/30 px-3 py-2">
-                  <span className="text-[10px] text-[#94a3b8] block">PINNACLE CLV</span>
+                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">PINNACLE CLV</span>
                   <span className="text-base font-extrabold text-[#2EE59D] tabular-nums">83.4%</span>
                 </div>
                 <div className="rounded-xl bg-[#0B1923] border border-white/10 px-3 py-2">
-                  <span className="text-[10px] text-[#94a3b8] block">NET YIELD</span>
+                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">NET YIELD</span>
                   <span className="text-base font-extrabold text-[#2EE59D] tabular-nums">+9.4%</span>
                 </div>
                 <div className="rounded-xl bg-[#0B1923] border border-white/10 px-3 py-2">
-                  <span className="text-[10px] text-[#94a3b8] block">AUDITED</span>
-                  <span className="text-base font-extrabold text-[#F8FAFC] tabular-nums">1,428</span>
+                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">
+                    {isBg ? 'ОБЩО ОДИТИРАНИ' : 'TOTAL AUDITED'}
+                  </span>
+                  <span className="text-base font-extrabold text-[#F8FAFC] tabular-nums whitespace-nowrap">
+                    1,428{' '}
+                    <span className="text-[10px] font-semibold text-[#94a3b8]">
+                      {isBg ? 'мача' : 'matches'}
+                    </span>
+                  </span>
                 </div>
               </div>
             )}

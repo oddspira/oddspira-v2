@@ -16,7 +16,7 @@ export function Footer({
 }) {
   const dict = {
     bg: {
-      tagline: 'По-умни залози. По-добри резултати.',
+      tagline: 'Количествен футболен анализ. Пълна прозрачност.',
       product: 'Продукт',
       live: 'На живо',
       tools: 'Инструменти',
@@ -35,7 +35,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Всички права запазени.',
     },
     en: {
-      tagline: 'Smarter bets. Better results.',
+      tagline: 'Quantitative football analytics. Full transparency.',
       product: 'Product',
       live: 'Live',
       tools: 'Tools',
@@ -54,7 +54,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. All rights reserved.',
     },
     es: {
-      tagline: 'Apuestas más inteligentes. Mejores resultados.',
+      tagline: 'Análisis cuantitativo de fútbol. Transparencia total.',
       product: 'Producto',
       live: 'En Vivo',
       tools: 'Herramientas',
@@ -73,7 +73,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Todos los derechos reservados.',
     },
     de: {
-      tagline: 'Intelligentere Wetten. Bessere Ergebnisse.',
+      tagline: 'Quantitative Fußballanalyse. Volle Transparenz.',
       product: 'Produkt',
       live: 'Live',
       tools: 'Tools',
@@ -92,7 +92,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Alle Rechte vorbehalten.',
     },
     it: {
-      tagline: 'Scommesse più intelligenti. Risultati migliori.',
+      tagline: 'Analisi quantitativa del calcio. Piena trasparenza.',
       product: 'Prodotto',
       live: 'Live',
       tools: 'Strumenti',
@@ -111,7 +111,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Tutti i diritti riservati.',
     },
     pt: {
-      tagline: 'Apostas mais inteligentes. Melhores resultados.',
+      tagline: 'Análise quantitativa de futebol. Transparência total.',
       product: 'Produto',
       live: 'Ao Vivo',
       tools: 'Ferramentas',
@@ -130,7 +130,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Todos os direitos reservados.',
     },
     fr: {
-      tagline: 'Des paris plus intelligents. De meilleurs résultats.',
+      tagline: 'Analyse quantitative du football. Transparence totale.',
       product: 'Produit',
       live: 'En Direct',
       tools: 'Outils',
@@ -149,7 +149,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Tous droits réservés.',
     },
     tr: {
-      tagline: 'Daha akıllı bahisler. Daha iyi sonuçlar.',
+      tagline: 'Kantitatif futbol analizi. Tam şeffaflık.',
       product: 'Ürün',
       live: 'Canlı',
       tools: 'Araçlar',
@@ -168,7 +168,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Tüm hakları saklıdır.',
     },
     pl: {
-      tagline: 'Mądrzejsze zakłady. Lepsze wyniki.',
+      tagline: 'Ilościowa analiza piłki nożnej. Pełna przejrzystość.',
       product: 'Produkt',
       live: 'Na Żywo',
       tools: 'Narzędzia',
@@ -187,7 +187,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Wszelkie prawa zastrzeżone.',
     },
     el: {
-      tagline: 'Πιο έξυπνα στοιχήματα. Καλύτερα αποτελέσματα.',
+      tagline: 'Ποσοτική ανάλυση ποδοσφαίρου. Πλήρης διαφάνεια.',
       product: 'Προϊόν',
       live: 'Ζωντανά',
       tools: 'Εργαλεία',
@@ -206,7 +206,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Με επιφύλαξη παντός δικαιώματος.',
     },
     ro: {
-      tagline: 'Pariuri mai inteligente. Rezultate mai bune.',
+      tagline: 'Analiză cantitativă de fotbal. Transparență deplină.',
       product: 'Produs',
       live: 'Live',
       tools: 'Instrumente',
@@ -225,7 +225,7 @@ export function Footer({
       copyright: '© 2026 Oddspira. Toate drepturile rezervate.',
     },
     ru: {
-      tagline: 'Умные ставки. Лучшие результаты.',
+      tagline: 'Количественный анализ футбола. Полная прозрачность.',
       product: 'Продукт',
       live: 'Лайв',
       tools: 'Инструменты',

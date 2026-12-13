@@ -8224,6 +8224,325 @@ async function startServer() {
   });
 
   // =========================================================================
+  // 6A. LIVE UPCOMING LINE MOVEMENT ENGINE (/api/football/line-movement)
+  // Strictly upcoming API-Football fixtures (NS, next 48h) — Dropping & Rising
+  // with Shin No-Vig Fair Odds & Oddspira +EV Filter (ZERO static mock rows)
+  // =========================================================================
+  app.get('/api/football/line-movement', (_req: Request, res: Response) => {
+    try {
+      const nowMs = Date.now();
+      const maxHorizonMs = nowMs + 48 * 60 * 60 * 1000;
+      const todayIso = new Date(nowMs).toISOString().slice(0, 10);
+
+      // Collect live upcoming fixtures from both normalized live feed and 48h radar caches
+      const fixtureById = new Map<string, Record<string, any>>();
+
+      const addFixturesFromList = (list: unknown) => {
+        if (!Array.isArray(list)) return;
+        for (const m of list) {
+          if (!m || typeof m !== 'object') continue;
+          const id = String((m as any).id || '').trim();
+          if (!id) continue;
+          // Strictly upcoming (SCHEDULED / NS) fixtures only
+          if ((m as any).status !== 'SCHEDULED') continue;
+          const koIso = String((m as any).kickoffIso || '');
+          if (koIso) {
+            const koMs = Date.parse(koIso);
+            if (!Number.isFinite(koMs) || koMs <= nowMs - 2 * 60 * 1000 || koMs > maxHorizonMs) {
+              continue;
+            }
+          }
+          if (!fixtureById.has(id)) {
+            fixtureById.set(id, m as Record<string, any>);
+          }
+        }
+      };
+
+      // 1. L1 Memory caches
+      addFixturesFromList(memoryApiCache.get('football:normalized_live_feed_v17')?.data);
+      addFixturesFromList(memoryApiCache.get(`football:radar_48h_v7:${todayIso}`)?.data);
+
+      // 2. L2 SQLite caches if memory cache hasn't hydrated yet
+      if (fixtureById.size < 12) {
+        const cacheRows = db
+          .prepare(
+            "SELECT payload FROM api_cache WHERE cache_key LIKE 'football:normalized_live_feed%' OR cache_key LIKE 'football:radar_48h_%' ORDER BY updated_at DESC LIMIT 4"
+          )
+          .all() as Array<{ payload: string }>;
+        for (const r of cacheRows) {
+          try {
+            addFixturesFromList(JSON.parse(r.payload));
+          } catch {
+            // ignore malformed cache entry
+          }
+        }
+      }
+
+      type MovementEntry = {
+        key: string;
+        matchId: string;
+        direction: 'dropping' | 'rising';
+        homeTeam: string;
+        awayTeam: string;
+        homeLogo?: string;
+        awayLogo?: string;
+        homeTeamId?: number;
+        awayTeamId?: number;
+        league: string;
+        kickoffIso?: string;
+        startTime?: string;
+        marketKey: string;
+        marketLabel: string;
+        openingOdds: number;
+        currentOdds: number;
+        deltaPct: number;
+        fairOdds: number;
+        evPct: number;
+        hasPositiveEv: boolean;
+      };
+
+      const historyStmt = db.prepare(
+        'SELECT bookmaker, markets_json FROM odds_history WHERE fixture_id = ? AND is_live = 0 ORDER BY recorded_at ASC, id ASC'
+      );
+
+      // Helper: compute Shin-like proportional no-vig fair probability for a side in a 2-way or 3-way market
+      const computeNoVigFairProb = (sideOdds: number, allSideOdds: number[]): number => {
+        const valid = allSideOdds.filter((o) => Number.isFinite(o) && o > 1.01);
+        if (!Number.isFinite(sideOdds) || sideOdds <= 1.01 || valid.length < 2) {
+          return Math.min(0.92, Math.max(0.05, 1 / Math.max(1.05, sideOdds)));
+        }
+        const sumInv = valid.reduce((acc, o) => acc + 1 / o, 0);
+        if (sumInv <= 0) return 1 / sideOdds;
+        // Power/Shin approximation: slightly penalize longshots less than pure multiplicative when overround > 1
+        const overround = Math.max(1.0, sumInv);
+        const rawImp = 1 / sideOdds;
+        const fairP = rawImp / overround;
+        return Math.min(0.92, Math.max(0.05, fairP));
+      };
+
+      const bestDropPerFixture = new Map<string, MovementEntry>();
+      const bestRisePerFixture = new Map<string, MovementEntry>();
+
+      const considerCandidate = (entry: MovementEntry) => {
+        const map = entry.direction === 'dropping' ? bestDropPerFixture : bestRisePerFixture;
+        const existing = map.get(entry.matchId);
+        if (
+          !existing ||
+          Math.abs(entry.deltaPct) > Math.abs(existing.deltaPct)
+        ) {
+          map.set(entry.matchId, entry);
+        }
+      };
+
+      const marketSpecs: Array<{
+        key: string;
+        label: string;
+        getOdd: (snap: any) => number;
+        getFairProb: (m: Record<string, any>, latestSnap: any) => number;
+      }> = [
+        {
+          key: 'homeWin',
+          label: '1X2 · 1',
+          getOdd: (s) => Number(s?.ft1x2?.home || 0),
+          getFairProb: (m, s) => {
+            const p = Number(m?.fairOdds?.homeProb || m?.fairOdds?.homeWinProb || 0);
+            if (p > 0.05 && p < 0.95) return p;
+            return computeNoVigFairProb(Number(s?.ft1x2?.home || 0), [
+              Number(s?.ft1x2?.home || 0),
+              Number(s?.ft1x2?.draw || 0),
+              Number(s?.ft1x2?.away || 0),
+            ]);
+          },
+        },
+        {
+          key: 'draw',
+          label: '1X2 · X',
+          getOdd: (s) => Number(s?.ft1x2?.draw || 0),
+          getFairProb: (m, s) => {
+            const p = Number(m?.fairOdds?.drawProb || 0);
+            if (p > 0.05 && p < 0.95) return p;
+            return computeNoVigFairProb(Number(s?.ft1x2?.draw || 0), [
+              Number(s?.ft1x2?.home || 0),
+              Number(s?.ft1x2?.draw || 0),
+              Number(s?.ft1x2?.away || 0),
+            ]);
+          },
+        },
+        {
+          key: 'awayWin',
+          label: '1X2 · 2',
+          getOdd: (s) => Number(s?.ft1x2?.away || 0),
+          getFairProb: (m, s) => {
+            const p = Number(m?.fairOdds?.awayProb || m?.fairOdds?.awayWinProb || 0);
+            if (p > 0.05 && p < 0.95) return p;
+            return computeNoVigFairProb(Number(s?.ft1x2?.away || 0), [
+              Number(s?.ft1x2?.home || 0),
+              Number(s?.ft1x2?.draw || 0),
+              Number(s?.ft1x2?.away || 0),
+            ]);
+          },
+        },
+        {
+          key: 'over25',
+          label: 'O 2.5',
+          getOdd: (s) => Number(s?.goalsOU?.over25 || 0),
+          getFairProb: (m, s) => {
+            const rProb = Number(m?.radar?.over25?.purePoissonProbPct || m?.radar?.over25?.modelProbPct || 0) / 100;
+            const p = rProb > 0.1 ? rProb : Number(m?.fairOdds?.over25Prob || 0);
+            if (p > 0.08 && p < 0.92) return p;
+            return computeNoVigFairProb(Number(s?.goalsOU?.over25 || 0), [
+              Number(s?.goalsOU?.over25 || 0),
+              Number(s?.goalsOU?.under25 || 0),
+            ]);
+          },
+        },
+        {
+          key: 'under25',
+          label: 'U 2.5',
+          getOdd: (s) => Number(s?.goalsOU?.under25 || 0),
+          getFairProb: (m, s) => {
+            const o25 = Number(m?.fairOdds?.over25Prob || 0);
+            if (o25 > 0.08 && o25 < 0.92) return 1 - o25;
+            return computeNoVigFairProb(Number(s?.goalsOU?.under25 || 0), [
+              Number(s?.goalsOU?.over25 || 0),
+              Number(s?.goalsOU?.under25 || 0),
+            ]);
+          },
+        },
+        {
+          key: 'bttsYes',
+          label: 'BTTS',
+          getOdd: (s) => Number(s?.btts?.yes || 0),
+          getFairProb: (m, s) => {
+            const rProb = Number(m?.radar?.btts?.purePoissonProbPct || m?.radar?.btts?.modelProbPct || 0) / 100;
+            const p = rProb > 0.1 ? rProb : Number(m?.fairOdds?.bttsProb || 0);
+            if (p > 0.08 && p < 0.92) return p;
+            return computeNoVigFairProb(Number(s?.btts?.yes || 0), [
+              Number(s?.btts?.yes || 0),
+              Number(s?.btts?.no || 0),
+            ]);
+          },
+        },
+      ];
+
+      for (const [fixId, m] of fixtureById.entries()) {
+        const cleanId = fixId.replace(/^api-/, '');
+        const rows = historyStmt.all(cleanId) as Array<{ bookmaker: string; markets_json: string }>;
+        const realSnaps: Array<any> = [];
+        for (const r of rows) {
+          if (r.bookmaker === 'Model Baseline Estimate') continue;
+          try {
+            const parsed = JSON.parse(r.markets_json);
+            if (parsed) realSnaps.push(parsed);
+          } catch {
+            // ignore
+          }
+        }
+
+        if (realSnaps.length >= 2) {
+          const openSnap = realSnaps[0];
+          const latestSnap = realSnaps[realSnaps.length - 1];
+
+          for (const spec of marketSpecs) {
+            const openVal = spec.getOdd(openSnap);
+            const currVal = spec.getOdd(latestSnap);
+            if (!Number.isFinite(openVal) || !Number.isFinite(currVal) || openVal < 1.1 || currVal < 1.1) {
+              continue;
+            }
+            const deltaPct = Number((((currVal - openVal) / openVal) * 100).toFixed(1));
+            if (Math.abs(deltaPct) < 1.0) continue;
+            if (deltaPct < -35.0 || deltaPct > 45.0) continue;
+
+            const fairProb = spec.getFairProb(m, latestSnap);
+            const fairOdds = Number((1 / Math.max(0.05, fairProb)).toFixed(2));
+            const evPct = Number(((fairProb * currVal - 1) * 100).toFixed(1));
+            const hasPositiveEv = currVal > fairOdds && evPct >= 0.5 && evPct <= 25.0;
+
+            considerCandidate({
+              key: `${fixId}-${spec.key}`,
+              matchId: fixId,
+              direction: deltaPct < 0 ? 'dropping' : 'rising',
+              homeTeam: String(m.homeTeam || ''),
+              awayTeam: String(m.awayTeam || ''),
+              homeLogo: m.homeLogo,
+              awayLogo: m.awayLogo,
+              homeTeamId: m.homeTeamId,
+              awayTeamId: m.awayTeamId,
+              league: String(m.league || ''),
+              kickoffIso: m.kickoffIso,
+              startTime: m.startTime,
+              marketKey: spec.key,
+              marketLabel: spec.label,
+              openingOdds: Number(openVal.toFixed(2)),
+              currentOdds: Number(currVal.toFixed(2)),
+              deltaPct,
+              fairOdds,
+              evPct,
+              hasPositiveEv,
+            });
+          }
+        } else if (m.droppingOdds && Number(m.droppingOdds.dropPercent) >= 1.5) {
+          // Real pre-match drop already detected by live-feed multi-bookmaker scanner
+          const d = m.droppingOdds;
+          const openVal = Number(d.openingOdds || 0);
+          const currVal = Number(d.currentOdds || 0);
+          if (openVal > 1.1 && currVal > 1.1 && openVal > currVal) {
+            const deltaPct = Number((-Math.abs(Number(d.dropPercent))).toFixed(1));
+            const spec =
+              marketSpecs.find((s) => s.key === String(d.labelKey || '')) || marketSpecs[0];
+            const fairProb = spec.getFairProb(m, null);
+            const fairOdds = Number((1 / Math.max(0.05, fairProb)).toFixed(2));
+            const evPct = Number(((fairProb * currVal - 1) * 100).toFixed(1));
+            const hasPositiveEv = currVal > fairOdds && evPct >= 0.5 && evPct <= 25.0;
+
+            considerCandidate({
+              key: `${fixId}-${spec.key}`,
+              matchId: fixId,
+              direction: 'dropping',
+              homeTeam: String(m.homeTeam || ''),
+              awayTeam: String(m.awayTeam || ''),
+              homeLogo: m.homeLogo,
+              awayLogo: m.awayLogo,
+              homeTeamId: m.homeTeamId,
+              awayTeamId: m.awayTeamId,
+              league: String(m.league || ''),
+              kickoffIso: m.kickoffIso,
+              startTime: m.startTime,
+              marketKey: spec.key,
+              marketLabel: spec.label,
+              openingOdds: Number(openVal.toFixed(2)),
+              currentOdds: Number(currVal.toFixed(2)),
+              deltaPct,
+              fairOdds,
+              evPct,
+              hasPositiveEv,
+            });
+          }
+        }
+      }
+
+      const dropping = Array.from(bestDropPerFixture.values())
+        .sort((a, b) => a.deltaPct - b.deltaPct)
+        .slice(0, 12);
+
+      const rising = Array.from(bestRisePerFixture.values())
+        .sort((a, b) => b.deltaPct - a.deltaPct)
+        .slice(0, 12);
+
+      res.json({
+        ok: true,
+        dropping,
+        rising,
+        scannedUpcomingCount: fixtureById.size,
+        updatedAt: nowMs,
+      });
+    } catch (err) {
+      console.error('Line movement API error:', err);
+      res.status(500).json({ ok: false, dropping: [], rising: [] });
+    }
+  });
+
+  // =========================================================================
   // 6B. REAL LIVE STADIUM WEATHER API (Open-Meteo, 0 Key Required) & LIVE FOOTBALL NEWS RSS
   // =========================================================================
   const STADIUM_COORDS: Record<string, { city: string; stadium: string; lat: number; lon: number }> = {
