@@ -3,6 +3,7 @@ import { ActiveTab, Language, Match } from '../types';
 import { BrandLogo } from './BrandLogo';
 import { UserProfile } from './JoinOddspiraModal';
 import { useOddsFormat, OddsFormat, formatLocalKickoffTime } from '../utils/oddsFormat';
+import { getHomeI18n } from '../utils/homeI18n';
 
 interface HeaderProps {
   activeTab: ActiveTab;
@@ -67,7 +68,7 @@ export function Header({
     };
   }, []);
 
-  const isBg = language === 'bg';
+  const t = getHomeI18n(language).header;
 
   // Build live notifications from active matches and +EV signals
   const liveNotifications = matches
@@ -82,12 +83,8 @@ export function Header({
           : sel === 'away'
           ? `2 (${m.awayTeam})`
           : sel === 'draw'
-          ? isBg
-            ? 'Равенство (X)'
-            : 'Draw (X)'
-          : isBg
-          ? 'Над 2.5 Гола'
-          : 'Over 2.5 Goals';
+          ? t.drawLabel
+          : t.over25Label;
       const baseOver25Fair =
         m.fairOdds.fairOver25Odds || Number((1 / Math.max(0.2, m.fairOdds.over25Prob)).toFixed(2));
       const pickOdd =
@@ -105,17 +102,13 @@ export function Header({
         id: `alert-${m.id}-${m.homeScore}-${m.awayScore}`,
         matchObj: m,
         tag: isLive
-          ? `${isBg ? 'НА ЖИВО' : 'LIVE'} ${m.minute || 1}' (${m.homeScore} - ${m.awayScore})`
+          ? `${t.liveTag} ${m.minute || 1}' (${m.homeScore} - ${m.awayScore})`
           : `+${ev.toFixed(1)}% +EV`,
         match: `${m.homeTeam} vs ${m.awayTeam}`,
         league: m.league,
-        pick: isBg
-          ? `${pickName} · Коеф. ${formatOdds(pickOdd)} (Fair ${formatOdds(fairOdd)})`
-          : `${pickName} · Odds ${formatOdds(pickOdd)} (Fair ${formatOdds(fairOdd)})`,
+        pick: `${pickName} · ${t.oddsWord} ${formatOdds(pickOdd)} (${t.fairWord} ${formatOdds(fairOdd)})`,
         time: isLive
-          ? isBg
-            ? 'Сега'
-            : 'Now'
+          ? t.nowLabel
           : formatLocalKickoffTime(m.kickoffIso, m.startTime, language),
       };
     });
@@ -179,76 +172,6 @@ export function Header({
   const isBetsActive = activeTab === 'bets' || activeTab === 'bankroll';
   const isLearnActive = activeTab === 'learn';
 
-  const t = isBg
-    ? {
-        tagline: 'Количествен футболен анализ & No-Vig радар',
-        radar: 'Радар',
-        radar48h: '48-Hour Quick Radar',
-        radar48hSub: 'Топ серии L10, Poisson вероятности & Data Traps',
-        droppingOdds: 'Dropping Odds',
-        droppingOddsSub: 'Рязко движение на линии и Sharp потоци',
-        matches: 'Мачове',
-        liveFixtures: 'На живо & Програма',
-        liveFixturesSub: 'Резултати в реално време и +EV филтри',
-        leagues: 'Лиги & Класирания',
-        leaguesSub: 'Топ европейски и световни първенства',
-        terminal: 'Терминал',
-        masterAnalysis: 'Master Analysis',
-        masterAnalysisSub: 'Bivariate Poisson, Dixon-Coles & Shin No-Vig',
-        calculators: '5 Quant Калкулатора',
-        calculatorsSub: 'No-Vig, EV, Kelly, Parlay & Monte Carlo',
-        verified: 'Верифицирани',
-        dailyRecap: '24ч Дневен Одит',
-        dailyRecapSub: 'Пълна прозрачност с FT резултати (HIT & MISS)',
-        trackRecordVip: 'Track Record & VIP',
-        trackRecordVipSub: 'Пълен архив на модела и Telegram канал',
-        myBets: 'Залози',
-        guides: 'Ръководства',
-        search: 'Търсене',
-        logout: 'Изход',
-        login: 'Вход',
-        homeTitle: 'Oddspira — Начална страница',
-        searchTitle: 'Търсене на мач, отбор или играч',
-        alertsTitle: 'ИЗВЕСТИЯ НА ЖИВО & +EV СИГНАЛИ',
-        markRead: 'Прочетени ✓',
-        noAlerts: 'Няма нови известия в момента.',
-        oddsTitle: 'Формат на коефициентите (DEC / US / UK)',
-      }
-    : {
-        tagline: 'Quantitative Football Analytics & No-Vig Radar',
-        radar: 'Radar',
-        radar48h: '48-Hour Quick Radar',
-        radar48hSub: 'Top L10 streaks, Poisson probabilities & Data Traps',
-        droppingOdds: 'Dropping Odds',
-        droppingOddsSub: 'Sharp line movement & market anomalies',
-        matches: 'Matches',
-        liveFixtures: 'Live & Fixtures',
-        liveFixturesSub: 'Real-time scores, xG & +EV filters',
-        leagues: 'Leagues & Standings',
-        leaguesSub: 'Global competitions & league tables',
-        terminal: 'Terminal',
-        masterAnalysis: 'Master Analysis',
-        masterAnalysisSub: 'Bivariate Poisson, Dixon-Coles & Shin No-Vig',
-        calculators: '5 Quant Calculators',
-        calculatorsSub: 'No-Vig, EV, Kelly, Parlay & Monte Carlo',
-        verified: 'Verified',
-        dailyRecap: '24h Daily Recap',
-        dailyRecapSub: 'Full FT transparency: every HIT & MISS logged',
-        trackRecordVip: 'Track Record & VIP',
-        trackRecordVipSub: 'Full verified archive & Telegram feed',
-        myBets: 'My Bets',
-        guides: 'Guides',
-        search: 'Search',
-        logout: 'Log out',
-        login: 'Sign in',
-        homeTitle: 'Oddspira — Home',
-        searchTitle: 'Search matches, teams or players',
-        alertsTitle: 'LIVE ALERTS & +EV SIGNALS',
-        markRead: 'Mark read ✓',
-        noAlerts: 'No new alerts right now.',
-        oddsTitle: 'Odds Format (DEC / US / UK)',
-      };
-
   const dropdownMenus: Record<
     DropdownGroup,
     { label: string; isActive: boolean; items: { tab: ActiveTab; title: string; sub: string; badge?: string }[] }
@@ -278,9 +201,7 @@ export function Header({
         {
           tab: 'learn',
           title: t.guides,
-          sub: isBg
-            ? 'Методология: Bivariate Poisson, No-Vig & Kelly'
-            : 'Methodology: Bivariate Poisson, No-Vig & Kelly',
+          sub: t.guidesSub,
         },
       ],
     },
@@ -693,7 +614,7 @@ export function Header({
                   />
                 </svg>
                 <span className="hidden md:inline tracking-tight font-bold">
-                  {isBg ? 'Вход / Регистрация' : 'Join Oddspira'}
+                  {t.joinCta}
                 </span>
               </button>
             )}

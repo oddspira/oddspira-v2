@@ -15,6 +15,7 @@ import {
   OddsPulseDirection,
   PriceGaugeBookieChecker,
 } from './QuantTelemetryWidgets';
+import { getHomeI18n } from '../utils/homeI18n';
 
 interface HeroShowcaseProps {
   language: Language;
@@ -84,7 +85,8 @@ export function HeroShowcase({
   onAnalyzeMatch,
   radarSync = null,
 }: HeroShowcaseProps) {
-  const isBg = language === 'bg';
+  const homeI18n = getHomeI18n(language);
+  const hi = homeI18n.hero;
   const { formatOdds } = useOddsFormat();
   const [radarItems, setRadarItems] = useState<RadarMatchItem[]>([]);
   const [recapSnap, setRecapSnap] = useState<LiveRecapSnapshot | null>(null);
@@ -267,27 +269,14 @@ export function HeroShowcase({
   const heroRadarEyebrow = useMemo(() => {
     const windowTag =
       radarMetrics.dayFilter === 'today'
-        ? isBg
-          ? 'ДНЕС'
-          : 'TODAY'
+        ? hi.todayTag
         : radarMetrics.dayFilter === 'tomorrow'
-        ? isBg
-          ? 'УТРЕ'
-          : 'TOMORROW'
-        : '48H RADAR';
-    const marketTagMap: Record<string, string> = {
-      over25: 'OVER 2.5',
-      btts: 'BTTS YES',
-      dataTraps: 'DATA TRAPS',
-      topEv: 'TOP +EV',
-      watchlist: 'WATCHLIST',
-      firstHalf: '1H GOAL',
-      corners: 'CORNERS 9.5+',
-      dropping: 'DROPPING ODDS',
-      winStreak: 'WIN STREAK',
-    };
-    return `${windowTag} · ${marketTagMap[radarMetrics.activeTab] || 'OVER 2.5'}`;
-  }, [radarMetrics.dayFilter, radarMetrics.activeTab, isBg]);
+        ? hi.tomorrowTag
+        : hi.radar48hTag;
+    const marketTag =
+      hi.marketTags[radarMetrics.activeTab as keyof typeof hi.marketTags] || hi.marketTags.over25;
+    return `${windowTag} · ${marketTag}`;
+  }, [radarMetrics.dayFilter, radarMetrics.activeTab, hi]);
 
   // Ranked pool for interactive Oddspira X-Ray broadcast stage (strictly upcoming pre-match fixtures)
   const xrayCandidates = useMemo(() => {
@@ -382,23 +371,12 @@ export function HeroShowcase({
 
   // Sync Card 2 badge & period label distinctly from the cumulative 1,428 all-time audit banner below
   const is7dRecap = Boolean(recapSnap?.is24hWindow);
-  const recapEyebrow = is7dRecap
-    ? isBg
-      ? 'ВЕРИФИЦИРАН АРХИВ · ПОСЛЕДНИ 7 ДНИ'
-      : 'VERIFIED ARCHIVE · LAST 7 DAYS'
-    : isBg
-    ? 'ВЕРИФИЦИРАН АРХИВ · SHA-256'
-    : 'VERIFIED ARCHIVE · SHA-256';
-  const recapPeriodBadge = is7dRecap
-    ? isBg
-      ? `ПОСЛЕДНИ 7 ДНИ · ${recapTotal} прикл.`
-      : `LAST 7 DAYS · ${recapTotal} FT`
-    : recapTotal > 0
-    ? isBg
-      ? `ПОСЛЕДНИ 7 ДНИ · ${recapTotal} прикл.`
-      : `LAST 7 DAYS · ${recapTotal} FT`
-    : 'SHA-256';
-  const recapHeading = isBg ? 'Верифициран Архив' : 'Verified Ledger';
+  const recapEyebrow = is7dRecap ? hi.verifiedArchiveLast7d : hi.verifiedArchiveSha;
+  const recapPeriodBadge =
+    is7dRecap || recapTotal > 0
+      ? `${hi.last7DaysWord} · ${recapTotal} ${hi.settledShort}`
+      : 'SHA-256';
+  const recapHeading = hi.verifiedLedger;
 
   // Reset custom bookie check whenever switching fixture
   const activeXrayId = activeXray?.item.id || '';
@@ -429,7 +407,7 @@ export function HeroShowcase({
   const xrayActivePulse: OddsPulseDirection = activeXray
     ? xrayPulseMap[activeXray.item.id] ?? null
     : null;
-  const xrayMarketLabel = isBg ? 'Над 2.5 Гола' : 'Over 2.5 Goals';
+  const xrayMarketLabel = homeI18n.header.over25Label;
 
   return (
     <section className="relative z-10 overflow-hidden border-b border-[#182633] bg-[#08131A]/95 py-3.5 sm:py-4 lg:py-4">
@@ -497,7 +475,7 @@ export function HeroShowcase({
                 {/* 1. Control Bar: Title + Manual Fixture Switcher (100% User-Controlled) */}
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#94a3b8] whitespace-nowrap">
-                    ODDSPIRA X-RAY · {isBg ? 'ЖИВ ФИЛТЪР' : 'LIVE FILTER'}
+                    ODDSPIRA X-RAY · {hi.xrayLiveFilter}
                   </span>
 
                   <div className="flex items-center gap-2 shrink-0">
@@ -513,7 +491,7 @@ export function HeroShowcase({
                         }}
                         className="text-[10px] font-mono font-bold text-[#2EE59D] hover:text-[#26c988] transition-colors cursor-pointer whitespace-nowrap"
                       >
-                        {isBg ? 'Анализ →' : 'Inspect Match →'}
+                        {hi.inspectMatch}
                       </button>
                     )}
 
@@ -522,7 +500,7 @@ export function HeroShowcase({
                         type="button"
                         onClick={() => setXrayIndex((prev) => (prev + 1) % xrayCandidates.length)}
                         className="px-2 py-0.5 rounded-md bg-[#0E2130] hover:bg-[#153146] border border-[#1E3648] text-[10px] font-mono font-bold text-[#cbd5e1] hover:text-white transition-colors cursor-pointer tabular-nums whitespace-nowrap"
-                        title={isBg ? 'Следващ мач от радара' : 'Next live radar match'}
+                        title={hi.nextRadarMatch}
                       >
                         {(xrayIndex % xrayCandidates.length) + 1}/{xrayCandidates.length} ›
                       </button>
@@ -624,7 +602,7 @@ export function HeroShowcase({
                     <div className="space-y-1.5 pt-1.5 border-t border-white/8 font-mono tabular-nums">
                       <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
                         <span className="text-[#F5B942] font-bold truncate">
-                          {isBg ? 'Серия L10:' : 'L10 Streak:'}{' '}
+                          {hi.l10Streak}{' '}
                           <strong className="font-black">
                             {activeXray.stat.hits}/10 ({activeXray.stat.hitRatePct}%)
                           </strong>
@@ -633,7 +611,7 @@ export function HeroShowcase({
                           vs
                         </span>
                         <span className="text-[#2EE59D] font-bold text-right truncate">
-                          {isBg ? 'Poisson:' : 'Poisson:'}{' '}
+                          {hi.poisson}{' '}
                           <strong className="font-black">
                             {activeXray.unified.modelProbPct.toFixed(1)}%
                           </strong>
@@ -690,41 +668,29 @@ export function HeroShowcase({
                     {/* 6. Slim 1-Line Final Verdict Indicator (py-1.5 text-xs) */}
                     {xrayIsSuspicious ? (
                       <div className="rounded-lg px-2.5 py-1.5 bg-[#122433] border border-[#243B4D] text-xs font-mono font-bold text-[#cbd5e1] truncate tabular-nums">
-                        {isBg
-                          ? 'Провери линията · Нестандартно разминаване'
-                          : 'Check Line · Unusual market discrepancy'}
+                        {hi.checkLineVerdict}
                       </div>
                     ) : xrayIsNegativeEv ? (
                       <div className="rounded-lg px-2.5 py-1.5 bg-[#F5B942]/12 border border-[#F5B942]/45 text-xs font-mono font-bold text-[#F5B942] truncate tabular-nums">
-                        {isBg
-                          ? `⚠ КАПАН В ЦЕНАТА · Пропусни (${formatOdds(
-                              xrayEffectiveOdds
-                            )} < Fair ${formatOdds(xrayFairOdds)})`
-                          : `⚠ DATA TRAP · Skip (${formatOdds(
-                              xrayEffectiveOdds
-                            )} < Fair ${formatOdds(xrayFairOdds)})`}
+                        {`${hi.dataTrapSkipPrefix} (${formatOdds(
+                          xrayEffectiveOdds
+                        )} < Fair ${formatOdds(xrayFairOdds)})`}
                       </div>
                     ) : xrayIsPositiveEv ? (
                       <div className="rounded-lg px-2.5 py-1.5 bg-[#2EE59D]/12 border border-[#2EE59D]/45 text-xs font-mono font-bold text-[#2EE59D] truncate tabular-nums">
-                        {isBg
-                          ? `✓ +EV СТОЙНОСТ (+${xrayEffectiveEvPct.toFixed(
-                              1
-                            )}%) · Над реалния ${formatOdds(xrayFairOdds)}`
-                          : `✓ +EV VALUE (+${xrayEffectiveEvPct.toFixed(
-                              1
-                            )}%) · Above fair ${formatOdds(xrayFairOdds)}`}
+                        {`${hi.valueVerdictPrefix} (+${xrayEffectiveEvPct.toFixed(
+                          1
+                        )}%) · ${hi.aboveFairWord} ${formatOdds(xrayFairOdds)}`}
                       </div>
                     ) : (
                       <div className="rounded-lg px-2.5 py-1.5 bg-[#122433] border border-[#243B4D] text-xs font-mono font-bold text-[#cbd5e1] truncate tabular-nums">
-                        {isBg
-                          ? `Справедлива цена (0.0% EV) · Fair ${formatOdds(xrayFairOdds)}`
-                          : `Fair Price (0.0% EV) · Fair ${formatOdds(xrayFairOdds)}`}
+                        {`${hi.fairPriceVerdict} (0.0% EV) · Fair ${formatOdds(xrayFairOdds)}`}
                       </div>
                     )}
                   </>
                 ) : (
                   <div className="py-10 text-center text-xs font-mono text-[#8FA3B8]">
-                    {isBg ? 'Зареждане на живи X-Ray данни...' : 'Syncing live X-Ray telemetry...'}
+                    {hi.syncingXray}
                   </div>
                 )}
               </div>
@@ -754,26 +720,24 @@ export function HeroShowcase({
             <div className="flex items-center gap-2 text-xs sm:text-[13px] font-mono tabular-nums min-w-0">
               <span className="inline-flex rounded-full h-2 w-2 bg-[#2EE59D] shrink-0" aria-hidden="true" />
               <span className="text-[#F8FAFC] font-bold truncate">
-                {radarMetrics.fixturesCount} {isBg ? 'Мача' : 'Fixtures'}
+                {radarMetrics.fixturesCount} {hi.fixturesWord}
               </span>
               <span className="text-[#475569] shrink-0" aria-hidden="true">
                 ·
               </span>
               <span className="text-[#F5B942] font-bold truncate">
-                {radarMetrics.trapsCount} Data Traps
+                {radarMetrics.trapsCount} {hi.dataTrapsWord}
               </span>
             </div>
 
             <div className="pt-1.5 border-t border-white/10 flex items-center justify-between text-[11px] font-mono tabular-nums">
               <span className="text-[#8FA3B8] truncate">
-                {isBg ? 'Топ валиден Edge' : 'Highest Valid Edge'}
+                {hi.highestValidEdge}
               </span>
               <span className="font-black text-[#2EE59D] shrink-0">
                 {radarMetrics.topEvPct !== null
                   ? `+${radarMetrics.topEvPct.toFixed(1)}% EV`
-                  : isBg
-                  ? 'Сканиране...'
-                  : 'Scanning...'}
+                  : hi.scanning}
               </span>
             </div>
           </SpotlightCard>
@@ -798,11 +762,15 @@ export function HeroShowcase({
             <div className="flex items-center justify-between gap-2 text-xs sm:text-[13px] font-mono tabular-nums">
               {recapTotal > 0 ? (
                 <div className="flex items-center gap-1.5 min-w-0">
-                  <span className="text-[#2EE59D] font-black">{recapWon} HIT</span>
+                  <span className="text-[#2EE59D] font-black">
+                    {recapWon} {hi.hitWord}
+                  </span>
                   <span className="text-[#475569]" aria-hidden="true">
                     ·
                   </span>
-                  <span className="text-[#F5B942] font-black">{recapLost} MISS</span>
+                  <span className="text-[#F5B942] font-black">
+                    {recapLost} {hi.missWord}
+                  </span>
                   <span className="text-[#475569]" aria-hidden="true">
                     ·
                   </span>
@@ -864,13 +832,7 @@ export function HeroShowcase({
                   </span>
                 )}
                 <span className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#2EE59D] shrink-0">
-                  {topMatchOfDay?.status === 'LIVE'
-                    ? isBg
-                      ? 'LIVE МАЧ'
-                      : 'LIVE MATCH'
-                    : isBg
-                    ? 'LIVE МАЧ · ТОП'
-                    : 'LIVE MATCH · TOP'}
+                  {topMatchOfDay?.status === 'LIVE' ? hi.liveMatchTag : hi.liveMatchTopTag}
                 </span>
                 {topMatchOfDay && (
                   <span className="text-[10px] text-[#8FA3B8] truncate">
@@ -960,7 +922,7 @@ export function HeroShowcase({
                   : 'Poisson · Dixon-Coles'}
               </span>
               <span className="font-bold text-[#2EE59D] group-hover:text-[#26c988] whitespace-nowrap shrink-0 transition-transform group-hover:translate-x-0.5">
-                {isBg ? 'Анализирай →' : 'Analyze →'}
+                {hi.analyzeCta}
               </span>
             </div>
           </SpotlightCard>

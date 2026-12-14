@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, X } from 'lucide-react';
 import { Language } from '../types';
+import { getHomeI18n } from '../utils/homeI18n';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -182,6 +183,7 @@ export const PWAInstallButton: React.FC<{
   if (isInstalled) return null;
 
   const isBg = language === 'bg';
+  const installLabel = getHomeI18n(language).audit.installAppLabel;
 
   const handleClick = async () => {
     if (deferredPrompt) {
@@ -199,10 +201,10 @@ export const PWAInstallButton: React.FC<{
           type="button"
           onClick={handleClick}
           className="hidden md:inline-flex items-center justify-center gap-1.5 px-3.5 py-3 rounded-xl font-mono text-xs font-semibold text-[#2EE59D] bg-[#0B1E24] hover:bg-[#102B31] border border-[#2EE59D]/45 transition-colors cursor-pointer whitespace-nowrap"
-          title={isBg ? 'Инсталирай Oddspira като приложение' : 'Install Oddspira App'}
+          title={installLabel}
         >
           <Download className="w-3.5 h-3.5 shrink-0" />
-          <span>{isBg ? 'Install App' : 'Install App'}</span>
+          <span>{installLabel}</span>
         </button>
         <InstallGuideModal
           open={showGuide}
@@ -222,10 +224,10 @@ export const PWAInstallButton: React.FC<{
         className={`inline-flex items-center gap-1.5 rounded-lg border border-[#2EE59D]/40 bg-[#0d2224] hover:bg-[#123134] text-[#2EE59D] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap ${
           compact ? 'px-2 py-1.5 text-[10px]' : 'px-3 py-1.5 text-[11px]'
         }`}
-        title={isBg ? 'Инсталирай Oddspira като приложение' : 'Install Oddspira App'}
+        title={installLabel}
       >
         <Download className="w-3.5 h-3.5 shrink-0" />
-        <span>{isBg ? 'Инсталирай' : 'Install App'}</span>
+        <span>{installLabel}</span>
       </button>
     );
   }
@@ -278,6 +280,8 @@ export const MobilePWAInstallBanner: React.FC<{ language?: Language }> = ({
   if (isInstalled || dismissed) return null;
 
   const isBg = language === 'bg';
+  const homeI18n = getHomeI18n(language);
+  const installLabel = homeI18n.audit.installAppLabel;
 
   const handleDismiss = () => {
     setDismissed(true);
@@ -300,7 +304,7 @@ export const MobilePWAInstallBanner: React.FC<{ language?: Language }> = ({
     <>
       <div
         role="region"
-        aria-label={isBg ? 'Инсталиране на Oddspira App' : 'Install Oddspira App'}
+        aria-label={installLabel}
         className="md:hidden relative z-30 bg-[#0A1822]/95 border-b border-[#1A3142] px-3 py-2"
       >
         <div className="flex items-center justify-between gap-2 max-w-[1440px] mx-auto">
@@ -316,7 +320,7 @@ export const MobilePWAInstallBanner: React.FC<{ language?: Language }> = ({
               <strong className="font-bold text-[#F8FAFC]">Oddspira App</strong>{' '}
               <span className="text-[#475569]">·</span>{' '}
               <span className="text-[#cbd5e1]">
-                {isBg ? 'Бърз Радар & Известия' : 'Fast Radar & Alerts'}
+                {homeI18n.header.radar} &amp; +EV
               </span>
             </span>
           </div>
@@ -327,7 +331,7 @@ export const MobilePWAInstallBanner: React.FC<{ language?: Language }> = ({
               onClick={handleInstall}
               className="px-2.5 py-1 rounded-lg bg-[#2EE59D] hover:bg-[#26c988] text-[#08131A] text-[11px] font-mono font-bold transition-colors cursor-pointer whitespace-nowrap"
             >
-              {isBg ? 'Инсталирай' : 'Install'}
+              {installLabel}
             </button>
             <button
               type="button"

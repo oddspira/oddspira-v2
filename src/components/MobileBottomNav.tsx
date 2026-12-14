@@ -1,6 +1,7 @@
 import React from 'react';
 import { Radar, Tv, Cpu, ShieldCheck, Wallet } from 'lucide-react';
 import { ActiveTab, Language } from '../types';
+import { getHomeI18n } from '../utils/homeI18n';
 
 interface MobileBottomNavProps {
   activeTab: ActiveTab;
@@ -13,7 +14,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   setActiveTab,
   language,
 }) => {
-  const isBg = language === 'bg';
+  const h = getHomeI18n(language).header;
 
   const items: Array<{
     id: string;
@@ -24,21 +25,21 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   }> = [
     {
       id: 'radar',
-      label: isBg ? 'Радар' : 'Radar',
+      label: h.mobRadar,
       targetTab: 'radar-48h',
       isActive: activeTab === 'radar-48h' || activeTab === 'dropping-odds',
       Icon: Radar,
     },
     {
       id: 'matches',
-      label: isBg ? 'Мачове' : 'Matches',
+      label: h.mobMatches,
       targetTab: 'live',
       isActive: activeTab === 'live' || activeTab === 'matches' || activeTab === 'competitions',
       Icon: Tv,
     },
     {
       id: 'terminal',
-      label: isBg ? 'Терминал' : 'Terminal',
+      label: h.mobTerminal,
       targetTab: 'analysis',
       isActive:
         activeTab === 'analysis' ||
@@ -49,14 +50,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     },
     {
       id: 'verified',
-      label: isBg ? 'Одит' : 'Verified',
+      label: h.mobVerified,
       targetTab: 'recap',
       isActive: activeTab === 'recap' || activeTab === 'vip',
       Icon: ShieldCheck,
     },
     {
       id: 'bets',
-      label: isBg ? 'Залози' : 'Bets',
+      label: h.mobBets,
       targetTab: 'bets',
       isActive: activeTab === 'bets' || activeTab === 'bankroll',
       Icon: Wallet,
@@ -65,7 +66,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 
   return (
     <nav
-      aria-label={isBg ? 'Мобилна навигация' : 'Mobile Navigation'}
+      aria-label={h.mobNavAria}
       className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[#08131A]/95 backdrop-blur-md border-t border-white/10 shadow-[0_-8px_28px_rgba(0,0,0,0.65)]"
       style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >

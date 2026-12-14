@@ -2,6 +2,7 @@ import React, { useId, useMemo } from 'react';
 import { Language } from '../types';
 import { calculateKellyStake, computePoissonMatrix } from '../utils/mathModels';
 import { useOddsFormat } from '../utils/oddsFormat';
+import { getHomeI18n } from '../utils/homeI18n';
 
 export interface OddsHistoryPoint {
   odds: number;
@@ -20,6 +21,7 @@ interface OddsSparklineProps {
   height?: number;
   pulse?: OddsPulseDirection;
   isBg?: boolean;
+  language?: Language;
   className?: string;
 }
 
@@ -30,9 +32,11 @@ export const OddsSparkline: React.FC<OddsSparklineProps> = ({
   height = 20,
   pulse = null,
   isBg = false,
+  language,
   className = '',
 }) => {
   const gradId = useId().replace(/:/g, '');
+  const ti = getHomeI18n(language ?? (isBg ? 'bg' : 'en')).telemetry;
 
   const points = useMemo(() => {
     const valid = Array.isArray(history)
@@ -112,9 +116,7 @@ export const OddsSparkline: React.FC<OddsSparklineProps> = ({
     };
   }, [points, width, height, innerW, innerH]);
 
-  const tooltip = isBg
-    ? `История (${points.length} тика): ${firstOdds.toFixed(2)} → ${lastOdds.toFixed(2)}`
-    : `Real odds history (${points.length} ticks): ${firstOdds.toFixed(2)} → ${lastOdds.toFixed(2)}`;
+  const tooltip = `${ti.oddsHistoryLabel} (${points.length} ${ti.ticksWord}): ${firstOdds.toFixed(2)} → ${lastOdds.toFixed(2)}`;
 
   return (
     <span
@@ -185,7 +187,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
   oddsHistory,
   marketLabel,
 }) => {
-  const isBg = language === 'bg';
+  const ti = getHomeI18n(language).telemetry;
   const { formatOdds } = useOddsFormat();
 
   const safeProbPct = Math.min(95, Math.max(5, modelProbPct));
@@ -254,7 +256,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
         <div className="flex items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
           <div className="flex items-center gap-1.5 min-w-0">
             <span className="uppercase tracking-wider text-[#94a3b8] font-bold truncate">
-              {isBg ? 'ЦЕНОМЕР · ТВОЯТ БУКМЕЙКЪР' : 'PRICE GAUGE · YOUR BOOKIE'}
+              {ti.priceGaugeYourBookie}
             </span>
           </div>
 
@@ -266,7 +268,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
                 width={48}
                 height={16}
                 pulse={!isModified ? pulse : null}
-                isBg={isBg}
+                language={language}
               />
             )}
             <span
@@ -292,7 +294,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
                   onResetOdds();
                 }}
                 className="text-[10px] font-mono font-bold text-[#94a3b8] hover:text-[#2EE59D] underline decoration-dotted cursor-pointer transition-colors"
-                title={isBg ? 'Върни пазарния коефициент' : 'Reset to live market odds'}
+                title={ti.resetToMarketTitle}
               >
                 ↺
               </button>
@@ -306,7 +308,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
             <button
               type="button"
               onClick={(e) => stepOdds(-0.05, e)}
-              aria-label={isBg ? 'Намали коефициента с 0.05' : 'Decrease bookmaker odds by 0.05'}
+              aria-label={ti.decreaseOddsAria}
               className="w-7 h-7 rounded-lg bg-[#0D1E2B] hover:bg-[#142D40] border border-[#1E3648] text-xs font-mono font-black text-[#F8FAFC] hover:text-[#F5B942] transition-colors cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
             >
               −
@@ -368,7 +370,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
                 step={0.01}
                 value={clampedSliderVal}
                 onChange={(e) => onChangeCustomOdds(Number(parseFloat(e.target.value).toFixed(2)))}
-                aria-label={isBg ? 'Провери твоя букмейкър' : 'Check your bookmaker odds'}
+                aria-label={ti.bookieOddsAria}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-30"
               />
             </div>
@@ -376,7 +378,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
             <button
               type="button"
               onClick={(e) => stepOdds(0.05, e)}
-              aria-label={isBg ? 'Увеличи коефициента с 0.05' : 'Increase bookmaker odds by 0.05'}
+              aria-label={ti.increaseOddsAria}
               className="w-7 h-7 rounded-lg bg-[#0D1E2B] hover:bg-[#142D40] border border-[#1E3648] text-xs font-mono font-black text-[#F8FAFC] hover:text-[#2EE59D] transition-colors cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
             >
               +
@@ -384,9 +386,9 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
           </div>
 
           <div className="flex items-center justify-between text-[9px] font-mono tabular-nums text-[#8FA3B8] px-8">
-            <span className="text-[#F5B942]/90">{isBg ? '−EV Капан' : '−EV Trap'}</span>
+            <span className="text-[#F5B942]/90">{ti.negEvTrap}</span>
             <span className="text-[#F8FAFC] font-bold">FAIR {formatOdds(fairOdds)}</span>
-            <span className="text-[#2EE59D]/90">{isBg ? '+EV Стойност' : '+EV Value'}</span>
+            <span className="text-[#2EE59D]/90">{ti.posEvValue}</span>
           </div>
         </div>
 
@@ -394,7 +396,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
         <div className="grid grid-cols-3 gap-1.5 rounded-lg bg-[#08131A]/80 border border-white/8 px-2.5 py-1.5 text-[10px] font-mono tabular-nums">
           <div>
             <span className="text-[#8FA3B8] block leading-tight text-[9px]">
-              {isBg ? 'Реален Fair' : 'Fair No-Vig'}
+              {ti.fairNoVig}
             </span>
             <span className="text-xs font-black text-[#F8FAFC] leading-tight">
               {formatOdds(fairOdds)}
@@ -402,7 +404,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
           </div>
           <div className="text-center border-x border-white/8 px-1">
             <span className="text-[#8FA3B8] block leading-tight text-[9px]">
-              {isBg ? 'Очакван EV' : 'Expected EV'}
+              {ti.expectedEv}
             </span>
             <span
               className={`text-xs font-black leading-tight ${
@@ -422,9 +424,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
             >
               {quarterKellyPct > 0
                 ? `${quarterKellyPct.toFixed(2)}%`
-                : isBg
-                ? '0.00% (Пас)'
-                : '0.00% (Skip)'}
+                : `0.00% (${ti.skipWord})`}
             </span>
           </div>
         </div>
@@ -441,7 +441,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
       <div className="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono tabular-nums">
         <div className="flex items-center gap-2 min-w-0">
           <span className="uppercase tracking-wider text-[#94a3b8] font-bold">
-            {isBg ? 'ЦЕНОМЕР · FAIR PRICE' : 'PRICE GAUGE · FAIR PRICE'}
+            {ti.priceGaugeFairPrice}
           </span>
           {marketLabel && (
             <span className="text-[#2EE59D] font-semibold truncate">{marketLabel}</span>
@@ -456,7 +456,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
               width={56}
               height={18}
               pulse={!isModified ? pulse : null}
-              isBg={isBg}
+              language={language}
             />
           )}
           <span
@@ -517,11 +517,11 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
 
         {/* Clean Unboxed Scale Labels */}
         <div className="flex items-center justify-between text-[9px] font-mono tabular-nums text-[#8FA3B8]">
-          <span className="text-[#F5B942]/90">{isBg ? '−EV Капан' : '−EV Trap'}</span>
+          <span className="text-[#F5B942]/90">{ti.negEvTrap}</span>
           <span className="text-[#F8FAFC] font-bold">
             FAIR {formatOdds(fairOdds)}
           </span>
-          <span className="text-[#2EE59D]/90">{isBg ? '+EV Стойност' : '+EV Value'}</span>
+          <span className="text-[#2EE59D]/90">{ti.posEvValue}</span>
         </div>
       </div>
 
@@ -529,7 +529,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
       <div className="pt-2 border-t border-white/8 space-y-2">
         <div className="flex items-center justify-between gap-2 text-[10px] font-mono">
           <span className="text-[#cbd5e1] font-bold">
-            {isBg ? 'Провери твоя букмейкър' : 'Check Your Bookie'}
+            {ti.checkYourBookie}
           </span>
 
           <div className="flex items-center gap-2 tabular-nums">
@@ -558,7 +558,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
                 }}
                 className="text-[10px] font-mono font-bold text-[#94a3b8] hover:text-[#2EE59D] underline decoration-dotted cursor-pointer transition-colors"
               >
-                {isBg ? `Пазар (${formatOdds(marketOdds)})` : `Reset (${formatOdds(marketOdds)})`}
+                {`${ti.resetOdds} (${formatOdds(marketOdds)})`}
               </button>
             )}
           </div>
@@ -568,7 +568,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
           <button
             type="button"
             onClick={(e) => stepOdds(-0.05, e)}
-            aria-label={isBg ? 'Намали коефициента с 0.05' : 'Decrease bookmaker odds by 0.05'}
+            aria-label={ti.decreaseOddsAria}
             className="w-8 h-8 rounded-lg bg-[#0D1E2B] hover:bg-[#142D40] border border-[#1E3648] text-sm font-mono font-black text-[#F8FAFC] hover:text-[#F5B942] transition-colors cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
           >
             −
@@ -581,14 +581,14 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
             step={0.01}
             value={clampedSliderVal}
             onChange={(e) => onChangeCustomOdds(Number(parseFloat(e.target.value).toFixed(2)))}
-            aria-label={isBg ? 'Коефициент при твоя букмейкър' : 'Your bookmaker decimal odds'}
+            aria-label={ti.bookieOddsAria}
             className="flex-1 h-1.5 rounded-full appearance-none bg-[#122636] accent-[#2EE59D] cursor-pointer min-w-0"
           />
 
           <button
             type="button"
             onClick={(e) => stepOdds(0.05, e)}
-            aria-label={isBg ? 'Увеличи коефициента с 0.05' : 'Increase bookmaker odds by 0.05'}
+            aria-label={ti.increaseOddsAria}
             className="w-8 h-8 rounded-lg bg-[#0D1E2B] hover:bg-[#142D40] border border-[#1E3648] text-sm font-mono font-black text-[#F8FAFC] hover:text-[#2EE59D] transition-colors cursor-pointer flex items-center justify-center shrink-0 active:scale-95"
           >
             +
@@ -598,11 +598,11 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
         {/* Real-Time Recalculated Telemetry Strip: EV % + 0.25x Kelly % */}
         <div className="grid grid-cols-3 gap-2 pt-1 text-[10px] font-mono tabular-nums">
           <div>
-            <span className="text-[#8FA3B8] block">{isBg ? 'Реален Fair' : 'Fair No-Vig'}</span>
+            <span className="text-[#8FA3B8] block">{ti.fairNoVig}</span>
             <span className="text-xs font-black text-[#F8FAFC]">{formatOdds(fairOdds)}</span>
           </div>
           <div className="text-center">
-            <span className="text-[#8FA3B8] block">{isBg ? 'Очакван EV' : 'Live EV %'}</span>
+            <span className="text-[#8FA3B8] block">{ti.liveEvPct}</span>
             <span
               className={`text-xs font-black ${
                 isPositive ? 'text-[#2EE59D]' : isNegative ? 'text-[#F5B942]' : 'text-[#cbd5e1]'
@@ -621,9 +621,7 @@ export const PriceGaugeBookieChecker: React.FC<PriceGaugeBookieCheckerProps> = (
             >
               {quarterKellyPct > 0
                 ? `${quarterKellyPct.toFixed(2)}%`
-                : isBg
-                ? '0.00% (Пас)'
-                : '0.00% (Skip)'}
+                : `0.00% (${ti.skipWord})`}
             </span>
           </div>
         </div>
@@ -656,7 +654,7 @@ export const ScorelineHeatmapXRay: React.FC<ScorelineHeatmapXRayProps> = ({
   recentMatchesPreview,
   language,
 }) => {
-  const isBg = language === 'bg';
+  const ti = getHomeI18n(language).telemetry;
 
   const poisson = useMemo(() => {
     const safeH = Math.min(3.4, Math.max(0.4, homeXg || 1.35));
@@ -784,7 +782,7 @@ export const ScorelineHeatmapXRay: React.FC<ScorelineHeatmapXRayProps> = ({
       {/* Top Scorelines + Compact 1X2 / Over 2.5 / BTTS Model Summary */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[10px] font-mono tabular-nums text-[#94a3b8] pt-1 border-t border-white/8">
         <span>
-          {isBg ? 'Топ резултати:' : 'Top Scores:'}{' '}
+          {ti.topScores}{' '}
           <strong className="text-[#2EE59D]">
             {poisson.mostLikelyScores
               .slice(0, 3)
@@ -806,7 +804,7 @@ export const ScorelineHeatmapXRay: React.FC<ScorelineHeatmapXRayProps> = ({
       {((homeFormL5 && homeFormL5.length > 0) || (awayFormL5 && awayFormL5.length > 0)) && (
         <div className="pt-2 border-t border-white/8 space-y-1.5">
           <div className="text-[9px] font-mono font-bold uppercase tracking-wider text-[#8FA3B8]">
-            {isBg ? 'Форма L5 (Последни 5 FT мача)' : 'Team L5 Form (Last 5 FT Matches)'}
+            {ti.teamL5Form}
           </div>
           {renderFormRow(homeTeam, homeFormL5)}
           {renderFormRow(awayTeam, awayFormL5)}
@@ -816,7 +814,7 @@ export const ScorelineHeatmapXRay: React.FC<ScorelineHeatmapXRayProps> = ({
       {/* Optional compact recent FT preview line */}
       {recentMatchesPreview && recentMatchesPreview.length > 0 && (
         <div className="text-[10px] font-mono text-[#64748B] truncate" title={recentMatchesPreview.join(' · ')}>
-          {isBg ? 'Последни FT:' : 'Recent FT:'} {recentMatchesPreview.slice(0, 3).join(' · ')}
+          {ti.recentFt} {recentMatchesPreview.slice(0, 3).join(' · ')}
         </div>
       )}
     </div>

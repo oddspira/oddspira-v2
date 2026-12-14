@@ -15,6 +15,7 @@ import {
   PriceGaugeBookieChecker,
   ScorelineHeatmapXRay,
 } from './QuantTelemetryWidgets';
+import { getHomeI18n } from '../utils/homeI18n';
 
 export type RadarTabKey =
   | 'over25'
@@ -560,99 +561,7 @@ export function QuickRadar48h({
   }, []);
 
   const isBg = language === 'bg';
-
-  const copy = useMemo(() => {
-    if (language === 'bg') {
-      return {
-        badge: '48-ЧАСОВ БЪРЗ РАДАР • LIVE API-FOOTBALL ТЕЛЕМЕТРИЯ',
-        title: 'Топ Отбори & Статистически Серии (Следващите 48 Часа)',
-        subtitle:
-          'Сканирай предстоящите мачове по реални L10 серии (Домакин 5 + Гост 5), единен Bivariate Poisson модел и автоматичен Data Trap детектор.',
-        all48h: 'Всички 48ч',
-        today: 'Днес',
-        tomorrow: 'Утре',
-        todayBadge: 'Днес',
-        tomorrowBadge: 'Утре',
-        avgGoalsLabel: 'Ср. Гола',
-        avg1HLabel: 'Ср. 1-во Пол.',
-        avgCornersLabel: 'Ср. Корнери',
-        poissonLabel: 'Poisson Модел',
-        oddsLabel: 'Коеф.',
-        addToSlip: '+ Във Фиша',
-        addedToSlip: '✓ Добавено',
-        details: 'Детайли',
-        showMore: 'Покажи още мачове от радара',
-        showTop5: 'Свий до Топ 5 мача',
-        openFullScanner: 'Пълен Live +EV Скенер →',
-        last10Label: 'Последни 10 мача (API-Football FT):',
-        dataTrapExplain:
-          'DATA TRAP филтър: маркира мачове с висока сурова серия (≥70%), при които Bivariate Poisson моделът показва по-ниска реална вероятност или отрицателен EV.',
-        watchlistEmptyTitle: 'Няма запазени мачове в Watchlist',
-        watchlistEmptyDesc:
-          'Натисни звездичката ☆ на всеки мач в Радара или в На живо (/live), за да го следиш тук без регистрация.',
-        watchlistEmptyBtn: 'Обратно към Над 2.5',
-        watchAddTitle: 'Добави в Watchlist',
-        watchRemoveTitle: 'Премахни от Watchlist',
-        rawStreakShort: 'Raw L10 Серия',
-        poissonShort: 'Poisson Модел',
-        tabs: {
-          over25: { label: '⚽ Над 2.5 Гола' },
-          btts: { label: '🔥 Гол/Гол (BTTS)' },
-          topEv: { label: '💎 Топ +EV' },
-          dataTraps: { label: '⚠️ Data Traps' },
-          watchlist: { label: '★ Watchlist' },
-          firstHalf: { label: '⚡ Гол 1-во Пол.' },
-          corners: { label: '🚩 Корнери 9.5+' },
-          dropping: { label: '📉 Dropping Odds' },
-          winStreak: { label: '🛡️ Серия 1X2' },
-        },
-      };
-    }
-    return {
-      badge: '48-HOUR QUICK RADAR • LIVE API-FOOTBALL TELEMETRY',
-      title: 'Top Teams & Statistical Streaks (Next 48 Hours)',
-      subtitle:
-        'Scan upcoming fixtures ranked by real Last-10 streaks (Home L5 + Away L5), unified Bivariate Poisson probability, and automatic Data Trap detection.',
-      all48h: 'All 48h',
-      today: 'Today',
-      tomorrow: 'Tomorrow',
-      todayBadge: 'Today',
-      tomorrowBadge: 'Tomorrow',
-      avgGoalsLabel: 'Avg Goals',
-      avg1HLabel: 'Avg 1H Goals',
-      avgCornersLabel: 'Avg Corners',
-      poissonLabel: 'Poisson Model',
-      oddsLabel: 'Odds',
-      addToSlip: '+ Add to Slip',
-      addedToSlip: '✓ Added',
-      details: 'Details',
-      showMore: 'Show more radar matches',
-      showTop5: 'Collapse to Top 5',
-      openFullScanner: 'Full Live +EV Scanner →',
-      last10Label: 'Last 10 Matches (API-Football FT):',
-      dataTrapExplain:
-        'DATA TRAP filter: flags fixtures where raw historical streak is high (≥70%) while the unified Bivariate Poisson model projects lower probability or negative EV.',
-      watchlistEmptyTitle: 'No matches in your Watchlist yet',
-      watchlistEmptyDesc:
-        'Tap the ☆ star on any match in the Radar or Live Matches (/live) to track it here — saved automatically in your browser.',
-      watchlistEmptyBtn: 'Back to Over 2.5',
-      watchAddTitle: 'Add to Watchlist',
-      watchRemoveTitle: 'Remove from Watchlist',
-      rawStreakShort: 'Raw L10 Streak',
-      poissonShort: 'Poisson Model',
-      tabs: {
-        over25: { label: '⚽ Over 2.5' },
-        btts: { label: '🔥 BTTS Yes' },
-        topEv: { label: '💎 Top +EV' },
-        dataTraps: { label: '⚠️ Data Traps' },
-        watchlist: { label: '★ Watchlist' },
-        firstHalf: { label: '⚡ 1H Goal' },
-        corners: { label: '🚩 Corners 9.5+' },
-        dropping: { label: '📉 Dropping Odds' },
-        winStreak: { label: '🛡️ Win Streak' },
-      },
-    };
-  }, [language]);
+  const copy = useMemo(() => getHomeI18n(language).radar, [language]);
 
   const sourceItems: RadarMatchItem[] = useMemo(() => {
     const raw = apiRadarItems.length > 0 ? apiRadarItems : buildFallbackRadarFromMatches(matches);
@@ -904,7 +813,7 @@ export function QuickRadar48h({
             const isSelected = activeRadarTab === tKey;
             const isTrapTab = tKey === 'dataTraps';
             const isWatchTab = tKey === 'watchlist';
-            const tabMeta = copy.tabs[tKey];
+            const tabLabel = copy.tabs[tKey];
             return (
               <button
                 key={tKey}
@@ -922,7 +831,7 @@ export function QuickRadar48h({
                     : 'bg-[#0B1923] border-[#1A2E3E] text-[#cbd5e1] hover:border-[#2EE59D]/45 hover:text-white'
                 }`}
               >
-                <span>{tabMeta.label}</span>
+                <span>{tabLabel}</span>
                 {isTrapTab && trapCount > 0 && (
                   <span className="text-[10px] font-mono font-black text-[#F5B942] tabular-nums">
                     ({trapCount})
@@ -1051,33 +960,52 @@ export function QuickRadar48h({
 
             if (activeRadarTab === 'dataTraps') {
               primaryMetric = `${copy.avgGoalsLabel}: ${stat.avgGoals?.toFixed(1) || item.radar.combinedXg.toFixed(1)}`;
-              marketBadgeText = isBg ? bestTrap.marketLabelBg : bestTrap.marketLabel;
+              marketBadgeText =
+                bestTrap.marketKey === 'over25'
+                  ? copy.marketOver25
+                  : bestTrap.marketKey === 'btts'
+                  ? copy.marketBttsYes
+                  : bestTrap.marketKey === 'firstHalf'
+                  ? copy.market1HOver05
+                  : bestTrap.marketKey === 'corners'
+                  ? copy.marketCorners95
+                  : isBg
+                  ? bestTrap.marketLabelBg
+                  : bestTrap.marketLabel;
             } else if (activeRadarTab === 'over25') {
               primaryMetric = `${copy.avgGoalsLabel}: ${stat.avgGoals?.toFixed(1) || '3.1'}`;
-              marketBadgeText = isBg ? 'Над 2.5 Гола' : 'Over 2.5 Goals';
+              marketBadgeText = copy.marketOver25;
             } else if (activeRadarTab === 'btts') {
               primaryMetric = `BTTS: ${stat.hitRatePct}% · ${copy.avgGoalsLabel}: ${stat.avgGoals?.toFixed(1) || '3.0'}`;
-              marketBadgeText = isBg ? 'Гол/Гол (Да)' : 'BTTS - Yes';
+              marketBadgeText = copy.marketBttsYes;
             } else if (activeRadarTab === 'topEv' || activeRadarTab === 'watchlist') {
-              primaryMetric = `${isBg ? 'Сигнал' : 'Signal'}: ${
-                isBg ? stat.marketLabelBg || stat.marketLabel : stat.marketLabel
-              }`;
-              marketBadgeText = (isBg ? stat.marketLabelBg : stat.marketLabel) || stat.selection;
+              const rawLbl = (isBg ? stat.marketLabelBg : stat.marketLabel) || stat.selection;
+              const locLbl = /over\s*2\.5|над\s*2\.5/i.test(rawLbl)
+                ? copy.marketOver25
+                : /btts|гол\/гол/i.test(rawLbl)
+                ? copy.marketBttsYes
+                : /1h\s*over\s*0\.5|1-во\s*пол/i.test(rawLbl)
+                ? copy.market1HOver05
+                : /9\.5\s*corn|корнер/i.test(rawLbl)
+                ? copy.marketCorners95
+                : rawLbl;
+              primaryMetric = `${copy.signalLabel}: ${locLbl}`;
+              marketBadgeText = locLbl;
             } else if (activeRadarTab === 'firstHalf') {
               primaryMetric = `${copy.avg1HLabel}: ${stat.avg1HGoals?.toFixed(2) || '1.40'}`;
-              marketBadgeText = isBg ? '1-во Пол. Над 0.5' : '1H Over 0.5';
+              marketBadgeText = copy.market1HOver05;
             } else if (activeRadarTab === 'corners') {
               primaryMetric = `${copy.avgCornersLabel}: ${stat.avgCorners?.toFixed(1) || '10.4'}`;
-              marketBadgeText = isBg ? 'Над 9.5 Корнера' : 'Over 9.5 Corners';
+              marketBadgeText = copy.marketCorners95;
             } else if (activeRadarTab === 'dropping') {
-              primaryMetric = `${isBg ? 'Спад' : 'Drop'}: ${formatOdds(
+              primaryMetric = `${copy.dropLabel}: ${formatOdds(
                 stat.openingOdds || stat.odds
               )} → ${formatOdds(stat.currentOdds || stat.odds)} (-${stat.dropPct?.toFixed(1)}%)`;
               marketBadgeText = stat.marketLabel || stat.selection;
             } else if (activeRadarTab === 'winStreak') {
               primaryMetric = `${stat.favoredTeamName || item.homeTeam}: ${
                 stat.favoredWinsLast5 || 4
-              }/5 ${isBg ? 'Победи' : 'Wins'}`;
+              }/5 ${copy.winsLabel}`;
               marketBadgeText = stat.selection;
             }
 
@@ -1294,9 +1222,7 @@ export function QuickRadar48h({
                     <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5 text-[11px] font-mono text-[#94a3b8] tabular-nums">
                       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
                         <span className="whitespace-nowrap">
-                          {isBg
-                            ? `Д ${homeHits}/5 · Г ${awayHits}/5`
-                            : `H ${homeHits}/5 · A ${awayHits}/5`}
+                          {`${copy.homeShort} ${homeHits}/5 · ${copy.awayShort} ${awayHits}/5`}
                         </span>
                         <span className="text-[#475569]" aria-hidden="true">
                           ·
@@ -1392,16 +1318,12 @@ export function QuickRadar48h({
                               className={`px-1.5 py-0.5 rounded text-[10px] font-mono font-black tabular-nums border whitespace-nowrap shrink-0 ${evBadgeClass}`}
                               title={
                                 unified.isSuspiciousPrice
-                                  ? isBg
-                                    ? 'Нестандартна линия (>25% отклонение) — провери букмейкъра'
-                                    : 'Anomalous line (>25% divergence) — verify bookmaker market'
+                                  ? copy.checkLineTitle
                                   : `${evValue >= 0 ? '+' : ''}${evValue.toFixed(1)}% EV`
                               }
                             >
                               {unified.isSuspiciousPrice
-                                ? isBg
-                                  ? 'Провери'
-                                  : 'Check'
+                                ? copy.checkLineShort
                                 : `${evValue >= 0 ? '+' : ''}${evValue.toFixed(1)}%`}
                             </span>
                           </div>
@@ -1416,7 +1338,7 @@ export function QuickRadar48h({
                           width={48}
                           height={16}
                           pulse={rowPulse}
-                          isBg={isBg}
+                          language={language}
                         />
                         <span className="whitespace-nowrap text-[#94a3b8]">
                           {oddsSourceLabel}
@@ -1454,7 +1376,7 @@ export function QuickRadar48h({
                             ? 'bg-[#0C2520] border-[#2EE59D]/60 text-[#2EE59D]'
                             : 'bg-[#0F202D] hover:bg-[#162D3F] border-[#1E3342] text-[#cbd5e1] hover:text-white'
                         }`}
-                        title={isBg ? 'Отвори 5×5 X-Ray & Ценомер' : 'Toggle 5×5 X-Ray & Price Gauge'}
+                        title={copy.toggleXrayTitle}
                       >
                         X-Ray {isExpanded ? '▴' : '▾'}
                       </button>
@@ -1509,7 +1431,7 @@ export function QuickRadar48h({
                             onClick={() => onOpenMatch(item)}
                             className="text-[11px] font-mono font-bold text-[#2EE59D] hover:text-[#26c988] transition-colors cursor-pointer"
                           >
-                            {isBg ? 'Пълен анализ на мача →' : 'Open Full Match Page →'}
+                            {copy.openFullMatchPage}
                           </button>
                         </div>
                       )}
@@ -1540,15 +1462,13 @@ export function QuickRadar48h({
         <div className="flex items-center gap-2 text-xs font-mono text-[#94a3b8] tabular-nums">
           <span>
             {isLoadingApi
-              ? isBg
-                ? 'Синхронизиране на 48-часовия поток от API-Football...'
-                : 'Syncing 48-hour API-Football feed...'
-              : isBg
-              ? `Активни ${filteredAndSortedItems.length} топ мача (${
-                  dayFilter === 'today' ? 'Днес' : dayFilter === 'tomorrow' ? 'Утре' : '48ч'
-                } · API-Football v3)`
-              : `Tracking ${filteredAndSortedItems.length} fixtures (${
-                  dayFilter === 'today' ? 'Today' : dayFilter === 'tomorrow' ? 'Tomorrow' : '48h'
+              ? copy.syncingFeed
+              : `${copy.trackingPrefix} ${filteredAndSortedItems.length} ${copy.trackingSuffix} (${
+                  dayFilter === 'today'
+                    ? copy.today
+                    : dayFilter === 'tomorrow'
+                    ? copy.tomorrow
+                    : copy.window48h
                 } · API-Football v3)`}
           </span>
         </div>

@@ -5,6 +5,7 @@ import { LiveMarketPulse } from './LiveMarketPulse';
 import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
 import { SpotlightCard } from './SpotlightCard';
 import { PWAInstallButton } from './PWAInstallButton';
+import { getHomeI18n } from '../utils/homeI18n';
 
 interface TopMatchesSectionProps {
   language: Language;
@@ -69,7 +70,8 @@ export function TopMatchesSection({
     setEmailInput('');
   };
 
-  const isBg = language === 'bg';
+  const homeI18n = getHomeI18n(language);
+  const ai = homeI18n.audit;
 
   const newsletterCopy: Record<
     Language,
@@ -200,23 +202,17 @@ export function TopMatchesSection({
           <div className="space-y-2 max-w-2xl">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-[#2EE59D]/12 text-[#2EE59D] border border-[#2EE59D]/35">
-                🔒 SHA-256 VERIFIED TRACK RECORD
+                🔒 {ai.shaBadge}
               </span>
               <span className="inline-flex items-center gap-1 text-[10px] font-mono font-bold uppercase tracking-wider px-2.5 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
-                {isBg
-                  ? '✈️ TELEGRAM КАНАЛ @ODDSPIRA (ПЪЛЕН ДОСТЪП — EARLY ACCESS)'
-                  : '✈️ TELEGRAM CHANNEL @ODDSPIRA (FREE EARLY ACCESS)'}
+                ✈️ {ai.telegramBadge}
               </span>
             </div>
             <h2 className="text-base sm:text-lg font-extrabold text-[#F8FAFC] tracking-tight">
-              {isBg
-                ? 'Публичен Одит на Модела: Побеждаваме Затварящия Коефициент на Pinnacle в 83.4% от Мачовете'
-                : 'Public Verified Model Audit: Beating Pinnacle’s Closing Line (CLV) on 83.4% of Picks'}
+              {ai.title}
             </h2>
             <p className="text-xs text-[#cbd5e1] leading-relaxed">
-              {isBg
-                ? 'Всяка прогноза се заключва с предмачов SHA-256 хеш и се сравнява със затварящата линия на Pinnacle (T-0). Достъпът до платформата и автоматичния Telegram канал (@oddspira) за сигнали с >5% математически Edge и потвърдени стартови състави (T-60 Lineups) е отворен безплатно по време на Early Access.'
-                : 'Every position is locked pre-match via SHA-256 and benchmarked against Pinnacle T-0 closing odds. Access to the analytical platform and automated Telegram channel (@oddspira) for >5% EV edges and T-60 confirmed lineups is open at no cost during Early Access.'}
+              {ai.description}
             </p>
           </div>
 
@@ -225,7 +221,7 @@ export function TopMatchesSection({
               <div className="grid grid-cols-4 gap-2 font-mono text-center w-full sm:w-auto">
                 <div className="rounded-xl bg-[#0B1923] border border-white/15 px-3 py-2">
                   <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">
-                    {isBg ? 'ОБЩО ОДИТИРАНИ' : 'TOTAL AUDITED'}
+                    {ai.totalAudited}
                   </span>
                   <span className="text-base font-extrabold text-[#F8FAFC] tabular-nums">
                     {publicTgStats.stats.totalSignals}
@@ -233,7 +229,7 @@ export function TopMatchesSection({
                 </div>
                 <div className="rounded-xl bg-[#0A201B] border border-[#2EE59D]/40 px-3 py-2">
                   <span className="text-[10px] text-[#2EE59D] font-bold block">
-                    {isBg ? 'HIT' : 'HIT'}
+                    {ai.hitLabel}
                   </span>
                   <span className="text-base font-extrabold text-[#2EE59D] tabular-nums">
                     {publicTgStats.stats.wonCount}
@@ -241,7 +237,7 @@ export function TopMatchesSection({
                 </div>
                 <div className="rounded-xl bg-[#241B0B] border border-[#F5B942]/40 px-3 py-2">
                   <span className="text-[10px] text-[#F5B942] font-bold block">
-                    {isBg ? 'MISS' : 'MISS'}
+                    {ai.missLabel}
                   </span>
                   <span className="text-base font-extrabold text-[#F5B942] tabular-nums">
                     {publicTgStats.stats.lostCount}
@@ -249,7 +245,7 @@ export function TopMatchesSection({
                 </div>
                 <div className="rounded-xl bg-[#0B1923] border border-sky-500/35 px-3 py-2">
                   <span className="text-[10px] text-sky-300 font-bold block">
-                    {isBg ? 'УСПЕВАЕМОСТ' : 'WIN RATE'}
+                    {ai.winRateLabel}
                   </span>
                   <span className="text-base font-extrabold text-sky-300 tabular-nums">
                     {publicTgStats.stats.winRatePercent}%
@@ -259,21 +255,21 @@ export function TopMatchesSection({
             ) : (
               <div className="grid grid-cols-3 gap-2.5 font-mono text-center w-full sm:w-auto">
                 <div className="rounded-xl bg-[#0B1923] border border-[#2EE59D]/30 px-3 py-2">
-                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">PINNACLE CLV</span>
+                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">{ai.pinnacleClv}</span>
                   <span className="text-base font-extrabold text-[#2EE59D] tabular-nums">83.4%</span>
                 </div>
                 <div className="rounded-xl bg-[#0B1923] border border-white/10 px-3 py-2">
-                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">NET YIELD</span>
+                  <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">{ai.netYield}</span>
                   <span className="text-base font-extrabold text-[#2EE59D] tabular-nums">+9.4%</span>
                 </div>
                 <div className="rounded-xl bg-[#0B1923] border border-white/10 px-3 py-2">
                   <span className="text-[10px] text-[#94a3b8] block whitespace-nowrap">
-                    {isBg ? 'ОБЩО ОДИТИРАНИ' : 'TOTAL AUDITED'}
+                    {ai.totalAudited}
                   </span>
                   <span className="text-base font-extrabold text-[#F8FAFC] tabular-nums whitespace-nowrap">
                     1,428{' '}
                     <span className="text-[10px] font-semibold text-[#94a3b8]">
-                      {isBg ? 'мача' : 'matches'}
+                      {ai.matchesWord}
                     </span>
                   </span>
                 </div>
@@ -295,7 +291,7 @@ export function TopMatchesSection({
                 onClick={() => setActiveTab('vip')}
                 className="w-full sm:w-auto px-4 py-3 rounded-xl font-mono text-xs font-semibold text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] transition-colors cursor-pointer whitespace-nowrap"
               >
-                {isBg ? 'Виж Одита & Бота →' : 'View Audit & Bot →'}
+                {ai.viewAuditBot}
               </button>
             </div>
           </div>
@@ -427,7 +423,7 @@ export function TopMatchesSection({
                 }}
                 className="flex-1 py-2.5 rounded-xl text-xs font-semibold text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] transition-colors text-center cursor-pointer"
               >
-                {isBg ? 'Отвори Poisson Терминал →' : 'Open Poisson Terminal →'}
+                {`${homeI18n.header.terminal} · Poisson →`}
               </button>
               <button
                 type="button"

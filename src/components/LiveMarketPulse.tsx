@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActiveTab, Language, Match } from '../types';
 import { TeamBadge } from './TeamBadge';
 import { useOddsFormat } from '../utils/oddsFormat';
+import { getHomeI18n } from '../utils/homeI18n';
 
 interface LineMovementApiItem {
   key: string;
@@ -33,46 +34,56 @@ interface LiveMarketPulseProps {
   onOpenMatch?: (match: Match) => void;
 }
 
-const MARKET_LABEL_MAP: Record<string, { en: string; bg: string }> = {
-  homewin: { en: '1X2 · 1', bg: '1X2 · 1' },
-  'ft1x2.home': { en: '1X2 · 1', bg: '1X2 · 1' },
-  '1x2·1': { en: '1X2 · 1', bg: '1X2 · 1' },
-  draw: { en: '1X2 · X', bg: '1X2 · X' },
-  'ft1x2.draw': { en: '1X2 · X', bg: '1X2 · X' },
-  '1x2·x': { en: '1X2 · X', bg: '1X2 · X' },
-  awaywin: { en: '1X2 · 2', bg: '1X2 · 2' },
-  'ft1x2.away': { en: '1X2 · 2', bg: '1X2 · 2' },
-  '1x2·2': { en: '1X2 · 2', bg: '1X2 · 2' },
-  dc1x: { en: '1X', bg: '1X' },
-  dc12: { en: '12', bg: '12' },
-  dcx2: { en: 'X2', bg: 'X2' },
-  o15: { en: 'O 1.5', bg: 'Над 1.5' },
-  over15: { en: 'O 1.5', bg: 'Над 1.5' },
-  u15: { en: 'U 1.5', bg: 'Под 1.5' },
-  under15: { en: 'U 1.5', bg: 'Под 1.5' },
-  o25: { en: 'O 2.5', bg: 'Над 2.5' },
-  over25: { en: 'O 2.5', bg: 'Над 2.5' },
-  'goalsou.over25': { en: 'O 2.5', bg: 'Над 2.5' },
-  u25: { en: 'U 2.5', bg: 'Под 2.5' },
-  under25: { en: 'U 2.5', bg: 'Под 2.5' },
-  'goalsou.under25': { en: 'U 2.5', bg: 'Под 2.5' },
-  o35: { en: 'O 3.5', bg: 'Над 3.5' },
-  over35: { en: 'O 3.5', bg: 'Над 3.5' },
-  u35: { en: 'U 3.5', bg: 'Под 3.5' },
-  under35: { en: 'U 3.5', bg: 'Под 3.5' },
-  btts: { en: 'BTTS', bg: 'Гол/Гол' },
-  bttsyes: { en: 'BTTS', bg: 'Гол/Гол' },
-  'btts.yes': { en: 'BTTS', bg: 'Гол/Гол' },
-  bttsno: { en: 'BTTS No', bg: 'Няма Г/Г' },
-  'btts.no': { en: 'BTTS No', bg: 'Няма Г/Г' },
+type PulseMarketKey = 'over15' | 'under15' | 'over25' | 'under25' | 'over35' | 'under35' | 'bttsYes' | 'bttsNo';
+
+const STATIC_MARKET_LABEL_MAP: Record<string, string> = {
+  homewin: '1X2 · 1',
+  'ft1x2.home': '1X2 · 1',
+  '1x2·1': '1X2 · 1',
+  draw: '1X2 · X',
+  'ft1x2.draw': '1X2 · X',
+  '1x2·x': '1X2 · X',
+  awaywin: '1X2 · 2',
+  'ft1x2.away': '1X2 · 2',
+  '1x2·2': '1X2 · 2',
+  dc1x: '1X',
+  dc12: '12',
+  dcx2: 'X2',
 };
 
-export function formatPulseMarketLabel(raw: string | undefined, isBg: boolean): string {
+const LOCALIZED_MARKET_KEY_MAP: Record<string, PulseMarketKey> = {
+  o15: 'over15',
+  over15: 'over15',
+  u15: 'under15',
+  under15: 'under15',
+  o25: 'over25',
+  over25: 'over25',
+  'goalsou.over25': 'over25',
+  u25: 'under25',
+  under25: 'under25',
+  'goalsou.under25': 'under25',
+  o35: 'over35',
+  over35: 'over35',
+  u35: 'under35',
+  under35: 'under35',
+  btts: 'bttsYes',
+  bttsyes: 'bttsYes',
+  'btts.yes': 'bttsYes',
+  bttsno: 'bttsNo',
+  'btts.no': 'bttsNo',
+};
+
+export function formatPulseMarketLabel(raw: string | undefined, langOrIsBg: Language | boolean): string {
   const clean = String(raw || '').trim();
   if (!clean) return '1X2';
   const normalized = clean.toLowerCase().replace(/[\s_-]+/g, '');
-  const exact = MARKET_LABEL_MAP[normalized] || MARKET_LABEL_MAP[clean.toLowerCase()];
-  if (exact) return isBg ? exact.bg : exact.en;
+  const staticExact = STATIC_MARKET_LABEL_MAP[normalized] || STATIC_MARKET_LABEL_MAP[clean.toLowerCase()];
+  if (staticExact) return staticExact;
+  const locKey = LOCALIZED_MARKET_KEY_MAP[normalized] || LOCALIZED_MARKET_KEY_MAP[clean.toLowerCase()];
+  if (locKey) {
+    const lang: Language = typeof langOrIsBg === 'boolean' ? (langOrIsBg ? 'bg' : 'en') : langOrIsBg;
+    return getHomeI18n(lang).pulse.markets[locKey];
+  }
   return clean;
 }
 
@@ -100,7 +111,7 @@ export function LiveMarketPulse({
   onOpenMatch,
 }: LiveMarketPulseProps) {
   const { formatOdds } = useOddsFormat();
-  const isBg = language === 'bg';
+  const pi = getHomeI18n(language).pulse;
 
   const [directionTab, setDirectionTab] = useState<'dropping' | 'rising'>('dropping');
   const [pageIdx, setPageIdx] = useState(0);
@@ -205,7 +216,7 @@ export function LiveMarketPulse({
         kickoffIso: m.kickoffIso,
         startTime: m.startTime,
         marketKey: key,
-        marketLabel: formatPulseMarketLabel(key, isBg),
+        marketLabel: formatPulseMarketLabel(key, language),
         openingOdds: Number(openVal.toFixed(2)),
         currentOdds: Number(currVal.toFixed(2)),
         deltaPct: Number((-Math.abs(Number(d.dropPercent))).toFixed(1)),
@@ -216,7 +227,7 @@ export function LiveMarketPulse({
     }
 
     return result.sort((a, b) => a.deltaPct - b.deltaPct).slice(0, MAX_ITEMS);
-  }, [matches, isBg]);
+  }, [matches, language]);
 
   const droppingList = apiDropping.length > 0 ? apiDropping : fallbackUpcomingDropping;
   const risingList = apiRising;
@@ -281,14 +292,14 @@ export function LiveMarketPulse({
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#2EE59D]" />
             </span>
             <span className="text-[10px] sm:text-[11px] font-mono font-black uppercase tracking-wider text-[#F8FAFC] whitespace-nowrap">
-              MARKET PULSE <span className="text-[#475569]">·</span>{' '}
-              <span className="text-[#2EE59D]">LINE MOVEMENT</span>
+              {pi.marketPulseTitle} <span className="text-[#475569]">·</span>{' '}
+              <span className="text-[#2EE59D]">{pi.lineMovementTag}</span>
             </span>
           </div>
 
           <div
             role="tablist"
-            aria-label={isBg ? 'Движение на коефициентите' : 'Line movement direction'}
+            aria-label={pi.directionAria}
             className="inline-flex items-center rounded-lg bg-[#0C1B26] border border-[#1B3042] p-0.5 font-mono text-[10px] sm:text-[11px] tabular-nums"
           >
             <button
@@ -302,7 +313,7 @@ export function LiveMarketPulse({
                   : 'text-[#94a3b8] hover:text-[#F8FAFC] border border-transparent'
               }`}
             >
-              ↓ {isBg ? 'Падащи' : 'Dropping'} ({droppingList.length})
+              ↓ {pi.droppingTab} ({droppingList.length})
             </button>
             <button
               type="button"
@@ -315,7 +326,7 @@ export function LiveMarketPulse({
                   : 'text-[#94a3b8] hover:text-[#F8FAFC] border border-transparent'
               }`}
             >
-              ↑ {isBg ? 'Качващи се' : 'Rising'} ({risingList.length})
+              ↑ {pi.risingTab} ({risingList.length})
             </button>
           </div>
         </div>
@@ -330,7 +341,7 @@ export function LiveMarketPulse({
               <button
                 type="button"
                 onClick={handlePrevPage}
-                aria-label={isBg ? 'Предишна страница' : 'Previous page'}
+                aria-label={pi.prevPage}
                 className="w-5 h-5 rounded flex items-center justify-center text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#152B3B] transition-colors cursor-pointer"
               >
                 &lt;
@@ -338,7 +349,7 @@ export function LiveMarketPulse({
               <button
                 type="button"
                 onClick={handleNextPage}
-                aria-label={isBg ? 'Следваща страница' : 'Next page'}
+                aria-label={pi.nextPage}
                 className="w-5 h-5 rounded flex items-center justify-center text-[#94a3b8] hover:text-[#F8FAFC] hover:bg-[#152B3B] transition-colors cursor-pointer"
               >
                 &gt;
@@ -351,7 +362,7 @@ export function LiveMarketPulse({
             onClick={() => setActiveTab('dropping-odds')}
             className="text-[11px] font-mono font-bold text-[#94a3b8] hover:text-[#2EE59D] transition-colors cursor-pointer whitespace-nowrap"
           >
-            {isBg ? 'Всички →' : 'All →'}
+            {pi.allLink}
           </button>
         </div>
       </div>
@@ -362,7 +373,7 @@ export function LiveMarketPulse({
           {visibleItems.map((item) => {
             const matchObj = matchLookup.get(item.matchId);
             const isDrop = item.direction === 'dropping';
-            const marketText = formatPulseMarketLabel(item.marketKey || item.marketLabel, isBg);
+            const marketText = formatPulseMarketLabel(item.marketKey || item.marketLabel, language);
             const deltaFormatted = `${item.deltaPct > 0 ? '+' : ''}${item.deltaPct.toFixed(1)}%`;
 
             return (
@@ -402,7 +413,7 @@ export function LiveMarketPulse({
                     </span>
                   ) : (
                     <span className="px-1.5 py-0.5 rounded bg-[#F5B942]/12 border border-[#F5B942]/40 text-[10px] font-mono font-bold text-[#F5B942] tabular-nums whitespace-nowrap shrink-0">
-                      {isBg ? 'Без EV' : 'No EV'}
+                      {pi.noEvBadge}
                     </span>
                   )}
                 </div>
@@ -440,12 +451,10 @@ export function LiveMarketPulse({
             <div className="rounded-lg border border-[#182C3C] bg-[#0A1721] px-3 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2.5 min-w-0">
               <div className="min-w-0">
                 <div className="text-[11px] font-mono font-bold text-[#2EE59D] truncate">
-                  {isBg ? 'Пазарен обзор' : 'Market Overview'}
+                  {pi.marketOverviewTitle}
                 </div>
                 <p className="text-[11px] text-[#94a3b8] leading-snug truncate">
-                  {isBg
-                    ? 'Следи ранните движения на коефициентите и реалния +EV превес'
-                    : 'Track early odds movements and real +EV edge'}
+                  {pi.marketOverviewDesc}
                 </p>
               </div>
               <button
@@ -453,7 +462,7 @@ export function LiveMarketPulse({
                 onClick={() => setActiveTab('dropping-odds')}
                 className="px-2.5 py-1.5 rounded-lg bg-[#0E2522] hover:bg-[#143630] border border-[#2EE59D]/40 text-[11px] font-mono font-bold text-[#2EE59D] transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                {isBg ? 'Отвори Dropping Odds скенера →' : 'Open Dropping Odds Scanner →'}
+                {pi.openDroppingScanner}
               </button>
             </div>
           )}
@@ -462,13 +471,7 @@ export function LiveMarketPulse({
         /* 0 Matches: Single Compact Horizontal Row (py-3 px-4) — Zero Empty Placeholder Cards */
         <div className="rounded-lg border border-[#162837] bg-[#0A1721] py-3 px-4 flex flex-wrap items-center justify-between gap-2.5">
           <span className="text-xs font-mono text-[#94a3b8]">
-            {loading
-              ? isBg
-                ? 'Сканиране на предстоящите пазарни линии (API-Football)...'
-                : 'Scanning upcoming pre-match line movements (API-Football)...'
-              : isBg
-              ? 'Няма резки движения в тази посока в текущия прозорец'
-              : 'No sharp line movements in this direction in the current window'}
+            {loading ? pi.scanningLines : pi.noSharpMoves}
           </span>
 
           {!loading && (
@@ -484,8 +487,8 @@ export function LiveMarketPulse({
                   }`}
                 >
                   {otherTab === 'dropping'
-                    ? `↓ ${isBg ? 'Виж Падащи' : 'View Dropping'} (${otherList.length})`
-                    : `↑ ${isBg ? 'Виж Качващи се' : 'View Rising'} (${otherList.length})`}
+                    ? `↓ ${pi.viewDropping} (${otherList.length})`
+                    : `↑ ${pi.viewRising} (${otherList.length})`}
                 </button>
               ) : null}
 
@@ -494,7 +497,7 @@ export function LiveMarketPulse({
                 onClick={() => setActiveTab('dropping-odds')}
                 className="px-2.5 py-1 rounded-lg bg-[#0E2130] hover:bg-[#153146] border border-[#1E3648] text-[11px] font-mono font-bold text-[#F8FAFC] hover:text-[#2EE59D] transition-colors cursor-pointer whitespace-nowrap"
               >
-                Dropping Odds →
+                {pi.openDroppingScanner}
               </button>
             </div>
           )}
