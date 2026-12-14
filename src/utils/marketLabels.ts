@@ -22,6 +22,9 @@ interface MarketLexicon {
   homeWin: string;
   awayWin: string;
   draw: string;
+  fhHome: string;
+  fhDraw: string;
+  fhAway: string;
   categories: Record<MarketCategoryKey, string>;
 }
 
@@ -38,6 +41,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Победа Домакин (1)',
     awayWin: 'Победа Гост (2)',
     draw: 'Равенство (X)',
+    fhHome: '1-во полувреме Домакин (1)',
+    fhDraw: '1-во полувреме Равен (X)',
+    fhAway: '1-во полувреме Гост (2)',
     categories: {
       goals: 'Голове',
       firstHalf: '1-во полувреме',
@@ -61,6 +67,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Home Win (1)',
     awayWin: 'Away Win (2)',
     draw: 'Draw (X)',
+    fhHome: '1H Home Win (1)',
+    fhDraw: '1H Draw (X)',
+    fhAway: '1H Away Win (2)',
     categories: {
       goals: 'Goals',
       firstHalf: '1st Half',
@@ -84,6 +93,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Victoria Local (1)',
     awayWin: 'Victoria Visitante (2)',
     draw: 'Empate (X)',
+    fhHome: '1ª Mitad Local (1)',
+    fhDraw: '1ª Mitad Empate (X)',
+    fhAway: '1ª Mitad Visitante (2)',
     categories: {
       goals: 'Goles',
       firstHalf: '1ª Mitad',
@@ -107,6 +119,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Heimsieg (1)',
     awayWin: 'Auswärtssieg (2)',
     draw: 'Unentschieden (X)',
+    fhHome: '1. HZ Heimsieg (1)',
+    fhDraw: '1. HZ Remis (X)',
+    fhAway: '1. HZ Auswärtssieg (2)',
     categories: {
       goals: 'Tore',
       firstHalf: '1. Halbzeit',
@@ -130,6 +145,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Vittoria Casa (1)',
     awayWin: 'Vittoria Ospite (2)',
     draw: 'Pareggio (X)',
+    fhHome: '1° Tempo Casa (1)',
+    fhDraw: '1° Tempo Pareggio (X)',
+    fhAway: '1° Tempo Ospite (2)',
     categories: {
       goals: 'Gol',
       firstHalf: '1° Tempo',
@@ -153,6 +171,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Vitória Casa (1)',
     awayWin: 'Vitória Fora (2)',
     draw: 'Empate (X)',
+    fhHome: '1º Tempo Casa (1)',
+    fhDraw: '1º Tempo Empate (X)',
+    fhAway: '1º Tempo Fora (2)',
     categories: {
       goals: 'Gols',
       firstHalf: '1º Tempo',
@@ -176,6 +197,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Victoire Domicile (1)',
     awayWin: 'Victoire Extérieur (2)',
     draw: 'Match Nul (X)',
+    fhHome: '1ère MT Domicile (1)',
+    fhDraw: '1ère MT Match Nul (X)',
+    fhAway: '1ère MT Extérieur (2)',
     categories: {
       goals: 'Buts',
       firstHalf: '1ère Mi-temps',
@@ -199,6 +223,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Ev Sahibi (1)',
     awayWin: 'Deplasman (2)',
     draw: 'Beraberlik (X)',
+    fhHome: '1. Yarı Ev Sahibi (1)',
+    fhDraw: '1. Yarı Beraberlik (X)',
+    fhAway: '1. Yarı Deplasman (2)',
     categories: {
       goals: 'Goller',
       firstHalf: '1. Yarı',
@@ -222,6 +249,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Wygrana Gospodarzy (1)',
     awayWin: 'Wygrana Gości (2)',
     draw: 'Remis (X)',
+    fhHome: '1. Połowa Gospodarze (1)',
+    fhDraw: '1. Połowa Remis (X)',
+    fhAway: '1. Połowa Goście (2)',
     categories: {
       goals: 'Gole',
       firstHalf: '1. Połowa',
@@ -245,6 +275,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Νίκη Γηπεδούχου (1)',
     awayWin: 'Νίκη Φιλοξενούμενου (2)',
     draw: 'Ισοπαλία (X)',
+    fhHome: '1ο Ημ. Γηπεδούχος (1)',
+    fhDraw: '1ο Ημ. Ισοπαλία (X)',
+    fhAway: '1ο Ημ. Φιλοξενούμενος (2)',
     categories: {
       goals: 'Γκολ',
       firstHalf: '1ο Ημίχρονο',
@@ -268,6 +301,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Victorie Gazde (1)',
     awayWin: 'Victorie Oaspeți (2)',
     draw: 'Egal (X)',
+    fhHome: 'Repriza 1 Gazde (1)',
+    fhDraw: 'Repriza 1 Egal (X)',
+    fhAway: 'Repriza 1 Oaspeți (2)',
     categories: {
       goals: 'Goluri',
       firstHalf: 'Repriza 1',
@@ -291,6 +327,9 @@ const MARKET_LEXICON: Record<Language, MarketLexicon> = {
     homeWin: 'Победа хозяев (1)',
     awayWin: 'Победа гостей (2)',
     draw: 'Ничья (X)',
+    fhHome: '1-й тайм Хозяева (1)',
+    fhDraw: '1-й тайм Ничья (X)',
+    fhAway: '1-й тайм Гости (2)',
     categories: {
       goals: 'Голы',
       firstHalf: '1-й тайм',
@@ -375,7 +414,8 @@ export function detectMarketCategory(rawKeyOrMarket: string | undefined | null):
 
   if (
     /^fh(over|under|o|u)\d/.test(compact) ||
-    /^1h(over|under|o|u)?/.test(compact) ||
+    /^fh(home|draw|away|1|x|2|win|btts)/.test(compact) ||
+    /^1h(over|under|o|u|home|draw|away|1|x|2)?/.test(compact) ||
     lower.includes('1st half') ||
     lower.includes('first half') ||
     lower.includes('1-во пол') ||
@@ -471,7 +511,40 @@ export function formatMarketLabel(
   const lex = MARKET_LEXICON[lang] || MARKET_LEXICON.en;
   const compact = raw.toLowerCase().replace(/[\s._-]+/g, '');
 
-  // 1. First Half Goals (fhUnder05, fhOver05, fh.u05, 1hOver05, 1st Half Over 0.5 Goals, etc.)
+  // 1a. First Half 1X2 (fhHome, fhDraw, fhAway, fh.home, 1hHome, etc.)
+  if (
+    compact === 'fhhome' ||
+    compact === 'fhhomewin' ||
+    compact === '1hhome' ||
+    compact === '1hhomewin' ||
+    compact === 'firsthalfhome' ||
+    compact === 'fh1' ||
+    compact === '1h1'
+  ) {
+    return lex.fhHome;
+  }
+  if (
+    compact === 'fhdraw' ||
+    compact === '1hdraw' ||
+    compact === 'firsthalfdraw' ||
+    compact === 'fhx' ||
+    compact === '1hx'
+  ) {
+    return lex.fhDraw;
+  }
+  if (
+    compact === 'fhaway' ||
+    compact === 'fhawaywin' ||
+    compact === '1haway' ||
+    compact === '1hawaywin' ||
+    compact === 'firsthalfaway' ||
+    compact === 'fh2' ||
+    compact === '1h2'
+  ) {
+    return lex.fhAway;
+  }
+
+  // 1b. First Half Goals (fhUnder05, fhOver05, fh.u05, 1hOver05, 1st Half Over 0.5 Goals, etc.)
   const fhCamelMatch = compact.match(/^(?:fh|1h|firsthalf)(over|under|o|u)(\d+(?:\.\d+)?)(?:goals?)?$/);
   if (fhCamelMatch) {
     const dir = fhCamelMatch[1].startsWith('o') ? 'over' : 'under';
@@ -566,6 +639,52 @@ export function formatMarketLabel(
   if (compact === 'dc12') return '12';
   if (compact === 'dcx2') return 'X2';
 
-  // Keep already-human team picks (e.g. "Newcastle United (1)", "Man City -2.0") untouched
+  // Keep already-human team picks / phrases containing spaces (e.g. "Newcastle United (1)", "Man City -2.0") untouched
+  if (/\s/.test(raw)) {
+    return raw;
+  }
+
+  // Automatic human-readable fallback so NO internal camelCase / dot / snake_case key ever appears raw
+  const looksLikeInternalKey =
+    /[a-z][A-Z]/.test(raw) ||
+    /[._-]/.test(raw) ||
+    /^[a-z]+\d+$/.test(raw);
+
+  if (looksLikeInternalKey) {
+    const tokens = raw
+      .replace(/([a-z])([A-Z])/g, '$1 $2')
+      .replace(/([a-zA-Z])(\d)/g, '$1 $2')
+      .replace(/(\d)([a-zA-Z])/g, '$1 $2')
+      .replace(/[._-]+/g, ' ')
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+
+    const mapped = tokens.map((tok) => {
+      const lowerTok = tok.toLowerCase();
+      if (lowerTok === 'fh' || lowerTok === '1h') return lex.firstHalfPrefix;
+      if (lowerTok === 'sh' || lowerTok === '2h') return '2H';
+      if (lowerTok === 'ht') return 'HT';
+      if (lowerTok === 'ft') return 'FT';
+      if (lowerTok === 'dc') return lex.categories.doubleChance;
+      if (lowerTok === 'ah') return lex.categories.asianHandicap;
+      if (lowerTok === 'btts') return lex.categories.btts;
+      if (lowerTok === 'over' || lowerTok === 'o') return lex.over;
+      if (lowerTok === 'under' || lowerTok === 'u') return lex.under;
+      if (lowerTok === 'goals' || lowerTok === 'goal') return lex.goals;
+      if (lowerTok === 'corners' || lowerTok === 'corner') return lex.corners;
+      if (lowerTok === 'cards' || lowerTok === 'card') return lex.cards;
+      if (lowerTok === 'home') return lex.homeWin;
+      if (lowerTok === 'away') return lex.awayWin;
+      if (lowerTok === 'draw') return lex.draw;
+      if (/^\d{2,3}$/.test(tok) && (tok.endsWith('5') || tok.endsWith('0'))) {
+        return parseLineNumber(tok);
+      }
+      return tok.charAt(0).toUpperCase() + tok.slice(1);
+    });
+
+    return mapped.join(' ');
+  }
+
   return raw;
 }

@@ -595,7 +595,7 @@ export function QuantMarketRadars({
                       <span className="text-[#2EE59D] font-bold">{readablePick}</span>
                       <div className="text-[10px] text-slate-400">{readableCategory}</div>
                     </td>
-                    <td className="py-2.5 px-2 text-right text-slate-400 line-through tabular-nums">
+                    <td className="py-2.5 px-2 text-right text-slate-300/75 line-through tabular-nums">
                       {formatOdds(d.openingOdds)}
                     </td>
                     <td className="py-2.5 px-2 text-right font-black text-[#F8FAFC] tabular-nums">
