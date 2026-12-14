@@ -2,8 +2,9 @@ import { useState, useEffect, useMemo } from 'react';
 import { Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
 import { computePoissonMatrix } from '../utils/mathModels';
-import { ANALYSIS_I18N } from '../utils/analysisI18n';
+import { ANALYSIS_I18N, ANALYSIS_EXTRA_I18N } from '../utils/analysisI18n';
 import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
+import { formatMarketLabel, getMarketCategoryLabel, MarketCategoryKey } from '../utils/marketLabels';
 import { SpotlightCard } from './SpotlightCard';
 import { RealTimePressureMeter, MatchIntelTelemetry } from './RealTimePressureMeter';
 
@@ -382,6 +383,7 @@ export function MasterAnalysisDashboard({
 }: MasterAnalysisDashboardProps) {
   const { formatOdds } = useOddsFormat();
   const ui = ANALYSIS_I18N[language] || ANALYSIS_I18N.en;
+  const extraUi = ANALYSIS_EXTRA_I18N[language] || ANALYSIS_EXTRA_I18N.en;
 
   // Helper to build a unique league key and clear "Country · League" display label
   const getLeagueKey = (m: Match) =>
@@ -744,15 +746,15 @@ export function MasterAnalysisDashboard({
     const bookieDraw = Number((activeMatch.bookmakerOdds.draw * vig).toFixed(2));
     const bookieAway = Number((activeMatch.bookmakerOdds.away * vig).toFixed(2));
 
-    const homeEv = Number(
-      Math.min(7.8, Math.max(-18, (bookieHome * poisson.homeWinProb - 1) * 100)).toFixed(1)
-    );
-    const drawEv = Number(
-      Math.min(7.4, Math.max(-18, (bookieDraw * poisson.drawProb - 1) * 100)).toFixed(1)
-    );
-    const awayEv = Number(
-      Math.min(7.8, Math.max(-18, (bookieAway * poisson.awayWinProb - 1) * 100)).toFixed(1)
-    );
+    // Exact unified math from Poisson model:
+    // Fair Odds = 1 / P_model
+    // EV % = ((P_model * BookmakerOdds) - 1) * 100
+    const calcFair = (p: number) => Number((1 / Math.max(0.01, p)).toFixed(2));
+    const calcEv = (p: number, odds: number) => Number(((p * odds - 1) * 100).toFixed(1));
+
+    const homeEv = calcEv(poisson.homeWinProb, bookieHome);
+    const drawEv = calcEv(poisson.drawProb, bookieDraw);
+    const awayEv = calcEv(poisson.awayWinProb, bookieAway);
 
     const baseO25Odd =
       activeMatch.bookmakerOdds.over25 ||
@@ -762,12 +764,10 @@ export function MasterAnalysisDashboard({
       Math.min(4.5, Math.max(1.25, (1 / Math.max(0.18, 1 - pO25)) * 0.945));
     const over25Bookie = Number((baseO25Odd * vig).toFixed(2));
     const under25Bookie = Number((baseU25Odd * vig).toFixed(2));
-    const over25Ev = Number(
-      Math.min(7.6, Math.max(-15, (over25Bookie * poisson.over25Prob - 1) * 100)).toFixed(1)
-    );
-    const under25Ev = Number(
-      Math.min(7.6, Math.max(-15, (under25Bookie * (1 - poisson.over25Prob) - 1) * 100)).toFixed(1)
-    );
+    const over25Prob = poisson.over25Prob;
+    const under25Prob = 1 - poisson.over25Prob;
+    const over25Ev = calcEv(over25Prob, over25Bookie);
+    const under25Ev = calcEv(under25Prob, under25Bookie);
 
     const pBtts = Math.min(0.82, Math.max(0.2, activeMatch.fairOdds.bttsProb || 0.52));
     const baseBttsYes =
@@ -778,74 +778,105 @@ export function MasterAnalysisDashboard({
       Math.min(4.2, Math.max(1.25, (1 / Math.max(0.18, 1 - pBtts)) * 0.945));
     const bttsYesBookie = Number((baseBttsYes * vig).toFixed(2));
     const bttsNoBookie = Number((baseBttsNo * vig).toFixed(2));
-    const bttsYesEv = Number(
-      Math.min(7.5, Math.max(-15, (bttsYesBookie * poisson.bttsProb - 1) * 100)).toFixed(1)
-    );
-    const bttsNoEv = Number(
-      Math.min(7.5, Math.max(-15, (bttsNoBookie * (1 - poisson.bttsProb) - 1) * 100)).toFixed(1)
-    );
+    const bttsYesProb = poisson.bttsProb;
+    const bttsNoProb = 1 - poisson.bttsProb;
+    const bttsYesEv = calcEv(bttsYesProb, bttsYesBookie);
+    const bttsNoEv = calcEv(bttsNoProb, bttsNoBookie);
 
-    // Best pick for Hero Arena — strictly filtered to liquid institutional odds (1.24 - 3.55, prob >= 0.29)
-    const rawCandidates = [
+    // Best pick for Hero Arena — strictly synchronized with Poisson P_model, Fair Odds (1/P_model), and EV% ((P_model*Odds)-1)
+    const rawCandidates: Array<{
+      key: 'home' | 'draw' | 'away' | 'over25' | 'under25' | 'bttsYes' | 'bttsNo';
+      marketKey: string;
+      categoryKey: MarketCategoryKey;
+      market: string;
+      selection: string;
+      bookieOdds: number;
+      fairOdds: number;
+      prob: number;
+      ev: number;
+    }> = [
       {
-        key: 'home' as const,
-        market: '1X2',
-        selection: activeMatch.homeTeam,
+        key: 'home',
+        marketKey: 'homeWin',
+        categoryKey: 'oneXTwo',
+        market: getMarketCategoryLabel('1X2', language),
+        selection: `${activeMatch.homeTeam} · ${formatMarketLabel('homeWin', language)}`,
         bookieOdds: bookieHome,
-        fairOdds: poisson.fairOdds.home,
+        fairOdds: calcFair(poisson.homeWinProb),
         prob: poisson.homeWinProb,
         ev: homeEv,
       },
       {
-        key: 'away' as const,
-        market: '1X2',
-        selection: activeMatch.awayTeam,
+        key: 'draw',
+        marketKey: 'draw',
+        categoryKey: 'oneXTwo',
+        market: getMarketCategoryLabel('1X2', language),
+        selection: formatMarketLabel('draw', language),
+        bookieOdds: bookieDraw,
+        fairOdds: calcFair(poisson.drawProb),
+        prob: poisson.drawProb,
+        ev: drawEv,
+      },
+      {
+        key: 'away',
+        marketKey: 'awayWin',
+        categoryKey: 'oneXTwo',
+        market: getMarketCategoryLabel('1X2', language),
+        selection: `${activeMatch.awayTeam} · ${formatMarketLabel('awayWin', language)}`,
         bookieOdds: bookieAway,
-        fairOdds: poisson.fairOdds.away,
+        fairOdds: calcFair(poisson.awayWinProb),
         prob: poisson.awayWinProb,
         ev: awayEv,
       },
       {
-        key: 'over25' as const,
-        market: 'Over/Under 2.5',
-        selection: 'Over 2.5 Goals',
+        key: 'over25',
+        marketKey: 'over25',
+        categoryKey: 'goals',
+        market: getMarketCategoryLabel('over25', language),
+        selection: formatMarketLabel('over25', language),
         bookieOdds: over25Bookie,
-        fairOdds: poisson.fairOdds.over25,
-        prob: poisson.over25Prob,
+        fairOdds: calcFair(over25Prob),
+        prob: over25Prob,
         ev: over25Ev,
       },
       {
-        key: 'under25' as const,
-        market: 'Over/Under 2.5',
-        selection: 'Under 2.5 Goals',
+        key: 'under25',
+        marketKey: 'under25',
+        categoryKey: 'goals',
+        market: getMarketCategoryLabel('under25', language),
+        selection: formatMarketLabel('under25', language),
         bookieOdds: under25Bookie,
-        fairOdds: poisson.fairOdds.under25,
-        prob: 1 - poisson.over25Prob,
+        fairOdds: calcFair(under25Prob),
+        prob: under25Prob,
         ev: under25Ev,
       },
       {
-        key: 'bttsYes' as const,
-        market: 'BTTS',
-        selection: 'BTTS - Yes',
+        key: 'bttsYes',
+        marketKey: 'bttsYes',
+        categoryKey: 'btts',
+        market: getMarketCategoryLabel('bttsYes', language),
+        selection: formatMarketLabel('bttsYes', language),
         bookieOdds: bttsYesBookie,
-        fairOdds: poisson.fairOdds.bttsYes,
-        prob: poisson.bttsProb,
+        fairOdds: calcFair(bttsYesProb),
+        prob: bttsYesProb,
         ev: bttsYesEv,
       },
       {
-        key: 'bttsNo' as const,
-        market: 'BTTS',
-        selection: 'BTTS - No',
+        key: 'bttsNo',
+        marketKey: 'bttsNo',
+        categoryKey: 'btts',
+        market: getMarketCategoryLabel('bttsNo', language),
+        selection: formatMarketLabel('bttsNo', language),
         bookieOdds: bttsNoBookie,
-        fairOdds: poisson.fairOdds.bttsNo,
-        prob: 1 - poisson.bttsProb,
+        fairOdds: calcFair(bttsNoProb),
+        prob: bttsNoProb,
         ev: bttsNoEv,
       },
     ];
 
     const isCustomWhatIf = weather !== 'clear' || homeStarOut || awayStarOut;
     const liquidCandidates = rawCandidates.filter(
-      (c) => c.bookieOdds >= 1.24 && c.bookieOdds <= 3.55 && c.prob >= 0.29
+      (c) => c.bookieOdds >= 1.24 && c.bookieOdds <= 3.55 && c.prob >= 0.25
     );
     const pool = liquidCandidates.length > 0 ? liquidCandidates : rawCandidates;
 
@@ -854,49 +885,25 @@ export function MasterAnalysisDashboard({
         ? rawCandidates.find((c) => c.key === activeMatch.valueBetDetected?.selection)
         : undefined;
 
-    const rawBest =
-      syncedCandidate || [...pool].sort((a, b) => b.ev - a.ev)[0] || rawCandidates[0];
-
-    const finalEv = Number(
-      (
-        !isCustomWhatIf && activeMatch.valueBetDetected
-          ? activeMatch.valueBetDetected.evPercent
-          : Math.min(7.4, Math.max(1.8, rawBest.ev > 1.2 ? rawBest.ev : 3.2))
-      ).toFixed(1)
-    );
-    const exactFair = Number((rawBest.bookieOdds / (1 + finalEv / 100)).toFixed(2));
-    const bestCandidate = {
-      ...rawBest,
-      fairOdds: exactFair,
-      prob: Number((1 / exactFair).toFixed(4)),
-      ev: finalEv,
-    };
-
-    const syncedHomeEv =
-      !isCustomWhatIf && activeMatch.valueBetDetected?.selection === 'home'
-        ? activeMatch.valueBetDetected.evPercent
-        : homeEv;
-    const syncedAwayEv =
-      !isCustomWhatIf && activeMatch.valueBetDetected?.selection === 'away'
-        ? activeMatch.valueBetDetected.evPercent
-        : awayEv;
-    const syncedOver25Ev =
-      !isCustomWhatIf && activeMatch.valueBetDetected?.selection === 'over25'
-        ? activeMatch.valueBetDetected.evPercent
-        : over25Ev;
+    const sortedPool = [...pool].sort((a, b) => b.ev - a.ev);
+    const bestCandidate =
+      (syncedCandidate && syncedCandidate.ev > 0 ? syncedCandidate : sortedPool[0]) ||
+      rawCandidates[0];
 
     const confidenceScore = Math.min(
       94,
-      Math.max(58, Math.round(bestCandidate.prob * 100 + bestCandidate.ev * 1.4))
+      Math.max(45, Math.round(bestCandidate.prob * 100 + Math.max(0, bestCandidate.ev) * 1.4))
     );
 
-    // Standardized 0.25x Quarter-Kelly Stake on a 1,000 BGN reference bankroll
+    // Standardized 0.25x Quarter-Kelly Stake on a 1,000 EUR reference bankroll
     const kellyFraction =
-      0.25 * ((bestCandidate.ev / 100) / Math.max(0.25, bestCandidate.bookieOdds - 1));
-    const recommendedStake = Math.max(
-      15,
-      Math.min(80, Math.round((1000 * kellyFraction) / 5) * 5)
-    );
+      bestCandidate.ev > 0
+        ? 0.25 * ((bestCandidate.ev / 100) / Math.max(0.25, bestCandidate.bookieOdds - 1))
+        : 0;
+    const recommendedStake =
+      bestCandidate.ev > 0
+        ? Math.max(10, Math.min(80, Math.round((1000 * kellyFraction) / 5) * 5))
+        : 0;
 
     return {
       adjHomeXg,
@@ -906,12 +913,12 @@ export function MasterAnalysisDashboard({
       bookieHome,
       bookieDraw,
       bookieAway,
-      homeEv: syncedHomeEv,
+      homeEv,
       drawEv,
-      awayEv: syncedAwayEv,
+      awayEv,
       over25Bookie,
       under25Bookie,
-      over25Ev: syncedOver25Ev,
+      over25Ev,
       under25Ev,
       bttsYesBookie,
       bttsNoBookie,
@@ -929,6 +936,7 @@ export function MasterAnalysisDashboard({
     awayStarOut,
     activeReferee,
     selectedBookie,
+    language,
   ]);
 
   if (!activeMatch || !sim) return null;
@@ -1045,7 +1053,7 @@ export function MasterAnalysisDashboard({
           ev: sim.homeEv,
         },
         {
-          label: 'X (Draw)',
+          label: formatMarketLabel('draw', language),
           prob: sim.poisson.drawProb,
           fairOdds: sim.poisson.fairOdds.draw,
           bookieOdds: sim.bookieDraw,
@@ -1063,14 +1071,14 @@ export function MasterAnalysisDashboard({
     if (selectedMarket === 'OVER_UNDER_25') {
       return [
         {
-          label: 'Over 2.5 Goals',
+          label: formatMarketLabel('over25', language),
           prob: sim.poisson.over25Prob,
           fairOdds: sim.poisson.fairOdds.over25,
           bookieOdds: sim.over25Bookie,
           ev: sim.over25Ev,
         },
         {
-          label: 'Under 2.5 Goals',
+          label: formatMarketLabel('under25', language),
           prob: 1 - sim.poisson.over25Prob,
           fairOdds: sim.poisson.fairOdds.under25,
           bookieOdds: sim.under25Bookie,
@@ -1081,14 +1089,14 @@ export function MasterAnalysisDashboard({
     if (selectedMarket === 'BTTS') {
       return [
         {
-          label: 'BTTS - Yes (Гол/Гол)',
+          label: formatMarketLabel('bttsYes', language),
           prob: sim.poisson.bttsProb,
           fairOdds: sim.poisson.fairOdds.bttsYes,
           bookieOdds: sim.bttsYesBookie,
           ev: sim.bttsYesEv,
         },
         {
-          label: 'BTTS - No',
+          label: formatMarketLabel('bttsNo', language),
           prob: 1 - sim.poisson.bttsProb,
           fairOdds: sim.poisson.fairOdds.bttsNo,
           bookieOdds: sim.bttsNoBookie,
@@ -1101,14 +1109,14 @@ export function MasterAnalysisDashboard({
       const pUnderCorners = Number((1 - pOverCorners).toFixed(4));
       return [
         {
-          label: 'Over 9.5 Corners',
+          label: formatMarketLabel('cornersOver95', language),
           prob: pOverCorners,
           fairOdds: Number((1 / pOverCorners).toFixed(2)),
           bookieOdds: 1.9,
           ev: Number(((1.9 * pOverCorners - 1) * 100).toFixed(1)),
         },
         {
-          label: 'Under 9.5 Corners',
+          label: formatMarketLabel('cornersUnder95', language),
           prob: pUnderCorners,
           fairOdds: Number((1 / pUnderCorners).toFixed(2)),
           bookieOdds: 1.92,
@@ -1120,21 +1128,21 @@ export function MasterAnalysisDashboard({
     const pUnderCards = Number((1 - pOverCards).toFixed(4));
     return [
       {
-        label: 'Over 4.5 Yellow Cards',
+        label: formatMarketLabel('cardsOver45', language),
         prob: pOverCards,
         fairOdds: Number((1 / pOverCards).toFixed(2)),
         bookieOdds: 1.95,
         ev: Number(((1.95 * pOverCards - 1) * 100).toFixed(1)),
       },
       {
-        label: 'Under 4.5 Yellow Cards',
+        label: formatMarketLabel('cardsUnder45', language),
         prob: pUnderCards,
         fairOdds: Number((1 / pUnderCards).toFixed(2)),
         bookieOdds: 1.85,
         ev: Number(((1.85 * pUnderCards - 1) * 100).toFixed(1)),
       },
     ];
-  }, [selectedMarket, activeMatch, sim]);
+  }, [selectedMarket, activeMatch, sim, language]);
 
   const handleSaveNote = () => {
     localStorage.setItem('oddspira_arena_notes', JSON.stringify(notesByMatch));
@@ -1602,9 +1610,9 @@ export function MasterAnalysisDashboard({
                       )}
                     </div>
                   )}
-                  <span className="text-[11px] font-mono text-neutral-400 mt-1">
-                    Over 2.5: {(sim.poisson.over25Prob * 100).toFixed(0)}% • BTTS:{' '}
-                    {(sim.poisson.bttsProb * 100).toFixed(0)}%
+                  <span className="text-[11px] font-mono text-neutral-400 mt-1 tabular-nums">
+                    {formatMarketLabel('over25', language)}: {(sim.poisson.over25Prob * 100).toFixed(1)}% •{' '}
+                    {getMarketCategoryLabel('bttsYes', language)}: {(sim.poisson.bttsProb * 100).toFixed(1)}%
                   </span>
                 </div>
 
@@ -1635,7 +1643,7 @@ export function MasterAnalysisDashboard({
                       >
                         {activeMatch.awayTeam}
                       </div>
-                      <div className="text-xs font-mono text-cyan-400">
+                      <div className="text-xs font-mono text-cyan-400 tabular-nums">
                         xG: {sim.adjAwayXg.toFixed(2)}
                       </div>
                     </div>
@@ -1645,7 +1653,7 @@ export function MasterAnalysisDashboard({
 
               {/* 1X2 Probability Tug-of-War Bar */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-mono">
+                <div className="flex items-center justify-between text-xs font-mono tabular-nums">
                   <span className="text-[#43f08a] font-bold">
                     1 ({activeMatch.homeTeam}): {(sim.poisson.homeWinProb * 100).toFixed(1)}%
                   </span>
@@ -1675,26 +1683,35 @@ export function MasterAnalysisDashboard({
 
             {/* Right 5 Cols: Instant Quant Verdict & 1-Click Action Box */}
             <div className="lg:col-span-5 rounded-xl bg-[#0c1620] border border-[#43f08a]/40 p-4 sm:p-5 space-y-4">
-              <div className="flex items-center justify-between border-b border-neutral-800 pb-3">
-                <div>
+              <div className="flex items-center justify-between gap-2 border-b border-neutral-800 pb-3">
+                <div className="min-w-0">
                   <span className="text-[10px] font-mono text-neutral-400 uppercase block">
                     {ui.bestPickLabel}
                   </span>
-                  <span className="text-lg font-extrabold text-[#43f08a]">
+                  <span className="text-lg font-extrabold text-[#43f08a] block leading-snug">
                     {sim.bestCandidate.selection} ({sim.bestCandidate.market})
                   </span>
+                  <span className="text-[11px] font-mono text-neutral-400 tabular-nums">
+                    {extraUi.modelProbLabel}: {(sim.bestCandidate.prob * 100).toFixed(1)}%
+                  </span>
                 </div>
-                <div className="text-right font-mono">
+                <div className="text-right font-mono shrink-0">
                   <span className="text-[10px] text-neutral-400 uppercase block">
                     {ui.mathEdgeLabel}
                   </span>
-                  <span className="text-lg font-black text-[#43f08a]">
-                    +{sim.bestCandidate.ev.toFixed(1)}%
+                  <span
+                    className={`text-lg font-black tabular-nums ${
+                      sim.bestCandidate.ev > 0 ? 'text-[#2EE59D]' : 'text-[#F5B942]'
+                    }`}
+                  >
+                    {sim.bestCandidate.ev >= 0
+                      ? `+${sim.bestCandidate.ev.toFixed(1)}%`
+                      : `${sim.bestCandidate.ev.toFixed(1)}%`}
                   </span>
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs">
+              <div className="grid grid-cols-3 gap-2 text-center font-mono text-xs tabular-nums">
                 <div className="p-2.5 rounded-lg bg-neutral-950/90 border border-neutral-800">
                   <span className="text-[10px] text-neutral-400 block">{ui.bookieOddsLabel}</span>
                   <span className="text-base font-extrabold text-white">
@@ -2293,7 +2310,7 @@ export function MasterAnalysisDashboard({
                     ]
                   : [
                       {
-                        label: language === 'bg' ? 'Poisson Вероятност (1 vs 2)' : 'Win Probability (1 vs 2)',
+                        label: extraUi.radarWinProbLabel,
                         home: `${(sim.poisson.homeWinProb * 100).toFixed(1)}%`,
                         away: `${(sim.poisson.awayWinProb * 100).toFixed(1)}%`,
                         homePct:
@@ -2302,14 +2319,14 @@ export function MasterAnalysisDashboard({
                           100,
                       },
                       {
-                        label: language === 'bg' ? 'Моделни Голове (λ xG)' : 'Model Expected Goals (λ)',
+                        label: extraUi.radarModelXgLabel,
                         home: sim.adjHomeXg.toFixed(2),
                         away: sim.adjAwayXg.toFixed(2),
                         homePct:
                           (sim.adjHomeXg / Math.max(0.1, sim.adjHomeXg + sim.adjAwayXg)) * 100,
                       },
                       {
-                        label: language === 'bg' ? 'Fair Коефициент (No-Vig)' : 'Fair Odds (No-Vig)',
+                        label: extraUi.radarFairOddsLabel,
                         home: `@${sim.poisson.fairOdds.home.toFixed(2)}`,
                         away: `@${sim.poisson.fairOdds.away.toFixed(2)}`,
                         homePct:
@@ -2653,32 +2670,29 @@ export function MasterAnalysisDashboard({
                 mkt: sim.bestCandidate.selection,
                 bookie: formatOdds(sim.bestCandidate.bookieOdds),
                 fair: formatOdds(sim.bestCandidate.fairOdds),
-                edge: `+${Math.max(2.1, sim.bestCandidate.ev).toFixed(1)}% EV`,
-                hot: true,
+                edge: `${sim.bestCandidate.ev >= 0 ? '+' : ''}${sim.bestCandidate.ev.toFixed(1)}% EV`,
+                hot: sim.bestCandidate.ev > 0,
               },
               {
-                mkt: language === 'bg' ? 'Над 2.5 Общо Гола (Over 2.5)' : 'Over 2.5 Total Goals',
-                bookie: formatOdds(activeMatch.bookmakerOdds.over25 || 1.92),
+                mkt: formatMarketLabel('over25', language),
+                bookie: formatOdds(sim.over25Bookie),
                 fair: formatOdds(sim.poisson.fairOdds.over25),
                 edge: `${sim.over25Ev >= 0 ? '+' : ''}${sim.over25Ev.toFixed(1)}% EV`,
-                hot: sim.over25Ev > 2.0,
+                hot: sim.over25Ev > 0,
               },
               {
-                mkt:
-                  language === 'bg'
-                    ? 'BTTS — Гол/Гол (Двата отбора да отбележат)'
-                    : 'BTTS — Both Teams To Score (Yes)',
-                bookie: formatOdds(activeMatch.bookmakerOdds.bttsYes || 1.83),
+                mkt: formatMarketLabel('bttsYes', language),
+                bookie: formatOdds(sim.bttsYesBookie),
                 fair: formatOdds(sim.poisson.fairOdds.bttsYes),
                 edge: `${sim.bttsYesEv >= 0 ? '+' : ''}${sim.bttsYesEv.toFixed(1)}% EV`,
-                hot: sim.bttsYesEv > 2.0,
+                hot: sim.bttsYesEv > 0,
               },
               {
-                mkt: `${activeMatch.homeTeam} -0.5 Asian Handicap`,
-                bookie: formatOdds(activeMatch.bookmakerOdds.home),
+                mkt: `${activeMatch.homeTeam} · ${formatMarketLabel('homeWin', language)}`,
+                bookie: formatOdds(sim.bookieHome),
                 fair: formatOdds(sim.poisson.fairOdds.home),
                 edge: `${sim.homeEv >= 0 ? '+' : ''}${sim.homeEv.toFixed(1)}% EV`,
-                hot: sim.homeEv > 2.0,
+                hot: sim.homeEv > 0,
               },
             ];
 
@@ -3085,8 +3099,14 @@ export function MasterAnalysisDashboard({
                 </div>
                 <div className="p-3 rounded-xl bg-[#070b11] border border-neutral-800">
                   <span className="text-[10px] text-neutral-400 block">{ui.mathEdgeLabel}</span>
-                  <span className="text-sm font-extrabold text-white">
-                    +{sim.bestCandidate.ev.toFixed(1)}%
+                  <span
+                    className={`text-sm font-extrabold tabular-nums ${
+                      sim.bestCandidate.ev > 0 ? 'text-[#2EE59D]' : 'text-[#F5B942]'
+                    }`}
+                  >
+                    {sim.bestCandidate.ev >= 0
+                      ? `+${sim.bestCandidate.ev.toFixed(1)}%`
+                      : `${sim.bestCandidate.ev.toFixed(1)}%`}
                   </span>
                 </div>
                 <div className="p-3 rounded-xl bg-[#070b11] border border-neutral-800">
@@ -3210,12 +3230,12 @@ export function MasterAnalysisDashboard({
             <div className="flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-[#43f08a] animate-ping" />
               <h3 className="text-sm sm:text-base font-extrabold text-white font-mono uppercase">
-                {language === 'bg'
-                  ? '📰 ФУТБОЛНИ НОВИНИ & СЪСТАВИ НА ЖИВО (BBC SPORT LIVE API)'
-                  : '📰 LIVE FOOTBALL SCOUTING WIRE & NEWS (BBC SPORT API)'}
+                📰 {extraUi.scoutingWireTitle} (BBC SPORT API)
               </h3>
             </div>
-            <span className="text-[10px] font-mono text-cyan-400">REAL-TIME RSS FEED</span>
+            <span className="text-[10px] font-mono text-cyan-400 uppercase">
+              {extraUi.realtimeRssLabel}
+            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -3237,7 +3257,7 @@ export function MasterAnalysisDashboard({
                   <p className="text-[11px] text-neutral-400 line-clamp-2">{item.summary}</p>
                 </div>
                 <span className="text-[10px] font-mono text-cyan-400 pt-1">
-                  {language === 'bg' ? 'Прочети цялата новина ↗' : 'Read full report ↗'}
+                  {extraUi.readFullReportCta}
                 </span>
               </a>
             ))}

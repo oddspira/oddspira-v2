@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Language } from '../types';
-import { getToolsUI } from '../utils/toolsI18n';
+import { Language, Match } from '../types';
+import { getToolsUI, getToolsExtraUI } from '../utils/toolsI18n';
 import { computePoissonMatrix } from '../utils/mathModels';
+import { formatLocalKickoffTime } from '../utils/oddsFormat';
 import { SpotlightCard } from './SpotlightCard';
 
 interface CalculatorsHubProps {
   language?: Language;
   initialTool?: ToolTab;
+  matches?: Match[];
 }
 
 type ToolTab = 'ev' | 'poisson' | 'novig' | 'kelly' | 'dutching';
@@ -106,10 +108,13 @@ function computeKellyDetails(odds: number, probPct: number, bankroll: number, fr
 export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
   language = 'bg',
   initialTool = 'ev',
+  matches = [],
 }) => {
   const ui = getToolsUI(language);
+  const extraUi = getToolsExtraUI(language);
   const [activeTool, setActiveTool] = useState<ToolTab>(initialTool);
   const [activePresetId, setActivePresetId] = useState<string>('ars-bay');
+  const [selectedRealMatchId, setSelectedRealMatchId] = useState<string>('');
 
   useEffect(() => {
     if (initialTool) {
@@ -141,18 +146,98 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
   const [kellyBankroll, setKellyBankroll] = useState<number>(2000);
   const [kellyFraction, setKellyFraction] = useState<number>(0.25);
 
-  // Tool 5: Dutching & Arbitrage Splitter State
+  // Tool 5: Dutching & Arbitrage Splitter State (localized defaults synced with active language)
+  const buildDefaultSelectionLabel = (
+    slot: 'A' | 'B' | 'C' | number,
+    scorePrefix?: string,
+    word: string = extraUi.selectionWord
+  ) => (scorePrefix ? `${scorePrefix} / ${word} ${slot}` : `${word} ${slot}`);
+
   const [dutchBudget, setDutchBudget] = useState<number>(100);
-  const [dutchSelections, setDutchSelections] = useState<{ label: string; odds: number }[]>([
-    { label: '1:0 / Selection A', odds: 6.5 },
-    { label: '2:0 / Selection B', odds: 7.5 },
-    { label: '2:1 / Selection C', odds: 8.5 },
+  const [dutchSelections, setDutchSelections] = useState<
+    { label: string; odds: number; defaultSlot?: 'A' | 'B' | 'C' | number; scorePrefix?: string }[]
+  >(() => [
+    { label: buildDefaultSelectionLabel('A', '1:0'), odds: 6.5, defaultSlot: 'A', scorePrefix: '1:0' },
+    { label: buildDefaultSelectionLabel('B', '2:0'), odds: 7.5, defaultSlot: 'B', scorePrefix: '2:0' },
+    { label: buildDefaultSelectionLabel('C', '2:1'), odds: 8.5, defaultSlot: 'C', scorePrefix: '2:1' },
   ]);
 
-  const activePreset =
-    MATCH_PRESETS.find((p) => p.id === activePresetId) || MATCH_PRESETS[1];
+  useEffect(() => {
+    setDutchSelections((prev) =>
+      prev.map((item) =>
+        item.defaultSlot !== undefined
+          ? {
+              ...item,
+              label: buildDefaultSelectionLabel(
+                item.defaultSlot,
+                item.scorePrefix,
+                extraUi.selectionWord
+              ),
+            }
+          : item
+      )
+    );
+  }, [extraUi.selectionWord]);
+
+  // Filter today's real fixtures that carry usable odds or xG data
+  const selectableMatches = useMemo(() => {
+    return matches
+      .filter(
+        (m) =>
+          m &&
+          m.homeTeam &&
+          m.awayTeam &&
+          m.bookmakerOdds &&
+          (m.bookmakerOdds.home > 1 || m.fairOdds?.expectedGoalsHome > 0)
+      )
+      .sort((a, b) => {
+        if (a.status === 'LIVE' && b.status !== 'LIVE') return -1;
+        if (b.status === 'LIVE' && a.status !== 'LIVE') return 1;
+        return String(a.kickoffIso || a.startTime || '').localeCompare(
+          String(b.kickoffIso || b.startTime || '')
+        );
+      });
+  }, [matches]);
+
+  const selectedRealMatch = useMemo(
+    () => selectableMatches.find((m) => m.id === selectedRealMatchId) || null,
+    [selectableMatches, selectedRealMatchId]
+  );
+
+  const activePreset = useMemo(() => {
+    if (selectedRealMatch) {
+      return {
+        id: selectedRealMatch.id,
+        label: `${selectedRealMatch.homeTeam} vs ${selectedRealMatch.awayTeam}`,
+        homeTeam: selectedRealMatch.homeTeam,
+        awayTeam: selectedRealMatch.awayTeam,
+        league: selectedRealMatch.league,
+        homeXg,
+        awayXg,
+        odds1: mkt1,
+        oddsX: mktX,
+        odds2: mkt2,
+        evProb: evTrueProb,
+        evOdds,
+        closingFair: closingFairOdds,
+      };
+    }
+    return MATCH_PRESETS.find((p) => p.id === activePresetId) || MATCH_PRESETS[1];
+  }, [
+    selectedRealMatch,
+    activePresetId,
+    homeXg,
+    awayXg,
+    mkt1,
+    mktX,
+    mkt2,
+    evTrueProb,
+    evOdds,
+    closingFairOdds,
+  ]);
 
   const applyPreset = (preset: MatchPreset) => {
+    setSelectedRealMatchId('');
     setActivePresetId(preset.id);
     setEvOdds(preset.evOdds);
     setEvTrueProb(preset.evProb);
@@ -165,6 +250,50 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
     setNvOdds1(preset.odds1);
     setNvOddsX(preset.oddsX);
     setNvOdds2(preset.odds2);
+  };
+
+  const applyRealMatch = (matchId: string) => {
+    if (!matchId) {
+      setSelectedRealMatchId('');
+      return;
+    }
+    const found = selectableMatches.find((m) => m.id === matchId);
+    if (!found) return;
+
+    const realHomeXg = Number(
+      Math.min(4.2, Math.max(0.25, found.fairOdds?.expectedGoalsHome || 1.45)).toFixed(2)
+    );
+    const realAwayXg = Number(
+      Math.min(4.2, Math.max(0.2, found.fairOdds?.expectedGoalsAway || 1.15)).toFixed(2)
+    );
+    const realOdds1 = Number(Math.max(1.05, found.bookmakerOdds?.home || 2.1).toFixed(2));
+    const realOddsX = Number(Math.max(1.05, found.bookmakerOdds?.draw || 3.4).toFixed(2));
+    const realOdds2 = Number(Math.max(1.05, found.bookmakerOdds?.away || 3.5).toFixed(2));
+
+    const pMatrix = computePoissonMatrix(realHomeXg, realAwayXg, useDixonColes);
+    const sides = [
+      { prob: pMatrix.homeWinProb, odds: realOdds1 },
+      { prob: pMatrix.drawProb, odds: realOddsX },
+      { prob: pMatrix.awayWinProb, odds: realOdds2 },
+    ];
+    const bestSide =
+      [...sides].sort((a, b) => b.prob * b.odds - a.prob * a.odds)[0] || sides[0];
+    const bestProbPct = Number((bestSide.prob * 100).toFixed(1));
+    const bestFair = Number((1 / Math.max(0.05, bestSide.prob)).toFixed(2));
+
+    setSelectedRealMatchId(found.id);
+    setActivePresetId('');
+    setHomeXg(realHomeXg);
+    setAwayXg(realAwayXg);
+    setMkt1(realOdds1);
+    setMktX(realOddsX);
+    setMkt2(realOdds2);
+    setNvOdds1(realOdds1);
+    setNvOddsX(realOddsX);
+    setNvOdds2(realOdds2);
+    setEvOdds(bestSide.odds);
+    setEvTrueProb(bestProbPct);
+    setClosingFairOdds(bestFair);
   };
 
   // Calculations for Tool 1 (+EV & CLV)
@@ -431,19 +560,19 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
             </div>
           </div>
 
-          {/* 1-Click Live Match Scenario Presets Bar */}
+          {/* 1-Click Live Match Scenario Presets Bar + Real Today's Match Selector */}
           <div className="pt-4 border-t border-[#1b2940]/80 flex flex-wrap items-center gap-2.5">
             <span className="text-xs font-mono font-bold text-[#43f08a] mr-1">
               {ui.presetsLabel}
             </span>
             {MATCH_PRESETS.map((preset) => {
-              const isSelected = preset.id === activePresetId;
+              const isSelected = !selectedRealMatchId && preset.id === activePresetId;
               return (
                 <button
                   key={preset.id}
                   type="button"
                   onClick={() => applyPreset(preset)}
-                  className={`px-3.5 py-2 rounded-xl text-xs font-mono transition-all cursor-pointer flex items-center gap-2 ${
+                  className={`px-3.5 py-2 rounded-xl text-xs font-mono transition-all cursor-pointer flex items-center gap-2 tabular-nums ${
                     isSelected
                       ? 'bg-[#43f08a] text-[#04130a] font-black shadow-[0_0_20px_rgba(67,240,138,0.35)] scale-[1.02]'
                       : 'bg-[#0c1422]/90 hover:bg-[#152238] text-[#e2e8f0] border border-[#243650]'
@@ -462,6 +591,42 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
                 </button>
               );
             })}
+
+            {selectableMatches.length > 0 && (
+              <div className="relative flex items-center min-w-[240px] max-w-full sm:max-w-[320px]">
+                <select
+                  value={selectedRealMatchId}
+                  onChange={(e) => applyRealMatch(e.target.value)}
+                  aria-label={extraUi.todayMatchPlaceholder}
+                  className={`w-full px-3 py-2 rounded-xl text-xs font-mono tabular-nums cursor-pointer outline-none transition-all ${
+                    selectedRealMatchId
+                      ? 'bg-[#092117] text-[#2EE59D] border border-[#2EE59D] font-bold shadow-[0_0_16px_rgba(46,229,157,0.2)]'
+                      : 'bg-[#08131A] text-[#F8FAFC] border border-[#243650] hover:border-[#2EE59D]/60'
+                  }`}
+                >
+                  <option value="" className="bg-[#08131A] text-[#94a3b8]">
+                    📡 {extraUi.todayMatchPlaceholder} ({selectableMatches.length}{' '}
+                    {extraUi.todayMatchCountSuffix})
+                  </option>
+                  {selectableMatches.map((m) => {
+                    const timeTag =
+                      m.status === 'LIVE'
+                        ? `${extraUi.liveTag} ${m.minute ?? 0}'`
+                        : formatLocalKickoffTime(m.kickoffIso, m.startTime, language);
+                    const hXg = (m.fairOdds?.expectedGoalsHome || 1.45).toFixed(2);
+                    const aXg = (m.fairOdds?.expectedGoalsAway || 1.15).toFixed(2);
+                    const o1 = (m.bookmakerOdds?.home || 0).toFixed(2);
+                    const oX = (m.bookmakerOdds?.draw || 0).toFixed(2);
+                    const o2 = (m.bookmakerOdds?.away || 0).toFixed(2);
+                    return (
+                      <option key={m.id} value={m.id} className="bg-[#08131A] text-[#F8FAFC]">
+                        [{timeTag}] {m.homeTeam} vs {m.awayTeam} ({hXg}-{aXg} xG | {o1}/{oX}/{o2})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -1958,12 +2123,17 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
             {dutchSelections.length < 4 && (
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const nextNum = dutchSelections.length + 1;
                   setDutchSelections([
                     ...dutchSelections,
-                    { label: `Selection ${dutchSelections.length + 1}`, odds: 9.0 },
-                  ])
-                }
+                    {
+                      label: buildDefaultSelectionLabel(nextNum, undefined, extraUi.selectionWord),
+                      odds: 9.0,
+                      defaultSlot: nextNum,
+                    },
+                  ]);
+                }}
                 className="px-4 py-2 rounded-xl bg-[#43f08a]/15 border border-[#43f08a]/40 text-[#43f08a] text-xs font-mono font-bold cursor-pointer self-start"
               >
                 {ui.addSelectionBtn}
@@ -1971,7 +2141,7 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
             )}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 font-mono">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 font-mono tabular-nums">
             <div className="lg:col-span-5 space-y-5 bg-[#070b12] p-6 rounded-2xl border border-[#19263b]">
               <div>
                 <div className="flex justify-between text-xs mb-1.5">
@@ -2004,7 +2174,12 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
                       value={sel.label}
                       onChange={(e) => {
                         const next = [...dutchSelections];
-                        next[idx] = { ...next[idx], label: e.target.value };
+                        next[idx] = {
+                          ...next[idx],
+                          label: e.target.value,
+                          defaultSlot: undefined,
+                          scorePrefix: undefined,
+                        };
                         setDutchSelections(next);
                       }}
                       className="flex-1 bg-[#0d1524] border border-[#243652] rounded-xl px-3 py-2 text-xs text-white"
@@ -2042,7 +2217,7 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
               {/* Capital Allocation Segmented Bar */}
               <div className="space-y-2 pt-3 border-t border-[#162236]">
                 <div className="text-[11px] text-[#94a3b8]">
-                  Capital Split ({dutchBudget} € Total)
+                  {extraUi.capitalSplitLabel} ({dutchBudget} € {extraUi.totalShort})
                 </div>
                 <div className="w-full h-4 rounded-full overflow-hidden flex">
                   {dutchResult.rows.map((r, i) => (
@@ -2106,9 +2281,10 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
 
               {/* VISUAL EQUAL-PAYOUT TOWERS */}
               <div className="p-5 rounded-2xl bg-[#070b12] border border-[#19263b] space-y-3">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-bold text-white">
-                    🏛️ EQUALIZED PAYOUT TOWERS (RETURN: {dutchResult.avgReturn.toFixed(2)} €)
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="font-bold text-white uppercase">
+                    🏛️ {extraUi.equalizedPayoutTowers} ({extraUi.returnUpperLabel}:{' '}
+                    {dutchResult.avgReturn.toFixed(2)} €)
                   </span>
                   <span className="text-[#43f08a]">
                     {ui.totalBudgetLabel}: {dutchBudget} €
@@ -2139,21 +2315,21 @@ export const CalculatorsHub: React.FC<CalculatorsHubProps> = ({
                             height: `${Math.max(15, r.sharePct)}%`,
                             backgroundColor: r.color,
                           }}
-                          title={`Stake: ${r.stake}€`}
+                          title={`${extraUi.stakeShort}: ${r.stake}€`}
                         />
                         <div
                           className="w-1/2 h-full rounded-t bg-[#43f08a]/30 border-t-2 border-[#43f08a]"
-                          title={`Return: ${r.totalReturn}€`}
+                          title={`${extraUi.returnShort}: ${r.totalReturn}€`}
                         />
                       </div>
 
                       <div className="space-y-0.5 text-[11px]">
                         <div className="flex justify-between">
-                          <span className="text-[#8f9cae]">Stake:</span>
+                          <span className="text-[#8f9cae]">{extraUi.stakeShort}:</span>
                           <strong className="text-white">{r.stake.toFixed(2)} €</strong>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-[#8f9cae]">Return:</span>
+                          <span className="text-[#8f9cae]">{extraUi.returnShort}:</span>
                           <strong className="text-[#43f08a]">
                             {r.totalReturn.toFixed(2)} €
                           </strong>

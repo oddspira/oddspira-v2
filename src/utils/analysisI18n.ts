@@ -1100,7 +1100,7 @@ export const PRESSURE_TIMELINE_I18N: Record<Language, PressureTimelineTranslatio
   bg: {
     title: 'Реален Натиск & Хронология на Мача',
     subtitle: 'Само реални натрупани данни от API-Football v3 до текущата минута — без синтетични вълни.',
-    preMatchBadge: 'PRE-MATCH',
+    preMatchBadge: 'ПРЕДИ МАЧА',
     liveBadge: 'LIVE',
     halftimeBadge: 'ПОЛУВРЕМЕ',
     finishedBadge: 'КРАЙ',
@@ -1118,7 +1118,7 @@ export const PRESSURE_TIMELINE_I18N: Record<Language, PressureTimelineTranslatio
     elapsedLabel: 'Изминали',
     remainingLabel: 'Оставащи',
     minUnit: 'мин',
-    unplayedZoneLabel: 'Неизиграно време',
+    unplayedZoneLabel: 'Неизиграно',
     eventsTitle: 'Ключови събития (голове и картони)',
     noEventsLive: 'Все още няма отбелязани голове или картони до текущата минута.',
     noEventsPreMatch: 'Мачът все още не е започнал — реалните голове и картони ще се появят на живо.',
@@ -1482,4 +1482,126 @@ export const PRESSURE_TIMELINE_I18N: Record<Language, PressureTimelineTranslatio
     preMatchNotice: 'До начала матча: отображаются только предматчевые Pre-xG (λ) и пустая шкала 0\'–90\'.',
   },
 };
+
+export interface AnalysisExtraTranslation {
+  radarWinProbLabel: string;
+  radarModelXgLabel: string;
+  radarFairOddsLabel: string;
+  scoutingWireTitle: string;
+  realtimeRssLabel: string;
+  readFullReportCta: string;
+  modelProbLabel: string;
+}
+
+export const ANALYSIS_EXTRA_I18N: Record<Language, AnalysisExtraTranslation> = {
+  bg: {
+    radarWinProbLabel: 'Вероятност за победа (1 vs 2)',
+    radarModelXgLabel: 'Моделни очаквани голове (λ)',
+    radarFairOddsLabel: 'Справедлив коефициент (No-Vig)',
+    scoutingWireTitle: 'ФУТБОЛНИ НОВИНИ И СКАУТИНГ НА ЖИВО',
+    realtimeRssLabel: 'RSS ЕМИСИЯ В РЕАЛНО ВРЕМЕ',
+    readFullReportCta: 'Прочети пълния доклад ↗',
+    modelProbLabel: 'P_model',
+  },
+  en: {
+    radarWinProbLabel: 'Win Probability (1 vs 2)',
+    radarModelXgLabel: 'Model Expected Goals (λ)',
+    radarFairOddsLabel: 'Fair Odds (No-Vig)',
+    scoutingWireTitle: 'LIVE FOOTBALL SCOUTING WIRE & NEWS',
+    realtimeRssLabel: 'REAL-TIME RSS FEED',
+    readFullReportCta: 'Read full report ↗',
+    modelProbLabel: 'P_model',
+  },
+  es: {
+    radarWinProbLabel: 'Probabilidad de victoria (1 vs 2)',
+    radarModelXgLabel: 'Goles esperados del modelo (λ)',
+    radarFairOddsLabel: 'Cuotas justas (No-Vig)',
+    scoutingWireTitle: 'NOTICIAS Y SCOUTING DE FÚTBOL EN VIVO',
+    realtimeRssLabel: 'FEED RSS EN TIEMPO REAL',
+    readFullReportCta: 'Leer informe completo ↗',
+    modelProbLabel: 'P_model',
+  },
+  de: {
+    radarWinProbLabel: 'Siegwahrscheinlichkeit (1 vs 2)',
+    radarModelXgLabel: 'Erwartete Modell-Tore (λ)',
+    radarFairOddsLabel: 'Faire Quoten (No-Vig)',
+    scoutingWireTitle: 'LIVE-FUSSBALL-SCOUTING & NACHRICHTEN',
+    realtimeRssLabel: 'ECHTZEIT-RSS-FEED',
+    readFullReportCta: 'Vollständigen Bericht lesen ↗',
+    modelProbLabel: 'P_model',
+  },
+  it: {
+    radarWinProbLabel: 'Probabilità di vittoria (1 vs 2)',
+    radarModelXgLabel: 'Gol attesi dal modello (λ)',
+    radarFairOddsLabel: 'Quote eque (No-Vig)',
+    scoutingWireTitle: 'NOTIZIE E SCOUTING CALCIO IN DIRETTA',
+    realtimeRssLabel: 'FEED RSS IN TEMPO REALE',
+    readFullReportCta: 'Leggi il report completo ↗',
+    modelProbLabel: 'P_model',
+  },
+  pt: {
+    radarWinProbLabel: 'Probabilidade de vitória (1 vs 2)',
+    radarModelXgLabel: 'Gols esperados do modelo (λ)',
+    radarFairOddsLabel: 'Odds justas (No-Vig)',
+    scoutingWireTitle: 'NOTÍCIAS E SCOUTING DE FUTEBOL AO VIVO',
+    realtimeRssLabel: 'FEED RSS EM TEMPO REAL',
+    readFullReportCta: 'Ler relatório completo ↗',
+    modelProbLabel: 'P_model',
+  },
+  fr: {
+    radarWinProbLabel: 'Probabilité de victoire (1 vs 2)',
+    radarModelXgLabel: 'Buts attendus du modèle (λ)',
+    radarFairOddsLabel: 'Cotes justes (No-Vig)',
+    scoutingWireTitle: 'ACTUALITÉS & SCOUTING FOOTBALL EN DIRECT',
+    realtimeRssLabel: 'FLUX RSS EN TEMPS RÉEL',
+    readFullReportCta: 'Lire le rapport complet ↗',
+    modelProbLabel: 'P_model',
+  },
+  tr: {
+    radarWinProbLabel: 'Galibiyet Olasılığı (1 vs 2)',
+    radarModelXgLabel: 'Model Beklenen Goller (λ)',
+    radarFairOddsLabel: 'Adil Oranlar (No-Vig)',
+    scoutingWireTitle: 'CANLI FUTBOL SCOUTING VE HABER AKIŞI',
+    realtimeRssLabel: 'GERÇEK ZAMANLI RSS AKIŞI',
+    readFullReportCta: 'Tam raporu oku ↗',
+    modelProbLabel: 'P_model',
+  },
+  pl: {
+    radarWinProbLabel: 'Prawdopodobieństwo wygranej (1 vs 2)',
+    radarModelXgLabel: 'Oczekiwane gole modelu (λ)',
+    radarFairOddsLabel: 'Uczciwe kursy (No-Vig)',
+    scoutingWireTitle: 'WIADOMOŚCI I SKAUTING PIŁKARSKI NA ŻYWO',
+    realtimeRssLabel: 'KANAŁ RSS W CZASIE RZECZYWISTYM',
+    readFullReportCta: 'Przeczytaj pełny raport ↗',
+    modelProbLabel: 'P_model',
+  },
+  el: {
+    radarWinProbLabel: 'Πιθανότητα νίκης (1 vs 2)',
+    radarModelXgLabel: 'Αναμενόμενα γκολ μοντέλου (λ)',
+    radarFairOddsLabel: 'Δίκαιες αποδόσεις (No-Vig)',
+    scoutingWireTitle: 'ΖΩΝΤΑΝΑ ΠΟΔΟΣΦΑΙΡΙΚΑ ΝΕΑ & ΣΚΑΟΥΤΙΝΓΚ',
+    realtimeRssLabel: 'ΡΟΗ RSS ΣΕ ΠΡΑΓΜΑΤΙΚΟ ΧΡΟΝΟ',
+    readFullReportCta: 'Διαβάστε την πλήρη αναφορά ↗',
+    modelProbLabel: 'P_model',
+  },
+  ro: {
+    radarWinProbLabel: 'Probabilitate de victorie (1 vs 2)',
+    radarModelXgLabel: 'Goluri așteptate model (λ)',
+    radarFairOddsLabel: 'Cote corecte (No-Vig)',
+    scoutingWireTitle: 'ȘTIRI ȘI SCOUTING FOTBAL ÎN TIMP REAL',
+    realtimeRssLabel: 'FLUX RSS ÎN TIMP REAL',
+    readFullReportCta: 'Citește raportul complet ↗',
+    modelProbLabel: 'P_model',
+  },
+  ru: {
+    radarWinProbLabel: 'Вероятность победы (1 vs 2)',
+    radarModelXgLabel: 'Ожидаемые голы модели (λ)',
+    radarFairOddsLabel: 'Честные коэффициенты (No-Vig)',
+    scoutingWireTitle: 'ФУТБОЛЬНЫЕ НОВОСТИ И СКАУТИНГ LIVE',
+    realtimeRssLabel: 'RSS-ЛЕНТА В РЕАЛЬНОМ ВРЕМЕНИ',
+    readFullReportCta: 'Читать полный отчёт ↗',
+    modelProbLabel: 'P_model',
+  },
+};
+
 

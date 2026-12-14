@@ -1337,3 +1337,168 @@ const TOOLS_DICT: Record<Language, ToolsUIDictionary> = {
 export function getToolsUI(lang: Language): ToolsUIDictionary {
   return TOOLS_DICT[lang] || TOOLS_DICT.en;
 }
+
+export interface ToolsExtraDictionary {
+  equalizedPayoutTowers: string;
+  returnUpperLabel: string;
+  stakeShort: string;
+  returnShort: string;
+  capitalSplitLabel: string;
+  totalShort: string;
+  selectionWord: string;
+  todayMatchPlaceholder: string;
+  todayMatchCountSuffix: string;
+  liveTag: string;
+}
+
+const TOOLS_EXTRA_DICT: Record<Language, ToolsExtraDictionary> = {
+  bg: {
+    equalizedPayoutTowers: 'ИЗРАВНЕНИ КОЛОНИ НА ВЪЗВРЪЩАЕМОСТ',
+    returnUpperLabel: 'ВЪЗВРЪЩАЕМОСТ',
+    stakeShort: 'Залог',
+    returnShort: 'Възвръщаемост',
+    capitalSplitLabel: 'Разпределение на капитала',
+    totalShort: 'общо',
+    selectionWord: 'Селекция',
+    todayMatchPlaceholder: 'Избери днешен мач от фийда...',
+    todayMatchCountSuffix: 'мача',
+    liveTag: 'LIVE',
+  },
+  en: {
+    equalizedPayoutTowers: 'EQUALIZED PAYOUT TOWERS',
+    returnUpperLabel: 'RETURN',
+    stakeShort: 'Stake',
+    returnShort: 'Return',
+    capitalSplitLabel: 'Capital Split',
+    totalShort: 'Total',
+    selectionWord: 'Selection',
+    todayMatchPlaceholder: "Select today's live match...",
+    todayMatchCountSuffix: 'matches',
+    liveTag: 'LIVE',
+  },
+  es: {
+    equalizedPayoutTowers: 'TORRES DE PAGO IGUALADO',
+    returnUpperLabel: 'RETORNO',
+    stakeShort: 'Apuesta',
+    returnShort: 'Retorno',
+    capitalSplitLabel: 'Reparto de capital',
+    totalShort: 'Total',
+    selectionWord: 'Selección',
+    todayMatchPlaceholder: 'Elegir partido real de hoy...',
+    todayMatchCountSuffix: 'partidos',
+    liveTag: 'EN VIVO',
+  },
+  de: {
+    equalizedPayoutTowers: 'AUSGEGLICHENE AUSZAHLUNGSTÜRME',
+    returnUpperLabel: 'RÜCKLAUF',
+    stakeShort: 'Einsatz',
+    returnShort: 'Rücklauf',
+    capitalSplitLabel: 'Kapitalaufteilung',
+    totalShort: 'Gesamt',
+    selectionWord: 'Auswahl',
+    todayMatchPlaceholder: 'Heutiges Echtzeit-Spiel wählen...',
+    todayMatchCountSuffix: 'Spiele',
+    liveTag: 'LIVE',
+  },
+  it: {
+    equalizedPayoutTowers: 'TORRI DI PAGAMENTO EQUILIBRATO',
+    returnUpperLabel: 'RITORNO',
+    stakeShort: 'Puntata',
+    returnShort: 'Ritorno',
+    capitalSplitLabel: 'Ripartizione capitale',
+    totalShort: 'Totale',
+    selectionWord: 'Selezione',
+    todayMatchPlaceholder: 'Seleziona un match reale di oggi...',
+    todayMatchCountSuffix: 'match',
+    liveTag: 'LIVE',
+  },
+  pt: {
+    equalizedPayoutTowers: 'TORRES DE RETORNO EQUALIZADO',
+    returnUpperLabel: 'RETORNO',
+    stakeShort: 'Aposta',
+    returnShort: 'Retorno',
+    capitalSplitLabel: 'Divisão de capital',
+    totalShort: 'Total',
+    selectionWord: 'Seleção',
+    todayMatchPlaceholder: 'Escolher jogo real de hoje...',
+    todayMatchCountSuffix: 'jogos',
+    liveTag: 'AO VIVO',
+  },
+  fr: {
+    equalizedPayoutTowers: 'TOURS DE GAIN ÉGALISÉ',
+    returnUpperLabel: 'RETOUR',
+    stakeShort: 'Mise',
+    returnShort: 'Retour',
+    capitalSplitLabel: 'Répartition du capital',
+    totalShort: 'Total',
+    selectionWord: 'Sélection',
+    todayMatchPlaceholder: 'Choisir un match réel du jour...',
+    todayMatchCountSuffix: 'matchs',
+    liveTag: 'DIRECT',
+  },
+  tr: {
+    equalizedPayoutTowers: 'EŞİTLENMİŞ ÖDEME KULELERİ',
+    returnUpperLabel: 'GETİRİ',
+    stakeShort: 'Bahis',
+    returnShort: 'Getiri',
+    capitalSplitLabel: 'Sermaye Dağılımı',
+    totalShort: 'Toplam',
+    selectionWord: 'Seçim',
+    todayMatchPlaceholder: 'Bugünün gerçek maçını seç...',
+    todayMatchCountSuffix: 'maç',
+    liveTag: 'CANLI',
+  },
+  pl: {
+    equalizedPayoutTowers: 'WYRÓWNANE WIEŻE WYPŁAT',
+    returnUpperLabel: 'ZWROT',
+    stakeShort: 'Stawka',
+    returnShort: 'Zwrot',
+    capitalSplitLabel: 'Podział kapitału',
+    totalShort: 'Razem',
+    selectionWord: 'Selekcja',
+    todayMatchPlaceholder: 'Wybierz dzisiejszy mecz z feedu...',
+    todayMatchCountSuffix: 'meczów',
+    liveTag: 'NA ŻYWO',
+  },
+  el: {
+    equalizedPayoutTowers: 'ΙΣΟΣΤΑΘΜΙΣΜΕΝΟΙ ΠΥΡΓΟΙ ΠΛΗΡΩΜΗΣ',
+    returnUpperLabel: 'ΕΠΙΣΤΡΟΦΗ',
+    stakeShort: 'Ποντάρισμα',
+    returnShort: 'Επιστροφή',
+    capitalSplitLabel: 'Κατανομή κεφαλαίου',
+    totalShort: 'Σύνολο',
+    selectionWord: 'Επιλογή',
+    todayMatchPlaceholder: 'Επιλέξτε σημερινό αγώνα...',
+    todayMatchCountSuffix: 'αγώνες',
+    liveTag: 'LIVE',
+  },
+  ro: {
+    equalizedPayoutTowers: 'TURNURI DE PLATĂ EGALIZATĂ',
+    returnUpperLabel: 'RETURNARE',
+    stakeShort: 'Miză',
+    returnShort: 'Returnare',
+    capitalSplitLabel: 'Împărțire capital',
+    totalShort: 'Total',
+    selectionWord: 'Selecție',
+    todayMatchPlaceholder: 'Alege un meci real de azi...',
+    todayMatchCountSuffix: 'meciuri',
+    liveTag: 'LIVE',
+  },
+  ru: {
+    equalizedPayoutTowers: 'ВЫРОВНЕННЫЕ СТОЛБЦЫ ВЫПЛАТ',
+    returnUpperLabel: 'ВОЗВРАТ',
+    stakeShort: 'Ставка',
+    returnShort: 'Возврат',
+    capitalSplitLabel: 'Распределение капитала',
+    totalShort: 'Всего',
+    selectionWord: 'Выбор',
+    todayMatchPlaceholder: 'Выбрать сегодняшний матч...',
+    todayMatchCountSuffix: 'матчей',
+    liveTag: 'LIVE',
+  },
+};
+
+export function getToolsExtraUI(lang: Language): ToolsExtraDictionary {
+  return TOOLS_EXTRA_DICT[lang] || TOOLS_EXTRA_DICT.en;
+}
+

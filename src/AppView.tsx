@@ -1094,7 +1094,11 @@ export default function AppView() {
 
               {/* 5. Инструменти */}
               {(activeTab === 'tools' || activeTab === 'calculators') && (
-                <CalculatorsHub language={language} initialTool={initialTool} />
+                <CalculatorsHub
+                  language={language}
+                  initialTool={initialTool}
+                  matches={matches}
+                />
               )}
 
               {/* 6. Научи */}
