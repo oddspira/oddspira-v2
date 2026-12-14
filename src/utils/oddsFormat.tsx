@@ -155,22 +155,25 @@ export function formatLocalKickoffTime(
   fallbackStartTime?: string,
   language: Language = 'en'
 ): string {
+  const isBg = language === 'bg';
+  const locale = isBg ? 'bg-BG' : language === 'en' ? 'en-GB' : languageToLocale(language);
+
   if (kickoffIso) {
     const dt = new Date(kickoffIso);
     if (!Number.isNaN(dt.getTime())) {
-      const locale = languageToLocale(language);
       const raw = dt.toLocaleTimeString(locale, {
         hour: '2-digit',
         minute: '2-digit',
         hour12: false,
       });
-      // Strip Cyrillic "ч." suffix if browser locale leaks it in non-BG modes
-      return language === 'bg' ? raw : raw.replace(/\s*ч\.?$/i, '').trim();
+      return isBg ? raw : raw.replace(/[\s\u00A0\u202F]*ч\.?/gi, '').trim();
     }
   }
+
   const fallback = String(fallbackStartTime || '').trim();
-  const cleaned = fallback.replace(/\s*ч\.?$/i, '').trim();
-  return cleaned || '--:--';
+  const cleaned = fallback.replace(/[\s\u00A0\u202F]*ч\.?/gi, '').trim();
+  if (!cleaned) return '--:--';
+  return isBg && /^\d{1,2}:\d{2}$/.test(cleaned) ? `${cleaned} ч.` : cleaned;
 }
 
 export function formatRelativeCacheAge(

@@ -38,6 +38,7 @@ import { OddsFormatProvider, formatLocalKickoffTime } from './utils/oddsFormat';
 import { WatchlistProvider } from './utils/watchlist';
 import { MobileBottomNav } from './components/MobileBottomNav';
 import { SectionPairSwitcher } from './components/SectionPairSwitcher';
+import { MobilePWAInstallBanner } from './components/PWAInstallButton';
 
 const SUPPORTED_LANGUAGES: readonly Language[] = [
   'bg',
@@ -930,6 +931,9 @@ export default function AppView() {
         matches={matches}
         onOpenMatch={handleOpenMatchPage}
       />
+
+      {/* Compact Mobile Smart Install Banner (md:hidden, hidden when standalone or dismissed) */}
+      <MobilePWAInstallBanner language={language} />
 
       {/* Hero Showcase (displayed ONLY on the Main Homepage 'home' when no match, team, or player page is open) */}
       {isHomeTab && !activeDetailMatch && !selectedTeam && !selectedPlayer && (

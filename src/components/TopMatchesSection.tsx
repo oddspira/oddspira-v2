@@ -4,6 +4,7 @@ import { QuickRadar48h, RadarSyncSnapshot } from './QuickRadar48h';
 import { LiveMarketPulse } from './LiveMarketPulse';
 import { formatLocalKickoffTime, useOddsFormat } from '../utils/oddsFormat';
 import { SpotlightCard } from './SpotlightCard';
+import { PWAInstallButton } from './PWAInstallButton';
 
 interface TopMatchesSectionProps {
   language: Language;
@@ -288,6 +289,7 @@ export function TopMatchesSection({
               >
                 ✈️ Telegram (@oddspira) ↗
               </a>
+              <PWAInstallButton language={language} variant="audit" />
               <button
                 type="button"
                 onClick={() => setActiveTab('vip')}
@@ -329,7 +331,7 @@ export function TopMatchesSection({
 
           <form
             onSubmit={handleNewsletterSubmit}
-            className="w-full md:w-auto flex items-center sm:min-w-[360px] lg:min-w-[440px] max-w-full"
+            className="w-full md:max-w-md flex items-center gap-2 shrink-0"
           >
             <input
               type="email"
@@ -337,11 +339,11 @@ export function TopMatchesSection({
               value={emailInput}
               onChange={(e) => setEmailInput(e.target.value)}
               placeholder={t.emailPlaceholder}
-              className="min-w-0 flex-1 bg-[#0B1923] border border-[#1E3342] border-r-0 rounded-l-xl px-3.5 py-2.5 text-xs text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#2EE59D]/60"
+              className="min-w-0 flex-1 bg-[#0B1923] border border-[#1E3342] rounded-xl px-3.5 py-2.5 text-xs text-[#F8FAFC] placeholder-[#64748B] focus:outline-none focus:border-[#2EE59D]/60"
             />
             <button
               type="submit"
-              className="px-4 sm:px-6 py-2.5 rounded-r-xl font-semibold text-xs text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+              className="px-4 sm:px-5 py-2.5 rounded-xl font-semibold text-xs text-[#08131A] bg-[#2EE59D] hover:bg-[#26c988] transition-colors cursor-pointer shrink-0 whitespace-nowrap"
             >
               {t.subscribeBtn}
             </button>

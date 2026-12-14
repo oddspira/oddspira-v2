@@ -2927,9 +2927,10 @@ async function startServer() {
         const refereeName = item?.fixture?.referee ? String(item.fixture.referee).trim() : undefined;
 
         const dateObj = item?.fixture?.date ? new Date(item.fixture.date) : new Date();
-        const startTime = dateObj.toLocaleTimeString('bg-BG', {
+        const startTime = dateObj.toLocaleTimeString('en-GB', {
           hour: '2-digit',
           minute: '2-digit',
+          hour12: false,
           timeZone: 'Europe/Sofia',
         });
 
@@ -3850,9 +3851,10 @@ async function startServer() {
         const kickoffIso = dateObj.toISOString();
         const itemDateIso = kickoffIso.slice(0, 10);
         const dayTag: 'today' | 'tomorrow' = itemDateIso === tomorrowIso ? 'tomorrow' : 'today';
-        const startTime = dateObj.toLocaleTimeString('bg-BG', {
+        const startTime = dateObj.toLocaleTimeString('en-GB', {
           hour: '2-digit',
           minute: '2-digit',
+          hour12: false,
           timeZone: 'Europe/Sofia',
         });
 

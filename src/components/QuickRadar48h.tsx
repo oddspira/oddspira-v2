@@ -1000,7 +1000,22 @@ export function QuickRadar48h({
             const watched = isWatched(item.id);
             const { homeHits, awayHits } = splitHomeAwayHits(stat);
 
-            const localKickoff = formatLocalKickoffTime(item.kickoffIso, item.startTime, language);
+            const kickoffLocale = isBg ? 'bg-BG' : language === 'en' ? 'en-GB' : undefined;
+            const rawLocalKickoff = item.kickoffIso
+              ? (() => {
+                  const dt = new Date(item.kickoffIso);
+                  return !Number.isNaN(dt.getTime())
+                    ? dt.toLocaleTimeString(kickoffLocale || 'en-GB', {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        hour12: false,
+                      })
+                    : formatLocalKickoffTime(item.kickoffIso, item.startTime, language);
+                })()
+              : formatLocalKickoffTime(item.kickoffIso, item.startTime, language);
+            const localKickoff = isBg
+              ? rawLocalKickoff
+              : rawLocalKickoff.replace(/[\s\u00A0\u202F]*ч\.?/gi, '').trim();
             const dayBadgeText =
               item.dayTag === 'tomorrow' ? copy.tomorrowBadge : copy.todayBadge;
             const rawOddsSource = String(item.radar.oddsSource || 'Market Avg').trim();
