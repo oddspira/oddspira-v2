@@ -3,6 +3,7 @@ import { ActiveTab, Language, Match } from '../types';
 import { TeamBadge } from './TeamBadge';
 import { useOddsFormat } from '../utils/oddsFormat';
 import { getHomeI18n } from '../utils/homeI18n';
+import { formatMarketLabel } from '../utils/marketLabels';
 
 interface LineMovementApiItem {
   key: string;
@@ -79,12 +80,12 @@ export function formatPulseMarketLabel(raw: string | undefined, langOrIsBg: Lang
   const normalized = clean.toLowerCase().replace(/[\s_-]+/g, '');
   const staticExact = STATIC_MARKET_LABEL_MAP[normalized] || STATIC_MARKET_LABEL_MAP[clean.toLowerCase()];
   if (staticExact) return staticExact;
+  const lang: Language = typeof langOrIsBg === 'boolean' ? (langOrIsBg ? 'bg' : 'en') : langOrIsBg;
   const locKey = LOCALIZED_MARKET_KEY_MAP[normalized] || LOCALIZED_MARKET_KEY_MAP[clean.toLowerCase()];
   if (locKey) {
-    const lang: Language = typeof langOrIsBg === 'boolean' ? (langOrIsBg ? 'bg' : 'en') : langOrIsBg;
     return getHomeI18n(lang).pulse.markets[locKey];
   }
-  return clean;
+  return formatMarketLabel(clean, lang);
 }
 
 function shortTeamName(name: string): string {

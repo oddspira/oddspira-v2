@@ -139,6 +139,7 @@ export interface HomeI18nBundle {
     showTop5: string;
     openFullScanner: string;
     last10Label: string;
+    dataTrapBadge: string;
     dataTrapExplain: string;
     watchlistEmptyTitle: string;
     watchlistEmptyDesc: string;
@@ -355,6 +356,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Свий до Топ 5 мача',
       openFullScanner: 'Пълен Live +EV Скенер →',
       last10Label: 'Последни 10 мача (API-Football FT):',
+      dataTrapBadge: 'КАПАН В ДАННИТЕ',
       dataTrapExplain:
         'DATA TRAP филтър: маркира мачове с висока сурова серия (≥70%), при които Bivariate Poisson моделът показва по-ниска реална вероятност или отрицателен EV.',
       watchlistEmptyTitle: 'Няма запазени мачове в Watchlist',
@@ -386,7 +388,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
         over25: '⚽ Над 2.5 Гола',
         btts: '🔥 Гол/Гол (BTTS)',
         topEv: '💎 Топ +EV',
-        dataTraps: '⚠️ Data Traps',
+        dataTraps: '⚠️ Капани в данните',
         watchlist: '★ Watchlist',
         firstHalf: '⚡ Гол 1-во Пол.',
         corners: '🚩 Корнери 9.5+',
@@ -573,6 +575,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Collapse to Top 5',
       openFullScanner: 'Full Live +EV Scanner →',
       last10Label: 'Last 10 Matches (API-Football FT):',
+      dataTrapBadge: 'DATA TRAP',
       dataTrapExplain:
         'DATA TRAP filter: flags fixtures where raw historical streak is high (≥70%) while the unified Bivariate Poisson model projects lower probability or negative EV.',
       watchlistEmptyTitle: 'No matches in your Watchlist yet',
@@ -791,6 +794,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Contraer a Top 5',
       openFullScanner: 'Escáner Live +EV Completo →',
       last10Label: 'Últimos 10 partidos (API-Football FT):',
+      dataTrapBadge: 'TRAMPA DE DATOS',
       dataTrapExplain:
         'Filtro TRAMPA DE DATOS: marca partidos con racha histórica alta (≥70%) donde el modelo Poisson proyecta menor probabilidad real o EV negativo.',
       watchlistEmptyTitle: 'Aún no hay partidos en tu Lista',
@@ -821,7 +825,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Más 2.5',
         btts: '🔥 Ambos Marcan',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Mejor +EV',
         dataTraps: '⚠️ Trampas',
         watchlist: '★ Seguidos',
         firstHalf: '⚡ Gol 1ª Mitad',
@@ -1009,6 +1013,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Auf Top 5 reduzieren',
       openFullScanner: 'Voller Live +EV-Scanner →',
       last10Label: 'Letzte 10 Spiele (API-Football FT):',
+      dataTrapBadge: 'DATENFALLE',
       dataTrapExplain:
         'DATENFALLEN-Filter: markiert Spiele mit hoher Rohserie (≥70%), bei denen das Poisson-Modell eine niedrigere Wahrscheinlichkeit oder negatives EV zeigt.',
       watchlistEmptyTitle: 'Noch keine Spiele auf der Merkliste',
@@ -1039,7 +1044,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Über 2.5',
         btts: '🔥 Beide Treffen',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Bestes +EV',
         dataTraps: '⚠️ Datenfallen',
         watchlist: '★ Merkliste',
         firstHalf: '⚡ 1. HZ Tor',
@@ -1227,6 +1232,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Riduci a Top 5',
       openFullScanner: 'Scanner Live +EV Completo →',
       last10Label: 'Ultime 10 partite (API-Football FT):',
+      dataTrapBadge: 'TRAPPOLA DATI',
       dataTrapExplain:
         'Filtro TRAPPOLA DATI: segnala match con serie storica alta (≥70%) in cui il modello Poisson stima probabilità inferiore o EV negativo.',
       watchlistEmptyTitle: 'Nessun match nei Preferiti',
@@ -1257,7 +1263,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Over 2.5',
         btts: '🔥 Gol/Gol',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Miglior +EV',
         dataTraps: '⚠️ Trappole',
         watchlist: '★ Preferiti',
         firstHalf: '⚡ Gol 1°T',
@@ -1445,6 +1451,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Recolher para Top 5',
       openFullScanner: 'Scanner Live +EV Completo →',
       last10Label: 'Últimos 10 jogos (API-Football FT):',
+      dataTrapBadge: 'ARMADILHA',
       dataTrapExplain:
         'Filtro ARMADILHA: sinaliza jogos com sequência alta (≥70%) onde o modelo Poisson projeta probabilidade inferior ou EV negativo.',
       watchlistEmptyTitle: 'Sem jogos nos Seguidos ainda',
@@ -1475,7 +1482,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Mais 2.5',
         btts: '🔥 Ambas Marcam',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Melhor +EV',
         dataTraps: '⚠️ Armadilhas',
         watchlist: '★ Seguidos',
         firstHalf: '⚡ Gol 1ªP',
@@ -1663,6 +1670,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Réduire au Top 5',
       openFullScanner: 'Scanner Live +EV Complet →',
       last10Label: '10 derniers matchs (API-Football FT) :',
+      dataTrapBadge: 'PIÈGE DATA',
       dataTrapExplain:
         'Filtre PIÈGE DATA : signale les matchs à forte série brute (≥70%) dont le modèle Poisson projette une probabilité inférieure ou un EV négatif.',
       watchlistEmptyTitle: 'Aucun match dans vos Suivis',
@@ -1693,7 +1701,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Plus 2.5',
         btts: '🔥 BTTS Oui',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Meilleur +EV',
         dataTraps: '⚠️ Pièges Data',
         watchlist: '★ Suivis',
         firstHalf: '⚡ But 1re MT',
@@ -1881,6 +1889,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'İlk 5’e Daralt',
       openFullScanner: 'Tam Canlı +EV Tarayıcı →',
       last10Label: 'Son 10 Maç (API-Football MS):',
+      dataTrapBadge: 'VERİ TUZAĞI',
       dataTrapExplain:
         'VERİ TUZAĞI filtresi: ham seri yüksek (≥70%) olup Poisson modelinin daha düşük olasılık veya negatif EV gösterdiği maçları işaretler.',
       watchlistEmptyTitle: 'Takip listenizde henüz maç yok',
@@ -1911,7 +1920,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ 2.5 Üst',
         btts: '🔥 KG Var',
-        topEv: '💎 Top +EV',
+        topEv: '💎 En İyi +EV',
         dataTraps: '⚠️ Tuzaklar',
         watchlist: '★ Takip',
         firstHalf: '⚡ İY Gol',
@@ -2099,6 +2108,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Zwiń do Top 5',
       openFullScanner: 'Pełny Skaner Live +EV →',
       last10Label: 'Ostatnie 10 meczów (API-Football FT):',
+      dataTrapBadge: 'PUŁAPKA DANYCH',
       dataTrapExplain:
         'Filtr PUŁAPKA DANYCH: oznacza mecze o wysokiej serii historycznej (≥70%), gdzie model Poissona wykazuje niższe prawdopodobieństwo lub ujemne EV.',
       watchlistEmptyTitle: 'Brak meczów na liście obserwowanych',
@@ -2129,7 +2139,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Pow. 2.5',
         btts: '🔥 BTTS Tak',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Najlepsze +EV',
         dataTraps: '⚠️ Pułapki',
         watchlist: '★ Obserwowane',
         firstHalf: '⚡ Gol 1. Poł.',
@@ -2202,7 +2212,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       dailyRecapSub: 'Πλήρης διαφάνεια FT: κάθε HIT & MISS καταγεγραμμένο',
       trackRecordVip: 'Ιστορικό & VIP',
       trackRecordVipSub: 'Πλήρες επαληθευμένο αρχείο & κανάλι Telegram',
-      myBets: 'Τα Στοιχήματά μου',
+      myBets: 'Στοιχήματα',
       search: 'Αναζήτηση',
       logout: 'Αποσύνδεση',
       login: 'Σύνδεση',
@@ -2317,6 +2327,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Σύμπτυξη σε Top 5',
       openFullScanner: 'Πλήρης Live +EV Σαρωτής →',
       last10Label: 'Τελευταίοι 10 αγώνες (API-Football FT):',
+      dataTrapBadge: 'ΠΑΓΙΔΑ ΔΕΔΟΜΕΝΩΝ',
       dataTrapExplain:
         'Φίλτρο ΠΑΓΙΔΑ ΔΕΔΟΜΕΝΩΝ: επισημαίνει αγώνες με υψηλό ιστορικό σερί (≥70%) όπου το μοντέλο Poisson δείχνει χαμηλότερη πιθανότητα ή αρνητικό EV.',
       watchlistEmptyTitle: 'Δεν υπάρχουν αγώνες στη Λίστα Παρακολούθησης',
@@ -2347,7 +2358,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Over 2.5',
         btts: '🔥 G/G Ναι',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Κορυφαία +EV',
         dataTraps: '⚠️ Παγίδες',
         watchlist: '★ Αγαπημένα',
         firstHalf: '⚡ Γκολ 1ου Ημ.',
@@ -2535,6 +2546,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Restrânge la Top 5',
       openFullScanner: 'Scanner Live +EV Complet →',
       last10Label: 'Ultimele 10 meciuri (API-Football FT):',
+      dataTrapBadge: 'CAPCANĂ DATE',
       dataTrapExplain:
         'Filtru CAPCANĂ DATE: marchează meciuri cu serie istorică mare (≥70%) unde modelul Poisson estimează probabilitate mai mică sau EV negativ.',
       watchlistEmptyTitle: 'Niciun meci în Lista de Urmărire',
@@ -2565,7 +2577,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       tabs: {
         over25: '⚽ Peste 2.5',
         btts: '🔥 GG Da',
-        topEv: '💎 Top +EV',
+        topEv: '💎 Cel mai bun +EV',
         dataTraps: '⚠️ Capcane',
         watchlist: '★ Urmărite',
         firstHalf: '⚡ Gol 1R',
@@ -2753,6 +2765,7 @@ const HOME_I18N: Record<Language, HomeI18nBundle> = {
       showTop5: 'Свернуть до Топ 5',
       openFullScanner: 'Полный Live +EV Сканер →',
       last10Label: 'Последние 10 матчей (API-Football FT):',
+      dataTrapBadge: 'ЛОВУШКА ДАННЫХ',
       dataTrapExplain:
         'Фильтр ЛОВУШКА ДАННЫХ: отмечает матчи с высокой серией (≥70%), где модель Пуассона показывает более низкую вероятность или отрицательный EV.',
       watchlistEmptyTitle: 'В Избранном пока нет матчей',

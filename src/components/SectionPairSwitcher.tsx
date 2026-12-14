@@ -1,5 +1,6 @@
 import React from 'react';
 import { ActiveTab, Language } from '../types';
+import { getHomeI18n } from '../utils/homeI18n';
 
 interface SectionPairSwitcherProps {
   activeTab: ActiveTab;
@@ -12,19 +13,19 @@ export const SectionPairSwitcher: React.FC<SectionPairSwitcherProps> = ({
   setActiveTab,
   language,
 }) => {
-  const isBg = language === 'bg';
+  const h = getHomeI18n(language).header;
 
   let pair: Array<{ tab: ActiveTab; label: string }> | null = null;
 
   if (activeTab === 'radar-48h' || activeTab === 'dropping-odds') {
     pair = [
-      { tab: 'radar-48h', label: isBg ? '48ч Бърз Радар' : '48h Quick Radar' },
-      { tab: 'dropping-odds', label: isBg ? 'Падащи Коефициенти' : 'Dropping Odds' },
+      { tab: 'radar-48h', label: h.radar48h },
+      { tab: 'dropping-odds', label: h.droppingOdds },
     ];
   } else if (activeTab === 'live' || activeTab === 'matches' || activeTab === 'competitions') {
     pair = [
-      { tab: 'live', label: isBg ? 'На живо & Програма' : 'Live & Fixtures' },
-      { tab: 'competitions', label: isBg ? 'Първенства' : 'Leagues' },
+      { tab: 'live', label: h.liveFixtures },
+      { tab: 'competitions', label: h.leagues },
     ];
   } else if (
     activeTab === 'analysis' ||
@@ -33,13 +34,13 @@ export const SectionPairSwitcher: React.FC<SectionPairSwitcherProps> = ({
     activeTab === 'calculators'
   ) {
     pair = [
-      { tab: 'analysis', label: isBg ? 'Мач Терминал' : 'Master Analysis' },
-      { tab: 'tools', label: isBg ? '5 Калкулатора' : '5 Calculators' },
+      { tab: 'analysis', label: h.masterAnalysis },
+      { tab: 'tools', label: h.calculators },
     ];
   } else if (activeTab === 'recap' || activeTab === 'vip') {
     pair = [
-      { tab: 'recap', label: isBg ? '24ч Верифициран Отчет' : '24h Daily Recap' },
-      { tab: 'vip', label: isBg ? 'VIP & Пълен Одит' : 'VIP & Full Audit' },
+      { tab: 'recap', label: h.dailyRecap },
+      { tab: 'vip', label: h.trackRecordVip },
     ];
   }
 

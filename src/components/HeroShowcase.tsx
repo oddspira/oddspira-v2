@@ -7,6 +7,7 @@ import {
   RadarMatchItem,
   RadarSyncSnapshot,
   evaluateMarketTrap,
+  getCanonicalStreak,
   getUnifiedMarketMath,
   isLiveMarketAlreadySettled,
 } from './QuickRadar48h';
@@ -599,56 +600,61 @@ export function HeroShowcase({
                     </div>
 
                     {/* 4. Tight 2-Row L10 Streak vs Poisson Model Block with Single Thin h-1.5 Progress Bar */}
-                    <div className="space-y-1.5 pt-1.5 border-t border-white/8 font-mono tabular-nums">
-                      <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
-                        <span className="text-[#F5B942] font-bold truncate">
-                          {hi.l10Streak}{' '}
-                          <strong className="font-black">
-                            {activeXray.stat.hits}/10 ({activeXray.stat.hitRatePct}%)
-                          </strong>
-                        </span>
-                        <span className="text-[#475569] text-[10px] shrink-0" aria-hidden="true">
-                          vs
-                        </span>
-                        <span className="text-[#2EE59D] font-bold text-right truncate">
-                          {hi.poisson}{' '}
-                          <strong className="font-black">
-                            {activeXray.unified.modelProbPct.toFixed(1)}%
-                          </strong>
-                        </span>
-                      </div>
+                    {(() => {
+                      const xrayStreak = getCanonicalStreak(activeXray.stat);
+                      return (
+                        <div className="space-y-1.5 pt-1.5 border-t border-white/8 font-mono tabular-nums">
+                          <div className="flex items-center justify-between gap-2 text-[11px] leading-none">
+                            <span className="text-[#F5B942] font-bold truncate">
+                              {hi.l10Streak}{' '}
+                              <strong className="font-black">
+                                {xrayStreak.hits}/{xrayStreak.total} ({xrayStreak.streakPct}%)
+                              </strong>
+                            </span>
+                            <span className="text-[#475569] text-[10px] shrink-0" aria-hidden="true">
+                              vs
+                            </span>
+                            <span className="text-[#2EE59D] font-bold text-right truncate">
+                              {hi.poisson}{' '}
+                              <strong className="font-black">
+                                {activeXray.unified.modelProbPct.toFixed(1)}%
+                              </strong>
+                            </span>
+                          </div>
 
-                      {/* Single thin h-1.5 comparative bar (amber L10 vs emerald Poisson overlay) */}
-                      <div
-                        className="relative h-1.5 w-full rounded-full bg-[#0F2130] overflow-hidden"
-                        aria-hidden="true"
-                      >
-                        <div
-                          className="absolute inset-y-0 left-0 rounded-full bg-[#F5B942]/65 transition-all duration-300"
-                          style={{
-                            width: `${Math.min(100, Math.max(6, activeXray.stat.hitRatePct))}%`,
-                          }}
-                        />
-                        <div
-                          className="absolute inset-y-0 left-0 rounded-full bg-[#2EE59D] transition-all duration-300"
-                          style={{
-                            width: `${Math.min(
-                              100,
-                              Math.max(6, activeXray.unified.modelProbPct)
-                            )}%`,
-                          }}
-                        />
-                        <div
-                          className="absolute inset-y-0 w-[2px] bg-[#08131A]/90 z-10"
-                          style={{
-                            left: `${Math.min(
-                              99,
-                              Math.max(2, activeXray.unified.modelProbPct)
-                            )}%`,
-                          }}
-                        />
-                      </div>
-                    </div>
+                          {/* Single thin h-1.5 comparative bar (amber L10 vs emerald Poisson overlay) */}
+                          <div
+                            className="relative h-1.5 w-full rounded-full bg-[#0F2130] overflow-hidden"
+                            aria-hidden="true"
+                          >
+                            <div
+                              className="absolute inset-y-0 left-0 rounded-full bg-[#F5B942]/65 transition-all duration-300"
+                              style={{
+                                width: `${Math.min(100, Math.max(6, xrayStreak.streakPct))}%`,
+                              }}
+                            />
+                            <div
+                              className="absolute inset-y-0 left-0 rounded-full bg-[#2EE59D] transition-all duration-300"
+                              style={{
+                                width: `${Math.min(
+                                  100,
+                                  Math.max(6, activeXray.unified.modelProbPct)
+                                )}%`,
+                              }}
+                            />
+                            <div
+                              className="absolute inset-y-0 w-[2px] bg-[#08131A]/90 z-10"
+                              style={{
+                                left: `${Math.min(
+                                  99,
+                                  Math.max(2, activeXray.unified.modelProbPct)
+                                )}%`,
+                              }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })()}
 
                     {/* 5. Unified Interactive Price Gauge + Bookie Slider + Compact 3-Metric Strip */}
                     <div className="pt-2 border-t border-white/8">

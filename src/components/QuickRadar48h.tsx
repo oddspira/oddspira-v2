@@ -16,6 +16,7 @@ import {
   ScorelineHeatmapXRay,
 } from './QuantTelemetryWidgets';
 import { getHomeI18n } from '../utils/homeI18n';
+import { formatMarketLabel } from '../utils/marketLabels';
 
 export type RadarTabKey =
   | 'over25'
@@ -135,6 +136,28 @@ export function getUnifiedMarketMath(stat: RadarMarketStats): UnifiedMarketMath 
 }
 
 /**
+ * Single Source of Truth for Raw L10 Streak percentage:
+ * Always computes hits, total sample size, and percentage directly from the exact
+ * visual dots rendered on the row so Raw L10 Streak never contradicts the dots.
+ */
+export function getCanonicalStreak(
+  stat: Pick<RadarMarketStats, 'dots' | 'hits' | 'hitRatePct'>,
+  fallbackSampleSize = 10
+): { dots: boolean[]; hits: number; total: number; streakPct: number } {
+  const visibleDots = Array.isArray(stat.dots) ? stat.dots.slice(0, 10) : [];
+  if (visibleDots.length > 0) {
+    const hits = visibleDots.filter(Boolean).length;
+    const total = visibleDots.length;
+    const streakPct = Math.round((hits / total) * 100);
+    return { dots: visibleDots, hits, total, streakPct };
+  }
+  const total = Math.max(1, fallbackSampleSize || 10);
+  const hits = Math.max(0, Math.min(total, Number(stat.hits || 0)));
+  const streakPct = Math.round((hits / total) * 100);
+  return { dots: [], hits, total, streakPct };
+}
+
+/**
  * Exclude already-settled LIVE markets so live 1:2 matches never show as active Over 2.5 picks
  * and live 1:1 matches never show as active BTTS picks. Shared across QuickRadar48h & HeroShowcase.
  */
@@ -200,16 +223,20 @@ export function evaluateMarketTrap(
   marketLabelBg: string
 ): DataTrapAssessment {
   const { modelProbPct, evPct, odds } = getUnifiedMarketMath(stat);
-  const gapPct = Number((stat.hitRatePct - modelProbPct).toFixed(1));
-  const isTrap = stat.hitRatePct >= 70 && (gapPct >= 14 || evPct < -3);
+  const canonical = getCanonicalStreak(stat);
+  const gapPct = Number((canonical.streakPct - modelProbPct).toFixed(1));
+  // Strict anti-contradiction rule: a valid +EV line (>= +0.5% under EV = P_model * odds - 1)
+  // is NEVER simultaneously flagged as a DATA TRAP.
+  const isTrap =
+    canonical.streakPct >= 70 && evPct < 0.5 && (gapPct >= 14 || evPct <= -2.5);
 
   return {
     isTrap,
     marketKey,
     marketLabel,
     marketLabelBg,
-    rawStreakPct: stat.hitRatePct,
-    rawHits: stat.hits,
+    rawStreakPct: canonical.streakPct,
+    rawHits: canonical.hits,
     modelProbPct,
     gapPct,
     evPct,
@@ -856,7 +883,9 @@ export function QuickRadar48h({
       {/* Data Trap Explainer Banner when on Data Traps tab */}
       {activeRadarTab === 'dataTraps' && (
         <div className="mb-3.5 rounded-xl bg-[#1E170A] border border-[#F5B942]/40 px-3.5 py-2.5 flex items-start gap-2.5 text-xs text-[#e2e8f0]">
-          <span className="font-mono font-black text-[#F5B942] shrink-0">⚠️ DATA TRAP</span>
+          <span className="font-mono font-black text-[#F5B942] shrink-0">
+            ⚠️ {copy.dataTrapBadge}
+          </span>
           <span className="leading-relaxed">{copy.dataTrapExplain}</span>
         </div>
       )}
@@ -895,14 +924,22 @@ export function QuickRadar48h({
             const stat: RadarMarketStats =
               activeRadarTab === 'dataTraps' ? bestTrap.stat : item.radar[resolvedTabKey];
 
-            // SINGLE SOURCE OF TRUTH: One P_model & One EV = (P_model * odds) - 1 for the entire row
+            // SINGLE SOURCE OF TRUTH:
+            // 1) One P_model & One EV = (P_model * odds) - 1
+            // 2) One canonical L10 streak % derived directly from the visible dots
             const unified = getUnifiedMarketMath(stat);
+            const canonicalStreak = getCanonicalStreak(stat, item.radar.sampleSize);
             const activeTrapCheck =
               activeRadarTab === 'dataTraps'
                 ? bestTrap
                 : evaluateMarketTrap(resolvedTabKey, stat, stat.selection, stat.selection);
 
-            const showDataTrapBadge = activeRadarTab === 'dataTraps' || activeTrapCheck.isTrap;
+            const evValue = unified.evPct;
+            const isPositiveTrueEv = !unified.isSuspiciousPrice && evValue >= 0.5;
+            // Strict mutual exclusivity: NEVER show amber DATA TRAP and green +EV on the same row
+            const showDataTrapBadge =
+              !isPositiveTrueEv &&
+              (activeTrapCheck.isTrap || (activeRadarTab === 'dataTraps' && evValue < 0.5));
             const isLive = item.status === 'LIVE';
             const slipKey = `${item.id}:${activeRadarTab}`;
             const isAdded = Boolean(addedSlipKeys[slipKey]);
@@ -956,7 +993,7 @@ export function QuickRadar48h({
             // Non-truncating structured metrics below dots
             let primaryMetric = '';
             const secondaryMetric = `${item.radar.combinedXg.toFixed(2)} xG`;
-            let marketBadgeText = stat.selection;
+            let marketBadgeText = formatMarketLabel(stat.selection, language);
 
             if (activeRadarTab === 'dataTraps') {
               primaryMetric = `${copy.avgGoalsLabel}: ${stat.avgGoals?.toFixed(1) || item.radar.combinedXg.toFixed(1)}`;
@@ -969,26 +1006,15 @@ export function QuickRadar48h({
                   ? copy.market1HOver05
                   : bestTrap.marketKey === 'corners'
                   ? copy.marketCorners95
-                  : isBg
-                  ? bestTrap.marketLabelBg
-                  : bestTrap.marketLabel;
+                  : formatMarketLabel(bestTrap.marketLabel, language);
             } else if (activeRadarTab === 'over25') {
               primaryMetric = `${copy.avgGoalsLabel}: ${stat.avgGoals?.toFixed(1) || '3.1'}`;
               marketBadgeText = copy.marketOver25;
             } else if (activeRadarTab === 'btts') {
-              primaryMetric = `BTTS: ${stat.hitRatePct}% · ${copy.avgGoalsLabel}: ${stat.avgGoals?.toFixed(1) || '3.0'}`;
+              primaryMetric = `BTTS: ${canonicalStreak.streakPct}% · ${copy.avgGoalsLabel}: ${stat.avgGoals?.toFixed(1) || '3.0'}`;
               marketBadgeText = copy.marketBttsYes;
             } else if (activeRadarTab === 'topEv' || activeRadarTab === 'watchlist') {
-              const rawLbl = (isBg ? stat.marketLabelBg : stat.marketLabel) || stat.selection;
-              const locLbl = /over\s*2\.5|над\s*2\.5/i.test(rawLbl)
-                ? copy.marketOver25
-                : /btts|гол\/гол/i.test(rawLbl)
-                ? copy.marketBttsYes
-                : /1h\s*over\s*0\.5|1-во\s*пол/i.test(rawLbl)
-                ? copy.market1HOver05
-                : /9\.5\s*corn|корнер/i.test(rawLbl)
-                ? copy.marketCorners95
-                : rawLbl;
+              const locLbl = formatMarketLabel(stat.marketLabel || stat.selection, language);
               primaryMetric = `${copy.signalLabel}: ${locLbl}`;
               marketBadgeText = locLbl;
             } else if (activeRadarTab === 'firstHalf') {
@@ -1001,24 +1027,23 @@ export function QuickRadar48h({
               primaryMetric = `${copy.dropLabel}: ${formatOdds(
                 stat.openingOdds || stat.odds
               )} → ${formatOdds(stat.currentOdds || stat.odds)} (-${stat.dropPct?.toFixed(1)}%)`;
-              marketBadgeText = stat.marketLabel || stat.selection;
+              marketBadgeText = formatMarketLabel(stat.marketLabel || stat.selection, language);
             } else if (activeRadarTab === 'winStreak') {
               primaryMetric = `${stat.favoredTeamName || item.homeTeam}: ${
                 stat.favoredWinsLast5 || 4
               }/5 ${copy.winsLabel}`;
-              marketBadgeText = stat.selection;
+              marketBadgeText = formatMarketLabel(stat.selection, language);
             }
 
-            // Strictly consistent EV color coding — NEVER green when EV < 0 or suspicious (>25%)
-            const evValue = unified.evPct;
-            const isValidPositiveEv = !unified.isSuspiciousPrice && evValue >= 0.5;
+            // Strictly consistent EV color coding — NEVER green when EV < 0, suspicious (>25%), or DATA TRAP
+            const isValidPositiveEv = !showDataTrapBadge && isPositiveTrueEv;
             const isNegativeEv = evValue < 0;
             const isStrongNegativeEv = evValue <= -3;
             const evBadgeClass = unified.isSuspiciousPrice
               ? 'bg-[#132433] border-[#2C465C] text-[#94a3b8]'
               : isStrongNegativeEv
               ? 'bg-rose-500/15 border-rose-400/45 text-rose-300'
-              : isNegativeEv
+              : isNegativeEv || showDataTrapBadge
               ? 'bg-[#F5B942]/15 border-[#F5B942]/45 text-[#F5B942]'
               : isValidPositiveEv
               ? 'bg-[#2EE59D]/15 border-[#2EE59D]/40 text-[#2EE59D]'
@@ -1031,8 +1056,8 @@ export function QuickRadar48h({
               ? 'border-[#1F3D37] border-l-[3px] border-l-[#2EE59D] bg-[#0B1C24] shadow-[inset_22px_0_32px_-24px_rgba(46,229,157,0.42)] hover:border-[#2EE59D]/75 hover:bg-[#0E242E]'
               : 'border-[#1A2E3E] bg-[#0B1923]/95 hover:bg-[#0F212E] hover:border-[#2EE59D]/45';
 
-            // Gap between Raw Streak and Unified Poisson Model for the visual filter bar
-            const streakGapPp = Number((stat.hitRatePct - unified.modelProbPct).toFixed(1));
+            // Gap between Raw Streak (directly from dots) and Unified Poisson Model for the visual filter bar
+            const streakGapPp = Number((canonicalStreak.streakPct - unified.modelProbPct).toFixed(1));
             const rowKey = `${item.id}-${activeRadarTab}`;
             const pulseKey = `${item.id}:${resolvedTabKey}`;
             const rowPulse: OddsPulseDirection = oddsPulseMap[pulseKey] ?? null;
@@ -1114,7 +1139,7 @@ export function QuickRadar48h({
 
                         {showDataTrapBadge && (
                           <span className="px-1.5 py-0.2 rounded bg-[#F5B942]/15 border border-[#F5B942]/50 text-[10px] font-mono font-black text-[#F5B942] shrink-0">
-                            ⚠️ DATA TRAP
+                            ⚠️ {copy.dataTrapBadge}
                           </span>
                         )}
                       </div>
@@ -1214,7 +1239,7 @@ export function QuickRadar48h({
                           showDataTrapBadge ? 'text-[#F5B942]' : 'text-[#2EE59D]'
                         }`}
                       >
-                        {stat.hits}/{item.radar.sampleSize} ({stat.hitRatePct}%)
+                        {canonicalStreak.hits}/{canonicalStreak.total} ({canonicalStreak.streakPct}%)
                       </span>
                     </div>
 
@@ -1250,7 +1275,7 @@ export function QuickRadar48h({
                         <div className="flex items-center justify-between gap-2">
                           <div className="flex items-center gap-2.5">
                             <span className="text-[#F5B942] font-bold">
-                              {copy.rawStreakShort} {stat.hitRatePct}%
+                              {copy.rawStreakShort} {canonicalStreak.streakPct}%
                             </span>
                             <span className="text-[#475569]" aria-hidden="true">
                               vs
@@ -1267,7 +1292,7 @@ export function QuickRadar48h({
                           <div className="h-1.5 w-full rounded-full bg-[#132433] overflow-hidden">
                             <div
                               className="h-full rounded-full bg-[#F5B942]"
-                              style={{ width: `${Math.min(100, Math.max(4, stat.hitRatePct))}%` }}
+                              style={{ width: `${Math.min(100, Math.max(4, canonicalStreak.streakPct))}%` }}
                             />
                           </div>
                           <div className="h-1.5 w-full rounded-full bg-[#132433] overflow-hidden">

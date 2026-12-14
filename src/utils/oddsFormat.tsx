@@ -176,23 +176,110 @@ export function formatLocalKickoffTime(
   return isBg && /^\d{1,2}:\d{2}$/.test(cleaned) ? `${cleaned} ч.` : cleaned;
 }
 
+const RELATIVE_AGE_I18N: Record<
+  Language,
+  { live: string; justNow: string; minAgo: (m: number) => string; hrAgo: (h: number) => string }
+> = {
+  bg: {
+    live: 'На живо',
+    justNow: 'На живо · току-що',
+    minAgo: (m) => `На живо · преди ${m}м`,
+    hrAgo: (h) => `Преди ${h}ч`,
+  },
+  en: {
+    live: 'Live',
+    justNow: 'Live · just now',
+    minAgo: (m) => `Live · ${m}m ago`,
+    hrAgo: (h) => `${h}h ago`,
+  },
+  es: {
+    live: 'En vivo',
+    justNow: 'En vivo · ahora mismo',
+    minAgo: (m) => `En vivo · hace ${m}m`,
+    hrAgo: (h) => `Hace ${h}h`,
+  },
+  de: {
+    live: 'Live',
+    justNow: 'Live · gerade eben',
+    minAgo: (m) => `Live · vor ${m} Min.`,
+    hrAgo: (h) => `Vor ${h} Std.`,
+  },
+  it: {
+    live: 'Live',
+    justNow: 'Live · proprio ora',
+    minAgo: (m) => `Live · ${m}m fa`,
+    hrAgo: (h) => `${h}h fa`,
+  },
+  pt: {
+    live: 'Ao vivo',
+    justNow: 'Ao vivo · agora mesmo',
+    minAgo: (m) => `Ao vivo · há ${m}m`,
+    hrAgo: (h) => `Há ${h}h`,
+  },
+  fr: {
+    live: 'En direct',
+    justNow: 'En direct · à l’instant',
+    minAgo: (m) => `En direct · il y a ${m}m`,
+    hrAgo: (h) => `Il y a ${h}h`,
+  },
+  tr: {
+    live: 'Canlı',
+    justNow: 'Canlı · az önce',
+    minAgo: (m) => `Canlı · ${m} dk önce`,
+    hrAgo: (h) => `${h} sa önce`,
+  },
+  pl: {
+    live: 'Na żywo',
+    justNow: 'Na żywo · przed chwilą',
+    minAgo: (m) => `Na żywo · ${m} min temu`,
+    hrAgo: (h) => `${h} godz. temu`,
+  },
+  el: {
+    live: 'Live',
+    justNow: 'Live · μόλις τώρα',
+    minAgo: (m) => `Live · πριν ${m} λ.`,
+    hrAgo: (h) => `Πριν ${h} ώ.`,
+  },
+  ro: {
+    live: 'Live',
+    justNow: 'Live · chiar acum',
+    minAgo: (m) => `Live · acum ${m}m`,
+    hrAgo: (h) => `Acum ${h}h`,
+  },
+  ru: {
+    live: 'Live',
+    justNow: 'Live · только что',
+    minAgo: (m) => `Live · ${m} мин. назад`,
+    hrAgo: (h) => `${h} ч. назад`,
+  },
+};
+
 export function formatRelativeCacheAge(
   updatedAtMs?: number,
   language: Language | boolean = 'en'
 ): string {
-  const isBg = language === true || language === 'bg';
+  const langKey: Language =
+    language === true
+      ? 'bg'
+      : language === false
+      ? 'en'
+      : language in RELATIVE_AGE_I18N
+      ? language
+      : 'en';
+  const copy = RELATIVE_AGE_I18N[langKey];
+
   if (!updatedAtMs || !Number.isFinite(updatedAtMs)) {
-    return isBg ? 'Live' : 'Live';
+    return copy.live;
   }
   const diffMin = Math.max(0, Math.round((Date.now() - updatedAtMs) / 60000));
   if (diffMin <= 1) {
-    return isBg ? 'Live · току-що' : 'Live · just now';
+    return copy.justNow;
   }
   if (diffMin < 60) {
-    return isBg ? `Live · преди ${diffMin}м` : `Live · ${diffMin}m ago`;
+    return copy.minAgo(diffMin);
   }
   const hrs = Math.round(diffMin / 60);
-  return isBg ? `Преди ${hrs}ч` : `${hrs}h ago`;
+  return copy.hrAgo(hrs);
 }
 
 interface OddsFormatContextValue {

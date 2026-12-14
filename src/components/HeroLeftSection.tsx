@@ -22,6 +22,7 @@ export interface HeroLeftTranslations {
   cta1: string;
   cta2: string;
   cta3: string;
+  searchPlaceholder: string;
   indicator1: string;
   indicator2: string;
   indicator3: string;
@@ -37,6 +38,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Намери +EV мачове',
     cta2: '⚡ Стартирай Poisson симулатор',
     cta3: '⚙ Как работи Engine-а →',
+    searchPlaceholder: 'Търси мач, отбор или лига...',
     indicator1: '0% Скрит марж (Shin No-Vig)',
     indicator2: 'Данни в реално време',
     indicator3: 'Без реклами. Без шум. Само стойност.',
@@ -50,6 +52,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Find +EV Matches',
     cta2: '⚡ Launch Poisson Simulator',
     cta3: '⚙ How the Engine Works →',
+    searchPlaceholder: 'Search match, team or league...',
     indicator1: '0% Hidden Margin (Shin No-Vig)',
     indicator2: 'Real-time Data Feed',
     indicator3: 'Zero Ads. Zero Noise. Pure Value.',
@@ -63,6 +66,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Buscar partidos +EV',
     cta2: '⚡ Iniciar simulador Poisson',
     cta3: '⚙ Cómo funciona el Motor →',
+    searchPlaceholder: 'Buscar partido, equipo o liga...',
     indicator1: '0% Margen oculto (Shin No-Vig)',
     indicator2: 'Datos en tiempo real',
     indicator3: 'Sin anuncios. Sin ruido. Puro valor.',
@@ -76,6 +80,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 +EV Spiele finden',
     cta2: '⚡ Poisson-Simulator starten',
     cta3: '⚙ Wie die Engine funktioniert →',
+    searchPlaceholder: 'Spiel, Team oder Liga suchen...',
     indicator1: '0% Versteckte Marge (Shin No-Vig)',
     indicator2: 'Echtzeit-Daten',
     indicator3: 'Keine Werbung. Kein Lärm. Purer Wert.',
@@ -89,6 +94,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Trova partite +EV',
     cta2: '⚡ Avvia simulatore Poisson',
     cta3: '⚙ Come funziona il Motore →',
+    searchPlaceholder: 'Cerca partita, squadra o lega...',
     indicator1: '0% Margine nascosto (Shin No-Vig)',
     indicator2: 'Dati in tempo reale',
     indicator3: 'Zero pubblicità. Puro valore.',
@@ -102,6 +108,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Encontrar jogos +EV',
     cta2: '⚡ Iniciar simulador Poisson',
     cta3: '⚙ Como funciona o Motor →',
+    searchPlaceholder: 'Buscar jogo, equipe ou liga...',
     indicator1: '0% Margem oculta (Shin No-Vig)',
     indicator2: 'Dados em tempo real',
     indicator3: 'Sem anúncios. Sem ruído. Puro valor.',
@@ -115,6 +122,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Trouver des matchs +EV',
     cta2: '⚡ Lancer le simulateur Poisson',
     cta3: '⚙ Fonctionnement du moteur →',
+    searchPlaceholder: 'Rechercher un match, une équipe ou une ligue...',
     indicator1: '0% Marge cachée (Shin No-Vig)',
     indicator2: 'Données en temps réel',
     indicator3: 'Zéro pub. Zéro bruit. Pure valeur.',
@@ -128,6 +136,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 +EV Maçları Bul',
     cta2: '⚡ Poisson Simülatörünü Başlat',
     cta3: '⚙ Motor Nasıl Çalışır →',
+    searchPlaceholder: 'Maç, takım veya lig ara...',
     indicator1: '%0 Gizli Marj (Shin No-Vig)',
     indicator2: 'Gerçek Zamanlı Veri',
     indicator3: 'Reklam Yok. Gürültü Yok. Saf Değer.',
@@ -141,6 +150,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Znajdź mecze +EV',
     cta2: '⚡ Uruchom symulator Poissona',
     cta3: '⚙ Jak działa silnik →',
+    searchPlaceholder: 'Szukaj meczu, drużyny lub ligi...',
     indicator1: '0% Ukrytej marży (Shin No-Vig)',
     indicator2: 'Dane na żywo',
     indicator3: 'Zero reklam. Czysta wartość.',
@@ -154,6 +164,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Βρείτε αγώνες +EV',
     cta2: '⚡ Εκκίνηση προσομοιωτή Poisson',
     cta3: '⚙ Πώς λειτουργεί το Engine →',
+    searchPlaceholder: 'Αναζήτηση αγώνα, ομάδας ή λίγκας...',
     indicator1: '0% Κρυφή γκανιότα (Shin No-Vig)',
     indicator2: 'Δεδομένα σε πραγματικό χρόνο',
     indicator3: 'Χωρίς διαφημίσεις. Καθαρή αξία.',
@@ -167,6 +178,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Găsește meciuri +EV',
     cta2: '⚡ Pornește simulatorul Poisson',
     cta3: '⚙ Cum funcționează motorul →',
+    searchPlaceholder: 'Caută meci, echipă sau ligă...',
     indicator1: '0% Marjă ascunsă (Shin No-Vig)',
     indicator2: 'Date în timp real',
     indicator3: 'Zero reclame. Doar valoare pură.',
@@ -180,6 +192,7 @@ export const heroTranslations: Record<SupportedLanguage, HeroLeftTranslations> =
     cta1: '🎯 Найти +EV матчи',
     cta2: '⚡ Запустить симулятор Пуассона',
     cta3: '⚙ Как работает движок →',
+    searchPlaceholder: 'Поиск матча, команды или лиги...',
     indicator1: '0% Скрытой маржи (Shin No-Vig)',
     indicator2: 'Данные в реальном времени',
     indicator3: 'Без рекламы. Только чистая ценность.',
@@ -206,7 +219,6 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
   className = '',
 }) => {
   const t = heroTranslations[language] || heroTranslations.en;
-  const isBg = language === 'bg';
 
   return (
     <div className={`flex flex-col h-full justify-between ${className}`}>
@@ -261,9 +273,7 @@ export const HeroLeftSection: React.FC<HeroLeftSectionProps> = ({
                 <circle cx="11" cy="11" r="8" />
                 <line x1="21" y1="21" x2="16.65" y2="16.65" />
               </svg>
-              <span>
-                {isBg ? 'Търси мач, отбор или лига...' : 'Search match, team or league...'}
-              </span>
+              <span>{t.searchPlaceholder}</span>
             </button>
           )}
 

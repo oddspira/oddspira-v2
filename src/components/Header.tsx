@@ -242,7 +242,7 @@ export function Header({
           <nav
             ref={navRef}
             aria-label="Primary Navigation"
-            className="hidden md:flex items-center justify-center flex-1 min-w-0 px-2 h-full text-[13px] xl:text-sm font-medium gap-1.5 lg:gap-2.5 xl:gap-4"
+            className="hidden md:flex items-center justify-center flex-1 min-w-0 px-2 lg:px-3 mr-1 lg:mr-2 h-full text-[13px] xl:text-sm font-medium gap-1.5 lg:gap-2.5 xl:gap-4"
           >
             {(['radar', 'matches', 'terminal', 'verified'] as DropdownGroup[]).map((groupKey) => {
               const group = dropdownMenus[groupKey];
@@ -344,7 +344,7 @@ export function Header({
           </nav>
 
           {/* Right Controls: Guides Icon · Search · Odds Format · Alerts · Admin · Compact Lang · Profile/Login */}
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 md:pl-3 md:border-l md:border-[#1E3342]/80 shrink-0">
             {/* Guides Clean Icon with Tooltip */}
             <button
               type="button"

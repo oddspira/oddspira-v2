@@ -8150,14 +8150,34 @@ async function startServer() {
       }
 
       const labelToSelection = (m: Record<string, any>, labelKey: string): { market: string; selection: string } => {
-        if (labelKey === 'homeWin') return { market: '1X2', selection: `${m.homeTeam} (1)` };
-        if (labelKey === 'awayWin') return { market: '1X2', selection: `${m.awayTeam} (2)` };
-        if (labelKey === 'draw') return { market: '1X2', selection: 'Draw (X)' };
-        if (labelKey === 'over25') return { market: 'Over/Under 2.5', selection: 'Over 2.5 Goals' };
-        if (labelKey === 'under25') return { market: 'Over/Under 2.5', selection: 'Under 2.5 Goals' };
-        if (labelKey === 'bttsYes') return { market: 'BTTS', selection: 'BTTS — Yes' };
-        if (labelKey === 'bttsNo') return { market: 'BTTS', selection: 'BTTS — No' };
-        return { market: '1X2 / Goals', selection: labelKey };
+        const key = String(labelKey || '').trim();
+        const lower = key.toLowerCase();
+        if (key === 'homeWin') return { market: '1X2', selection: `${m.homeTeam} (1)` };
+        if (key === 'awayWin') return { market: '1X2', selection: `${m.awayTeam} (2)` };
+        if (key === 'draw') return { market: '1X2', selection: 'Draw (X)' };
+        if (key === 'over25') return { market: 'Goals', selection: 'over25' };
+        if (key === 'under25') return { market: 'Goals', selection: 'under25' };
+        if (key === 'bttsYes') return { market: 'BTTS', selection: 'bttsYes' };
+        if (key === 'bttsNo') return { market: 'BTTS', selection: 'bttsNo' };
+        if (lower.startsWith('corners') || lower.includes('corner')) {
+          return { market: 'Corners', selection: key };
+        }
+        if (lower.startsWith('cards') || lower.includes('card')) {
+          return { market: 'Cards', selection: key };
+        }
+        if (/^(fh|1h)/i.test(key)) {
+          return { market: '1st Half', selection: key };
+        }
+        if (/^(over|under)\d/i.test(key)) {
+          return { market: 'Goals', selection: key };
+        }
+        if (lower.startsWith('dc')) {
+          return { market: 'Double Chance', selection: key };
+        }
+        if (lower.startsWith('ah')) {
+          return { market: 'Asian Handicap', selection: key };
+        }
+        return { market: 'Goals', selection: key };
       };
 
       const matchesWithDrop = feedMatches
