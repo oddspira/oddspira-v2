@@ -2,8 +2,183 @@ import React, { useEffect, useState } from 'react';
 import { ActiveTab, BetRecord, Language, Match } from '../types';
 import { TeamBadge, LeagueBadge, openTeamProfile } from './TeamBadge';
 import { useOddsFormat, formatLocalKickoffTime } from '../utils/oddsFormat';
+import { formatMarketLabel, getMarketCategoryLabel } from '../utils/marketLabels';
 import { useWatchlist } from '../utils/watchlist';
 import { SpotlightCard } from './SpotlightCard';
+
+interface PeriodStatusLexicon {
+  firstHalf: string;
+  secondHalf: string;
+  halfTime: string;
+  fullTime: string;
+  preMatch: string;
+  emptyMatches: string;
+}
+
+const PERIOD_STATUS_I18N: Record<Language, PeriodStatusLexicon> = {
+  bg: {
+    firstHalf: '1-ВО ПОЛУВРЕМЕ',
+    secondHalf: '2-РО ПОЛУВРЕМЕ',
+    halfTime: 'ПОЛУВРЕМЕ',
+    fullTime: 'КРАЕН РЕЗУЛТАТ',
+    preMatch: 'ПРЕДИ МАЧА',
+    emptyMatches: 'Няма намерени мачове по избраните филтри.',
+  },
+  en: {
+    firstHalf: '1ST HALF',
+    secondHalf: '2ND HALF',
+    halfTime: 'HALF TIME',
+    fullTime: 'FULL TIME',
+    preMatch: 'PRE-MATCH',
+    emptyMatches: 'No fixtures match the active filters.',
+  },
+  es: {
+    firstHalf: '1ª PARTE',
+    secondHalf: '2ª PARTE',
+    halfTime: 'DESCANSO',
+    fullTime: 'FINAL',
+    preMatch: 'PRE-PARTIDO',
+    emptyMatches: 'No hay partidos con los filtros seleccionados.',
+  },
+  de: {
+    firstHalf: '1. HALBZEIT',
+    secondHalf: '2. HALBZEIT',
+    halfTime: 'HALBZEIT',
+    fullTime: 'ENDSTAND',
+    preMatch: 'VOR ANPFIFF',
+    emptyMatches: 'Keine Spiele für die aktiven Filter gefunden.',
+  },
+  it: {
+    firstHalf: '1° TEMPO',
+    secondHalf: '2° TEMPO',
+    halfTime: 'INTERVALLO',
+    fullTime: 'FINALE',
+    preMatch: 'PRE-PARTITA',
+    emptyMatches: 'Nessuna partita trovata con i filtri attivi.',
+  },
+  pt: {
+    firstHalf: '1º TEMPO',
+    secondHalf: '2º TEMPO',
+    halfTime: 'INTERVALO',
+    fullTime: 'FINAL',
+    preMatch: 'PRÉ-JOGO',
+    emptyMatches: 'Nenhum jogo encontrado para os filtros ativos.',
+  },
+  fr: {
+    firstHalf: '1ÈRE MI-TEMPS',
+    secondHalf: '2ÈME MI-TEMPS',
+    halfTime: 'MI-TEMPS',
+    fullTime: 'TERMINÉ',
+    preMatch: 'PRÉ-MATCH',
+    emptyMatches: 'Aucun match trouvé pour les filtres actifs.',
+  },
+  tr: {
+    firstHalf: '1. YARI',
+    secondHalf: '2. YARI',
+    halfTime: 'DEVRE ARASI',
+    fullTime: 'MAÇ SONU',
+    preMatch: 'MAÇ ÖNCESİ',
+    emptyMatches: 'Seçili filtrelere uygun maç bulunamadı.',
+  },
+  pl: {
+    firstHalf: '1. POŁOWA',
+    secondHalf: '2. POŁOWA',
+    halfTime: 'PRZERWA',
+    fullTime: 'KONIEC',
+    preMatch: 'PRZED MECZEM',
+    emptyMatches: 'Brak meczów spełniających wybrane filtry.',
+  },
+  el: {
+    firstHalf: '1Ο ΗΜΙΧΡΟΝΟ',
+    secondHalf: '2Ο ΗΜΙΧΡΟΝΟ',
+    halfTime: 'ΗΜΙΧΡΟΝΟ',
+    fullTime: 'ΤΕΛΙΚΟ',
+    preMatch: 'ΠΡΙΝ ΤΟΝ ΑΓΩΝΑ',
+    emptyMatches: 'Δεν βρέθηκαν αγώνες με τα ενεργά φίλτρα.',
+  },
+  ro: {
+    firstHalf: 'REPRIZA 1',
+    secondHalf: 'REPRIZA 2',
+    halfTime: 'PAUZĂ',
+    fullTime: 'FINAL',
+    preMatch: 'PRE-MECI',
+    emptyMatches: 'Nu există meciuri pentru filtrele selectate.',
+  },
+  ru: {
+    firstHalf: '1-Й ТАЙМ',
+    secondHalf: '2-Й ТАЙМ',
+    halfTime: 'ПЕРЕРЫВ',
+    fullTime: 'ИТОГ',
+    preMatch: 'ПРЕМАТЧ',
+    emptyMatches: 'По выбранным фильтрам матчей не найдено.',
+  },
+};
+
+function formatMatchPeriodStatus(match: Match, language: Language): string {
+  const lex = PERIOD_STATUS_I18N[language] || PERIOD_STATUS_I18N.en;
+  const raw = String(match.halftimeScore || '').trim();
+  const upper = raw.toUpperCase();
+
+  if (
+    upper === '1ST HALF' ||
+    upper === '1-ВО ПОЛУВРЕМЕ' ||
+    upper === '1H' ||
+    upper === 'FIRST HALF'
+  ) {
+    return lex.firstHalf;
+  }
+  if (
+    upper === '2ND HALF' ||
+    upper === '2-РО ПОЛУВРЕМЕ' ||
+    upper === '2H' ||
+    upper === 'SECOND HALF'
+  ) {
+    return lex.secondHalf;
+  }
+  if (
+    upper.startsWith('HALF TIME') ||
+    upper.startsWith('ПОЛУВРЕМЕ') ||
+    upper === 'HT'
+  ) {
+    const scoreParen = raw.match(/\(([^)]+)\)/);
+    return scoreParen ? `${lex.halfTime} (${scoreParen[1]})` : lex.halfTime;
+  }
+  if (/^HT\s+\d+\s*[-:]\s*\d+/i.test(raw)) {
+    const scoreOnly = raw.replace(/^HT\s+/i, '').trim();
+    return `${lex.halfTime} ${scoreOnly}`;
+  }
+  if (
+    upper === 'FULL TIME' ||
+    upper === 'КРАЕН РЕЗУЛТАТ' ||
+    upper === 'FT' ||
+    match.status === 'FINISHED'
+  ) {
+    return lex.fullTime;
+  }
+  if (upper === 'PRE-MATCH' || upper === 'ПРЕДИ МАЧА' || match.status === 'SCHEDULED') {
+    return lex.preMatch;
+  }
+  if (match.status === 'LIVE') {
+    if (match.minute && match.minute > 45) return lex.secondHalf;
+    return lex.firstHalf;
+  }
+  return raw || lex.preMatch;
+}
+
+function formatSlipMarketTitle(rawMarket: string, language: Language): string {
+  const clean = String(rawMarket || '').trim();
+  const lower = clean.toLowerCase();
+  if (!clean || lower.includes('full time') || lower.includes('value edge (1x2)') || lower === '1x2') {
+    return getMarketCategoryLabel('1x2', language);
+  }
+  if (lower.includes('total goals') || lower.includes('over/under') || lower === 'goals') {
+    return getMarketCategoryLabel('goals', language);
+  }
+  if (lower.includes('both teams') || lower.includes('btts')) {
+    return getMarketCategoryLabel('btts', language);
+  }
+  return getMarketCategoryLabel(clean, language);
+}
 
 interface LiveMatchesBoardProps {
   language: Language;
@@ -2302,11 +2477,10 @@ export function LiveMatchesBoard({
                             ? `${featuredMatch.homeScore} - ${featuredMatch.awayScore}`
                             : 'VS'}
                         </div>
-                        <span className="inline-block mt-1 px-1.5 sm:px-2 py-0.5 rounded bg-[#14202e] border border-[#233549] text-[9px] sm:text-[10px] font-mono text-neutral-300 truncate max-w-full">
+                        <span className="inline-block mt-1 px-1.5 sm:px-2 py-0.5 rounded bg-[#14202e] border border-[#233549] text-[9px] sm:text-[10px] font-mono text-neutral-300 truncate max-w-full uppercase">
                           {hasFeatStarted
-                            ? featuredMatch.halftimeScore ||
-                              `LIVE ${featuredMatch.minute || 1}'`
-                            : `PRE-MATCH · ${formatLocalKickoffTime(
+                            ? formatMatchPeriodStatus(featuredMatch, language)
+                            : `${(PERIOD_STATUS_I18N[language] || PERIOD_STATUS_I18N.en).preMatch} · ${formatLocalKickoffTime(
                                 featuredMatch.kickoffIso,
                                 featuredMatch.startTime,
                                 language
@@ -2611,6 +2785,11 @@ export function LiveMatchesBoard({
             </div>
 
             {/* Match Rows */}
+            {tableMatches.length === 0 ? (
+              <div className="rounded-2xl border border-[#172332] bg-[#0b111a]/90 px-5 py-8 text-center text-xs font-mono text-slate-400">
+                {(PERIOD_STATUS_I18N[language] || PERIOD_STATUS_I18N.en).emptyMatches}
+              </div>
+            ) : null}
             {tableMatches.map((match) => {
               const isLive = match.status === 'LIVE';
               const isFinished = match.status === 'FINISHED';
@@ -2804,8 +2983,8 @@ export function LiveMatchesBoard({
                         </div>
                       </div>
 
-                      <span className="px-1.5 py-0.5 rounded bg-[#131d2a] text-[9px] font-mono text-[#8f9cae] truncate max-w-[90px] uppercase">
-                        {match.halftimeScore || (isLive ? `LIVE ${match.minute || 1}'` : t.upcoming)}
+                      <span className="px-1.5 py-0.5 rounded bg-[#131d2a] text-[9px] font-mono text-[#8f9cae] truncate max-w-[104px] uppercase">
+                        {formatMatchPeriodStatus(match, language)}
                       </span>
                     </div>
 
@@ -3044,12 +3223,12 @@ export function LiveMatchesBoard({
         {/* =============================================================== */}
         <div
           id="live-quick-betslip-panel"
-          className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-5 xl:sticky xl:top-20 items-start"
+          className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4 xl:sticky xl:top-20 items-start"
         >
           {/* CARD 1: Quick Bet Slip */}
-          <div className="rounded-2xl border border-[#182434] bg-[#0a1018] p-4 shadow-2xl space-y-3.5">
+          <div className="rounded-2xl border border-[#182434] bg-[#0a1018] p-3.5 shadow-2xl space-y-3">
             {/* Header */}
-            <div className="flex items-center justify-between border-b border-[#16202e] pb-3">
+            <div className="flex items-center justify-between border-b border-[#16202e] pb-2.5">
               <div className="flex items-center gap-2">
                 <h3 className="text-sm font-extrabold text-white">{t.quickBetSlip}</h3>
                 <span className="px-2 py-0.5 rounded-md bg-[#22c55e] text-[#04130b] font-mono font-black text-xs">
@@ -3070,22 +3249,22 @@ export function LiveMatchesBoard({
                 {slipItems.length === 0 ? (
                   <p className="text-xs text-[#8f9cae] py-4 text-center">{t.emptySlip}</p>
                 ) : (
-                  <div className="space-y-2.5 max-h-72 overflow-y-auto pr-0.5">
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-0.5">
                     {slipItems.map((item) => (
                       <div
                         key={item.id}
-                        className="rounded-xl border border-[#1a2636] bg-[#0e1622] p-3 relative group"
+                        className="rounded-xl border border-[#1a2636] bg-[#0e1622] p-2.5 relative group"
                       >
                         <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <span className="text-xs">⚽</span>
-                            <span className="text-xs font-extrabold text-white">
-                              {item.selection}
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs shrink-0">⚽</span>
+                            <span className="text-xs font-extrabold text-white truncate">
+                              {formatMarketLabel(item.selection, language)}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2">
+                          <div className="flex items-center gap-2 shrink-0">
                             <span className="text-xs font-mono font-black text-white tabular-nums">
-                              {item.odds.toFixed(2)}
+                              {formatOdds(item.odds)}
                             </span>
                             <button
                               type="button"
@@ -3100,7 +3279,7 @@ export function LiveMatchesBoard({
                           </div>
                         </div>
                         <div className="text-[10px] text-[#8f9cae] mt-1 pl-5">
-                          <span className="block">{item.market}</span>
+                          <span className="block">{formatSlipMarketTitle(item.market, language)}</span>
                           <span className="block text-neutral-400">{item.matchTitle}</span>
                         </div>
                       </div>
@@ -3219,9 +3398,9 @@ export function LiveMatchesBoard({
               </button>
             </div>
 
-            {/* Active / Settled Bets List */}
-            <div className="space-y-2.5 max-h-80 overflow-y-auto pr-0.5">
-              {displayedMyBets.slice(0, 5).map((bet, index) => {
+            {/* Active / Settled Bets List (compact when table has few rows so no empty void appears under table) */}
+            <div className="space-y-2 max-h-52 overflow-y-auto pr-0.5">
+              {displayedMyBets.slice(0, tableMatches.length <= 4 ? 2 : 5).map((bet, index) => {
                 const cashOutVal = Number((bet.stake * (1 + 0.368)).toFixed(2));
                 const fullPayout = Number((bet.stake * bet.odds).toFixed(2));
 
@@ -3231,19 +3410,19 @@ export function LiveMatchesBoard({
                     className="rounded-xl border border-[#1a2636] bg-[#0e1622] p-3 space-y-2"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-xs">⚽</span>
-                        <span className="text-xs font-extrabold text-white">
-                          {bet.selection}
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-xs shrink-0">⚽</span>
+                        <span className="text-xs font-extrabold text-white truncate">
+                          {formatMarketLabel(bet.selection, language)}
                         </span>
                       </div>
-                      <span className="text-xs font-mono font-black text-white tabular-nums">
-                        {bet.odds.toFixed(2)}
+                      <span className="text-xs font-mono font-black text-white tabular-nums shrink-0">
+                        {formatOdds(bet.odds)}
                       </span>
                     </div>
 
                     <div className="text-[10px] text-[#8f9cae] pl-5">
-                      <span className="block">{bet.market}</span>
+                      <span className="block">{formatSlipMarketTitle(bet.market, language)}</span>
                       <span className="block text-neutral-300">{bet.match}</span>
                     </div>
 
@@ -3528,13 +3707,15 @@ export function LiveMatchesBoard({
                       className="p-3 rounded-xl border border-[#1e2d40] bg-[#0e1723] hover:border-[#43f08a] flex items-center justify-between transition-all cursor-pointer"
                     >
                       <div>
-                        <div className="text-xs font-bold text-white">Over 2.5 Goals</div>
-                        <div className="text-[10px] text-[#43f08a] font-mono">
+                        <div className="text-xs font-bold text-white">
+                          {formatMarketLabel('over25', language)}
+                        </div>
+                        <div className="text-[10px] text-[#43f08a] font-mono tabular-nums">
                           Poisson Prob: {(detailMatch.fairOdds.over25Prob * 100).toFixed(0)}%
                         </div>
                       </div>
-                      <span className="text-base font-mono font-black text-[#43f08a]">
-                        @{dynOver25Odd.toFixed(2)}
+                      <span className="text-base font-mono font-black text-[#43f08a] tabular-nums">
+                        @{formatOdds(dynOver25Odd)}
                       </span>
                     </button>
 
@@ -3553,14 +3734,14 @@ export function LiveMatchesBoard({
                     >
                       <div>
                         <div className="text-xs font-bold text-white">
-                          Both Teams To Score (Yes)
+                          {formatMarketLabel('bttsYes', language)}
                         </div>
-                        <div className="text-[10px] text-[#43f08a] font-mono">
+                        <div className="text-[10px] text-[#43f08a] font-mono tabular-nums">
                           Poisson Prob: {(detailMatch.fairOdds.bttsProb * 100).toFixed(0)}%
                         </div>
                       </div>
-                      <span className="text-base font-mono font-black text-[#43f08a]">
-                        @{dynBttsOdd.toFixed(2)}
+                      <span className="text-base font-mono font-black text-[#43f08a] tabular-nums">
+                        @{formatOdds(dynBttsOdd)}
                       </span>
                     </button>
                   </div>

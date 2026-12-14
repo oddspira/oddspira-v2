@@ -2652,7 +2652,7 @@ async function startServer() {
     }
 
     const cacheKey = 'football:normalized_live_feed_v17';
-    const ttlMs = 60 * 1000; // 60 seconds SQLite cache for live scores & minutes
+    const ttlMs = 45 * 1000; // 45 seconds SQLite cache for live scores & minutes (quota-safe)
 
     const getFeedSubCached = async (subKey: string, subTtlMs: number, url: string) => {
       try {
@@ -2694,7 +2694,7 @@ async function startServer() {
       const nowMs = Date.now();
       const todayIso = new Date(nowMs).toISOString().slice(0, 10);
 
-      // Fetch live fixtures, today's calendar fixtures, 3-min cached live odds, and 30-min cached pre-match odds
+      // Fetch live fixtures, today's calendar fixtures, 5-min cached live odds, and 30-min cached pre-match odds
       const [liveRes, dateRes, liveOddsGlobalJson, dateOddsGlobalJson] = await Promise.all([
         fetch('https://v3.football.api-sports.io/fixtures?live=all', {
           headers: { 'x-apisports-key': apiKey },
@@ -2704,7 +2704,7 @@ async function startServer() {
         }).catch(() => null),
         getFeedSubCached(
           'football:global_live_odds_v1',
-          3 * 60 * 1000,
+          5 * 60 * 1000,
           'https://v3.football.api-sports.io/odds/live'
         ),
         getFeedSubCached(
@@ -2854,8 +2854,9 @@ async function startServer() {
         return p;
       };
 
+      // Daily cap raised to 200 fixtures (0 extra API calls; fixtures?live=all + fixtures?date=today already fetched)
       // Batch-fetch official optical statistics for up to 20 currently LIVE matches in a single API-Football call
-      const topCandidates = rawFixtures.slice(0, 80);
+      const topCandidates = rawFixtures.slice(0, 200);
       const liveCandidateIds = topCandidates
         .filter((it) => liveStatuses.has(String(it?.fixture?.status?.short || '')))
         .map((it) => String(it?.fixture?.id || '').trim())
@@ -2867,7 +2868,7 @@ async function startServer() {
         const idsParam = liveCandidateIds.join('-');
         const batchLiveJson = await getFeedSubCached(
           `football:live_batch_details_v1:${idsParam}`,
-          60 * 1000,
+          45 * 1000,
           `https://v3.football.api-sports.io/fixtures?ids=${idsParam}`
         );
         for (const bItem of Array.isArray(batchLiveJson?.response) ? batchLiveJson.response : []) {
@@ -2909,15 +2910,15 @@ async function startServer() {
         const htAway = item?.score?.halftime?.away;
         let halftimeScore = 'PRE-MATCH';
         if (shortStatus === '1H' || (isLive && elapsed <= 45 && shortStatus !== 'HT')) {
-          halftimeScore = '1-ВО ПОЛУВРЕМЕ';
+          halftimeScore = '1ST HALF';
         } else if (shortStatus === 'HT') {
-          halftimeScore = `ПОЛУВРЕМЕ (${homeScore} - ${awayScore})`;
+          halftimeScore = `HALF TIME (${homeScore} - ${awayScore})`;
         } else if (htHome !== null && htHome !== undefined && htAway !== null && htAway !== undefined) {
           halftimeScore = `HT ${htHome} - ${htAway}`;
         } else if (isLive) {
-          halftimeScore = '2-РО ПОЛУВРЕМЕ';
+          halftimeScore = '2ND HALF';
         } else if (isFinished) {
-          halftimeScore = 'КРАЕН РЕЗУЛТАТ';
+          halftimeScore = 'FULL TIME';
         }
 
         // Only use REAL venue and REAL referee from API-Football (never invent fake stadiums or referees)

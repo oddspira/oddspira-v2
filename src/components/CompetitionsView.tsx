@@ -1774,11 +1774,11 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                 e.stopPropagation();
                 handleFormBadgeClick(row, i, badgeChar, matchDetail);
               }}
-              className={`w-4 h-4 rounded text-[9px] font-black flex items-center justify-center transition-transform hover:scale-125 hover:ring-2 hover:ring-white/80 cursor-pointer ${
+              className={`w-5 h-5 rounded font-bold text-[10px] leading-none flex items-center justify-center transition-transform hover:scale-125 hover:ring-2 hover:ring-white/80 cursor-pointer ${
                 badgeChar === 'W'
-                  ? 'bg-[#10b981] text-[#04130b]'
+                  ? 'bg-[#2EE59D] text-[#08131A]'
                   : badgeChar === 'D'
-                  ? 'bg-[#334155] text-white'
+                  ? 'bg-[#475569] text-white'
                   : 'bg-[#ef4444] text-white'
               }`}
             >
@@ -3294,11 +3294,11 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                       {md.homeGoals}:{md.awayGoals}
                     </span>
                     <span
-                      className={`w-3.5 h-3.5 rounded text-[8px] font-black flex items-center justify-center ${
+                      className={`w-4 h-4 rounded font-bold text-[10px] leading-none flex items-center justify-center ${
                         md.result === 'W'
-                          ? 'bg-[#10b981] text-[#04130b]'
+                          ? 'bg-[#2EE59D] text-[#08131A]'
                           : md.result === 'D'
-                          ? 'bg-[#334155] text-white'
+                          ? 'bg-[#475569] text-white'
                           : 'bg-[#ef4444] text-white'
                       }`}
                     >
@@ -3758,15 +3758,15 @@ export const CompetitionsView: React.FC<CompetitionsViewProps> = ({
                           type="button"
                           onClick={() => handleFormBadgeClick(row, idx, badgeChar, md)}
                           title={md ? `${md.homeTeam} ${md.homeGoals}:${md.awayGoals} ${md.awayTeam}` : badgeChar}
-                          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-black flex items-center gap-1 transition-all cursor-pointer ${
+                          className={`px-2 py-1 rounded-lg text-[10px] font-mono font-bold flex items-center gap-1 transition-all cursor-pointer ${
                             isActive
-                              ? 'ring-2 ring-[#43f08a] scale-105'
-                              : 'opacity-75 hover:opacity-100'
+                              ? 'ring-2 ring-[#2EE59D] scale-105'
+                              : 'opacity-85 hover:opacity-100'
                           } ${
                             badgeChar === 'W'
-                              ? 'bg-[#10b981] text-[#04130b]'
+                              ? 'bg-[#2EE59D] text-[#08131A]'
                               : badgeChar === 'D'
-                              ? 'bg-[#334155] text-white'
+                              ? 'bg-[#475569] text-white'
                               : 'bg-[#ef4444] text-white'
                           }`}
                         >
